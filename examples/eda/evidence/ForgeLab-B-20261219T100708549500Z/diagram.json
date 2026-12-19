@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "record_id": "44e16b7caecc291cb23089bccbace7a39be0665a2b183c3ff6a38d7d0129a769",
+  "evidence_kind": "real",
+  "board_rev": "B",
+  "project_relpath": "examples/eda/native/ForgeLab-B/ForgeLab-B.eprj3",
+  "snapshot_ref": "f53ba19786973a42ea53437613f9552fe0ad8854af2c6845d7faec9f50278d17",
+  "sheet_id": "8dda2ac941505af6",
+  "eda_version": "4.1.128.eafc08c8",
+  "signals": [
+    {
+      "signal": "SDA",
+      "screen": {
+        "ref": "J1",
+        "pin": "3"
+      },
+      "net_name": "N_DATA",
+      "mcu": {
+        "ref": "U1",
+        "part_number": "ESP32-S3-WROOM-1",
+        "pad": "18"
+      },
+      "gpio": 10,
+      "state": "known",
+      "reason": null,
+      "refs": [
+        "ForgeLab J1 reference interface v1: pin1=GND, 2=3V3, 3=SDA, 4=SCL; not a commercial OLED pinout.",
+        "export.net#N_DATA",
+        "Espressif ESP32-S3-WROOM-1 & WROOM-1U Datasheet v1.8, Table 3-1",
+        "https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=11"
+      ],
+      "candidates": []
+    },
+    {
+      "signal": "SCL",
+      "screen": {
+        "ref": "J1",
+        "pin": "4"
+      },
+      "net_name": "N_CLK",
+      "mcu": {
+        "ref": "U1",
+        "part_number": "ESP32-S3-WROOM-1",
+        "pad": "17"
+      },
+      "gpio": 9,
+      "state": "known",
+      "reason": null,
+      "refs": [
+        "ForgeLab J1 reference interface v1: pin1=GND, 2=3V3, 3=SDA, 4=SCL; not a commercial OLED pinout.",
+        "export.net#N_CLK",
+        "Espressif ESP32-S3-WROOM-1 & WROOM-1U Datasheet v1.8, Table 3-1",
+        "https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=11"
+      ],
+      "candidates": []
+    }
+  ],
+  "netlist": {
+    "format": "Protel2",
+    "artifact_ref": "export.net",
+    "sha256": "a6202e50a8a3d08b8a617f94f3b15a5a563d3c898d60dbbbf0dadc2933f01c0e",
+    "export_status": "captured"
+  }
+}

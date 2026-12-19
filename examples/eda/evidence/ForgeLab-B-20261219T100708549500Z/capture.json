@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "real",
+  "board_rev": "B",
+  "sheet_id": "8dda2ac941505af6",
+  "expected_sheet_id": "8dda2ac941505af6",
+  "project_relpath": "examples/eda/native/ForgeLab-B/ForgeLab-B.eprj3",
+  "project_snapshot_ref": "f53ba19786973a42ea53437613f9552fe0ad8854af2c6845d7faec9f50278d17",
+  "eda_version": "4.1.128.eafc08c8",
+  "format": "Protel2",
+  "netlist_path": "export.net",
+  "sync_ok": true
+}

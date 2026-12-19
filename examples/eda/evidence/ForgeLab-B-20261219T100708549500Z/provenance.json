@@ -1,0 +1,19 @@
+{
+  "export_page": "8dda2ac941505af6",
+  "tab": "8dda2ac941505af6@16d3955465f99ce64221bdc65b931690f3679808debac6d1497040cc44162ee7",
+  "sync_ok": true,
+  "raw_sha256": "a6202e50a8a3d08b8a617f94f3b15a5a563d3c898d60dbbbf0dadc2933f01c0e",
+  "raw_size": 896,
+  "snapshot_files": {
+    "ForgeLab-B.eprj3": "38dad05a71e13325087db03d2df14805ea6bca3f2f2c69f9d18c8b9c7c2aa247",
+    "sch/Display/Bus.esch2": "3743537766b80bb741898558a82a8a174099937462f66529e0799f4e9c1780ea",
+    "sch/Display/Display.ecfg": "a48afb5fe3469f46e88a5b95e1a19d0f9b90434c889846a85ec9f134416e0fb1",
+    "sch/Display/Display.evar": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "interface_sha256": "b650a5c3d01ded70ee3a95de1d2ff9ee07e721ebf9c818d40beb0bbb31bd75f8",
+  "session": "8c86b235-0b30-47ab-a430-736070756001",
+  "session_status": "alive",
+  "version": "4.1.128.eafc08c8",
+  "session_reported_path": null,
+  "verified_gui_project_uuid": "16d3955465f99ce64221bdc65b931690f3679808debac6d1497040cc44162ee7"
+}
