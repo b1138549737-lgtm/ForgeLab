@@ -1,14 +1,24 @@
 """Windows Tk/ttk evidence preview. Run from the ForgeLab checkout."""
 import argparse
+import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from src.ui.checklist_view import ChecklistPane, default_materials
-from src.ui.compatibility_view import CompatibilityPane
+from src.ui.compatibility_view import CompatibilityPane, builtins
 from src.ui.environment_view import EnvironmentPane
-from src.ui.model import demo_packages, diagram_preview, package_preview
+from src.ui.model import diagram_preview, package_preview
+from src.ui.workbench import GuidePane, recommend
+
+try:
+    from src.ui.help_view import HelpPane
+except ModuleNotFoundError as exc:
+    if exc.name != "src.ui.help_view":
+        raise
+    HelpPane = None
 
 REPO = Path(__file__).resolve().parents[2]
 PALETTE = dict(bg="#eef3f9", card="#ffffff", ink="#172b45", dim="#50627a",
@@ -16,15 +26,47 @@ PALETTE = dict(bg="#eef3f9", card="#ffffff", ink="#172b45", dim="#50627a",
 STAMP_MS = 1700
 
 
+def demo_ready(diagrams, packages, evidence_kind, inspect_package=package_preview):
+    """A release directory or JSON alone is not enough to announce a usable demo."""
+    if set(diagrams) != {"A", "B"} or set(packages) != {"A", "B"}:
+        return False
+    if evidence_kind not in {"real", "simulated"}:
+        return False
+    required = ("diagram.json", "capture.json", "export.net")
+    if not all((path / name).is_file() for path in diagrams.values() for name in required):
+        return False
+    if evidence_kind == "real" and not all((path / "provenance.json").is_file() for path in diagrams.values()):
+        return False
+    for path in packages.values():
+        result = inspect_package(path).result
+        if (result.get("file_check") != "MATCH" or result.get("evidence_kind") != evidence_kind
+                or result.get("build_evidence_check") != "PORTABLE_CONSISTENT"):
+            return False
+    return True
+
+
 class Workbench:
-    def __init__(self, window):
+    def __init__(self, window, *, public_demo=False, demo_root=None):
         self.window = window
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.generation = 0
         self.selected = None
         self.snapshot = None
         self.retired = False
-        self.names = {p.name: p for p in demo_packages(REPO)}
+        trusted_diagrams, trusted_packages = builtins(REPO)
+        force_public = public_demo or demo_root is not None
+        local_ready = not force_public and demo_ready(trusted_diagrams, trusted_packages, "real")
+        self.use_public = not local_ready
+        demo = Path(demo_root) if demo_root is not None else REPO / "examples" / "public" / "demo"
+        self.public_diagrams = {r: demo / f"Diagram-{r}" for r in ("A", "B")}
+        self.public_packages = {r: demo / f"Package-{r}" for r in ("A", "B")}
+        self.demo_available = (demo_ready(self.public_diagrams, self.public_packages, "simulated")
+                               if self.use_public else local_ready)
+        packages = (self.public_packages if self.use_public else trusted_packages).values()
+        self.names = {p.name: p for p in packages} if self.demo_available else {}
+        self.context_kind = "materials"
+        self.help = None
+        self._help_signature = None
         self.package = tk.StringVar()
         self.board = tk.StringVar(value="A")
         self.package_state = tk.StringVar(value="先选一个固件发布包")
@@ -39,12 +81,16 @@ class Workbench:
             self.choose_demo()
         self.window.after(STAMP_MS, self.tick)
         self.window.protocol("WM_DELETE_WINDOW", self.close)
+        for tracked in (self.checklist.summary, self.checklist.project_note, self.compatibility.input_label,
+                        self.compatibility.headline, self.compatibility.origin, self.environment.head):
+            tracked.trace_add("write", self._state_changed)
+        self._state_changed()
 
     def make(self):
         win = self.window
         win.title("ForgeLab · 复刻证据工作台")
-        win.geometry("1000x705")
-        win.minsize(820, 600)
+        win.geometry("1020x720")
+        win.minsize(850, 650)
         win.configure(background=PALETTE["bg"])
         style = ttk.Style(win)
         style.theme_use("clam")
@@ -55,6 +101,10 @@ class Workbench:
         style.configure("Title.TLabel", background=PALETTE["bg"], foreground=PALETTE["ink"],
                         font=("Microsoft YaHei UI", 23, "bold"))
         style.configure("Card.TLabel", background=PALETTE["card"], foreground=PALETTE["ink"])
+        style.configure("Hero.TLabel", background=PALETTE["card"], foreground=PALETTE["ink"],
+                        font=("Microsoft YaHei UI", 19, "bold"))
+        style.configure("Eyebrow.TLabel", background=PALETTE["card"], foreground=PALETTE["blue"],
+                        font=("Microsoft YaHei UI", 10, "bold"))
         style.configure("Heading.TLabel", background=PALETTE["card"], foreground=PALETTE["ink"],
                         font=("Microsoft YaHei UI", 13, "bold"))
         style.configure("Hint.TLabel", background=PALETTE["card"], foreground=PALETTE["dim"])
@@ -66,22 +116,32 @@ class Workbench:
         body = ttk.Frame(win, padding=(24, 17), style="Page.TFrame")
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="ForgeLab  复刻证据工作台", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(body, text="本地只读   ·   仅核对有证据的样例项目   ·   不烧录、不联网",
+        ttk.Label(body, text="资料与核对在本地   ·   不运行导入文件、不烧录   ·   联网求助需手动确认",
                   style="Page.TLabel").pack(anchor="w", pady=(1, 14))
         style.configure("TNotebook", background=PALETTE["bg"], borderwidth=0)
         style.configure("TNotebook.Tab", background=PALETTE["tint"], padding=(14, 7))
         style.map("TNotebook.Tab", background=[("selected", PALETTE["card"])])
         self.tabs = ttk.Notebook(body)
         self.tabs.pack(fill="both", expand=True)
-        self.checklist = ChecklistPane(self.tabs, default_materials(REPO))
+        self.guide = GuidePane(self.tabs, self.go, simulated_demo=self.use_public, demo_available=self.demo_available)
+        self.tabs.add(self.guide, text="开始复刻")
+        self.checklist = ChecklistPane(self.tabs, None if self.use_public else default_materials(REPO))
         self.tabs.add(self.checklist, text="开源资料清单")
-        self.compatibility = CompatibilityPane(self.tabs, REPO)
+        self.compatibility = CompatibilityPane(self.tabs, (self.public_diagrams["A"].parent if self.use_public else REPO))
+        if self.use_public:
+            self.compatibility.diagrams = self.public_diagrams
+            self.compatibility.packages = self.public_packages
+            self.compatibility.refresh(True)
         self.tabs.add(self.compatibility, text="配套核对")
         self.environment = EnvironmentPane(
             self.tabs, get_untrusted_roots=lambda: ((self.checklist.folder,) if self.checklist.folder else ())
         )
         self.tabs.add(self.environment, text="开发环境")
-        self.tabs.select(self.compatibility)
+        if HelpPane is not None:
+            self.help = HelpPane(self.tabs, context_provider=self.help_context)
+            self.tabs.add(self.help, text="求助")
+        self.tabs.select(self.guide)
+        self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
         evidence = ttk.Frame(self.tabs, padding=(10, 10), style="Page.TFrame")
         self.tabs.add(evidence, text="固件和图纸证据预览")
 
@@ -122,6 +182,112 @@ class Workbench:
         foot.pack(fill="x")
         ttk.Button(foot, text="复制补件问题", command=self.copy_question).pack(side="right")
         ttk.Label(foot, textvariable=self.notice, style="Hint.TLabel", wraplength=580).pack(side="left")
+
+    def _state_changed(self, *_args):
+        if self.retired:
+            return
+        summary = self.checklist.summary.get()
+        selection = self.checklist.project_note.get()
+        state = ("running" if summary.startswith("正在扫描") else
+                 "failed" if summary.startswith("无法扫描") else
+                 "selection" if selection == "请先选择" else "idle")
+        report = self.compatibility.current
+        proof = ("样例证据未就绪 · 请查看 README 的公开演示步骤。" if not self.demo_available else
+                 "模拟样例 · 与真实实测分开。" if self.use_public else
+                 "真实留存样例 · 只查发布包和两条信号。")
+        if report and report.get("headline"):
+            proof += " " + str(report["headline"])
+        self.guide.render(recommend(context=self.context_kind, has_folder=self.checklist.folder is not None,
+                                    scan_state=state, report=report),
+                          source=summary, proof=proof, environment=self.environment.head.get())
+        if self.help is not None:
+            signature = self.help_context()
+            if signature != self._help_signature:
+                self._help_signature = signature
+                self.help.invalidate_context()
+
+    def go(self, route):
+        if route in ("demo", "comparison"):
+            if not self.demo_available:
+                messagebox.showinfo(
+                    "样例证据未就绪",
+                    "当前副本没有完整的 A/B 实测输入或可核对的公开演示包。"
+                    "请按 README 的「公开演示」命令生成合成样例，再重新打开软件。",
+                    parent=self.window,
+                )
+                return
+            self.context_kind = "demo"
+            if route == "demo":
+                # Starting this named demo is explicit; a recommendation never auto-selects B.
+                self.compatibility.board.set("B")
+                self.compatibility.firmware.set("A")
+                self.compatibility.refresh(True)
+            self.tabs.select(self.compatibility)
+        elif route == "environment":
+            self.context_kind = "environment"
+            self.tabs.select(self.environment)
+        else:
+            self.context_kind = "materials"
+            self.tabs.select(self.checklist)
+            if route == "choose":
+                self.checklist.choose()
+        self._state_changed()
+
+    def tab_changed(self, _event=None):
+        selected = self.tabs.select()
+        if selected == str(self.checklist):
+            self.context_kind = "materials"
+        elif selected == str(self.compatibility):
+            self.context_kind = "demo"
+        elif selected == str(self.environment):
+            self.context_kind = "environment"
+        self._state_changed()
+
+    def help_context(self):
+        """No path, original file content, username or model credential enters the handoff."""
+        report = intake = environment = None
+        if self.context_kind == "demo" and self.compatibility.current:
+            src = self.compatibility.current
+            pin_states = {"MATCH", "MISMATCH", "UNKNOWN", "NOT_EVALUATED"}
+            report = {key: src.get(key) for key in ("overall", "evidence_kind")}
+            rev = src.get("input_revision")
+            if isinstance(rev, str) and re.fullmatch(r"[0-9a-f]{64}", rev):
+                report["input_revision"] = rev
+            for key in ("file_check", "build_evidence_check"):
+                value = src.get(key)
+                if isinstance(value, dict):
+                    value = value.get("status")
+                report[key] = {"status": value if value in pin_states | {"PORTABLE_CONSISTENT"} else "UNKNOWN"}
+            report["signal_checks"] = [
+                {"signal": row["signal"], "status": row["status"],
+                 **{k: row[k] for k in ("diagram_gpio", "firmware_gpio") if type(row.get(k)) is int}}
+                for row in src.get("signal_checks", ())
+                if row.get("signal") in {"SDA", "SCL"} and row.get("status") in pin_states
+            ]
+        elif self.context_kind == "materials" and self.checklist.folder:
+            if not self.checklist.summary.get().startswith(("正在扫描", "无法扫描")):
+                statuses = {"已找到": "found", "待确认": "candidate", "缺失": "missing", "需注意": "attention"}
+                # No titles from the imported directory become free text in the handoff.
+                categories = {
+                    "主控固件 · Project.hex", "主控源码 · Keil 工程", "语音固件 · CI-03T", "语音固件 · CI-03T OTA",
+                    "语音固件 · SU-03T1", "语音固件 · SU-03T1 update", "物料清单", "结构外壳",
+                    "本地原理图 / PCB 原工程", "随包工具和驱动", "原理图 / PCB 原工程", "源码入口", "固件候选",
+                    "升级 / OTA 候选", "发布与构建记录", "外壳或 3D 模型", "说明材料", "随包程序 / 驱动"
+                }
+                intake = {
+                    "requires_selection": self.checklist.project_note.get() == "请先选择",
+                    "items": [{"title": title, "status": statuses[status]}
+                              for title, status, _paths, _note in self.checklist.rows
+                              if title in categories and status in statuses],
+                }
+        elif (self.context_kind == "environment" and not self.environment.pending
+              and self.environment.job is not None and self.environment.intent.get() == "我准备重新编译"):
+            allowed = {"NOT_REQUIRED", "NOT_FOUND", "FOUND_UNVERIFIED", "READY", "TIMEOUT", "INVALID_PATH", "ERROR"}
+            rows = [{"id": key, "label": item["label"], "status": item["status"]}
+                    for key, item in self.environment.details.items() if item.get("status") in allowed]
+            if rows:
+                environment = {"profile": self.environment.profile_id, "intent": "rebuild", "tools": rows}
+        return dict(report=report, intake=intake, environment=environment)
 
     @staticmethod
     def status(parent, title, variable):
@@ -211,7 +377,13 @@ class Workbench:
         for row in self.table.get_children():
             self.table.delete(row)
         try:
-            data = diagram_preview(REPO, self.board.get())
+            if self.use_public:
+                record = self.public_diagrams[self.board.get()] / "diagram.json"
+                data = json.loads(record.read_text(encoding="utf-8-sig"))
+                if data.get("evidence_kind") != "simulated":
+                    raise ValueError("公开样例未明确标记为模拟")
+            else:
+                data = diagram_preview(REPO, self.board.get())
             for signal in data["signals"]:
                 screen, module = signal["screen"], signal["mcu"]
                 self.table.insert("", "end", values=(
@@ -237,6 +409,8 @@ class Workbench:
         self.checklist.close()
         self.compatibility.close()
         self.environment.close()
+        if self.help is not None:
+            self.help.close()
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.window.destroy()
 
@@ -244,12 +418,18 @@ class Workbench:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--smoke", action="store_true", help="Create Tk widgets; verify controls; close without EDA")
+    parser.add_argument("--public-demo", action="store_true", help="Use synthetic public inputs; never load private imports")
+    parser.add_argument("--demo-root", type=Path, help="Path to generated public synthetic inputs")
+    parser.add_argument("--start-tab", choices=("home", "demo"), default="home",
+                        help="Open home or begin the A/B comparison")
     args = parser.parse_args()
     win = tk.Tk()
     if args.smoke:
         win.withdraw()
-    ui = Workbench(win)
+    ui = Workbench(win, public_demo=args.public_demo, demo_root=args.demo_root)
     if not args.smoke:
+        if args.start_tab == "demo":
+            ui.go("demo")
         win.mainloop()
         return
     try:
@@ -260,11 +440,16 @@ def main():
                or ui.compatibility.pending) and time.monotonic() < cutoff:
             win.update()
             time.sleep(.025)
-        assert len(ui.table.get_children()) == 2, "A did not display two signals"
-        first = ui.table.item(ui.table.get_children()[0], "values")[-1]
-        ui.board.set("B")
-        ui.show_diagram()
-        assert first != ui.table.item(ui.table.get_children()[0], "values")[-1], "B change not rendered"
+        assert ui.tabs.select() == str(ui.guide), "beginner guide was not the first view"
+        assert ui.guide.active.route in {"choose", "materials"}
+        if ui.use_public:
+            assert ui.checklist.folder is None, "public demo loaded private materials"
+        if ui.demo_available:
+            assert len(ui.table.get_children()) == 2, "A did not display two signals"
+            first = ui.table.item(ui.table.get_children()[0], "values")[-1]
+            ui.board.set("B")
+            ui.show_diagram()
+            assert first != ui.table.item(ui.table.get_children()[0], "values")[-1], "B change not rendered"
         if ui.names:
             assert ui.file_state.get() == "当前字节与清单指纹相符", ui.file_state.get()
         if ui.checklist.folder:
@@ -275,7 +460,7 @@ def main():
         assert ui.environment.job is None, "viewing release packages must not inspect tools"
         pane = ui.compatibility
         f04 = "-"
-        if all(path.is_dir() for path in (*pane.diagrams.values(), *pane.packages.values())):
+        if ui.demo_available:
             assert pane.current and pane.current["overall"] == "SIGNAL_CONFLICT", pane.current
             assert len(pane.table.get_children()) == 2
             wrong = pane.current["input_revision"]
