@@ -1,0 +1,201 @@
+"""Build and verify ForgeLab on Windows with an already available PyInstaller."""
+import argparse
+from hashlib import sha256
+import importlib.metadata
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import sysconfig
+import uuid
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+WORK = ROOT / ".forgelab-build"
+DIST = ROOT / "dist"
+EVIDENCE_FILES = (
+    "examples/eda/interface.json",
+    "examples/eda/simulated/A.capture.json",
+    "examples/eda/simulated/A.net",
+    "examples/eda/simulated/B.capture.json",
+    "examples/eda/simulated/B.net",
+)
+DEMO_DIRS = {"Diagram-A", "Diagram-B", "Package-A", "Package-B",
+             "Package-SameNameMismatch", "Package-MissingEvidence"}
+DEMO_FILES = {"capture.json", "diagram.json", "export.net", "provenance.json",
+              "BuildManifest.json", "portable-evidence.json", "SIMULATED-NOT-FIRMWARE.txt", "README.txt"}
+
+
+def win_path(path, expected=None):
+    """Validate project output/input paths without following a link."""
+    path = Path(path).absolute()
+    for node in (*reversed(path.parents), path):
+        try:
+            info = node.lstat()
+        except FileNotFoundError:
+            if expected is not None:
+                raise
+            continue
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            raise ValueError("reparse point in build path: " + node.name)
+        if node == path and expected and not expected(info.st_mode):
+            raise ValueError("unexpected file type: " + node.name)
+    return path
+
+
+def dist_text(version, demo):
+    extra = "内置公开练习材料只有模拟文本，不是可烧录固件。\n" if demo else ""
+    return (f"ForgeLab {version}｜Windows x64 本地验证版\n\n"
+            "请解压整份文件夹再双击 ForgeLab.exe。_internal 与 exe 必须一起保留。\n"
+            "运行不需要安装 Python、EDA 或 ESP-IDF。不要从不可信位置运行本程序。\n" + extra +
+            "未包含私人资料、真实构建产物或 API 密钥。没有签名；这是本地交付，不是已公开发布。\n")
+
+
+def add_notices(product):
+    notices = product / "THIRD-PARTY"
+    notices.mkdir()
+    base = Path(sys.base_prefix)
+    for src, name in ((base / "LICENSE.txt", "Python-LICENSE.txt"),
+                      (base / "tcl/tk8.6/license.terms", "Tk-license.terms"),
+                      (base / "tcl/tcl8.6/license.terms", "Tcl-license.terms")):
+        if src.is_file():
+            shutil.copyfile(win_path(src, stat.S_ISREG), notices / name)
+    pyi = importlib.metadata.distribution("pyinstaller")
+    key = next(p for p in pyi.files if p.name == "COPYING.txt" and ".dist-info" in str(p))
+    shutil.copyfile(win_path(pyi.locate_file(key), stat.S_ISREG), notices / "PyInstaller-COPYING.txt")
+    (notices / "README.txt").write_text(
+        "This local package uses CPython and Tcl/Tk; see the runtime notices in the Python license and Tk license.\n"
+        "The executable launcher is provided by PyInstaller; its license includes a bundling exception.\n"
+        "Confirm every runtime redistribution obligation, including Microsoft runtime files, before public distribution.\n"
+        "No ESP-IDF binaries, third-party reproduction projects, or user data are included.\n",
+        encoding="utf-8")
+
+
+def public_demo(run, env):
+    generator = ROOT / "examples/public/make_demo.py"
+    if not generator.is_file():
+        return None
+    win_path(generator, stat.S_ISREG)
+    dest = run / "public-demo"
+    subprocess.run([sys.executable, "-B", "-m", "examples.public.make_demo", str(dest), "--verify"],
+                   cwd=ROOT, env=env, check=True, timeout=35)
+    win_path(dest, stat.S_ISDIR)
+    # Explicit output whitelist; no .bin files or arbitrary subtrees enter the bundle.
+    for path in dest.iterdir():
+        if path.name == "SIMULATED-DEMO.txt":
+            win_path(path, stat.S_ISREG)
+            continue
+        if path.name not in DEMO_DIRS:
+            raise ValueError("unexpected public demo output: " + path.name)
+        for file in win_path(path, stat.S_ISDIR).iterdir():
+            if file.name not in DEMO_FILES:
+                raise ValueError("unexpected public demo file: " + file.name)
+            win_path(file, stat.S_ISREG)
+    return dest
+
+
+def arch(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--staging-only", action="store_true", help="Build and smoke within the fresh build job only")
+    args = ap.parse_args(argv)
+    if os.name != "nt" or struct.calcsize("P") != 8 or sysconfig.get_platform() != "win-amd64":
+        ap.error("Start this script with 64-bit x86 Windows Python.")
+    pyi = importlib.metadata.version("pyinstaller")
+    ver = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", ver):
+        ap.error("VERSION must be a numeric major.minor.patch.")
+    archive_name = f"ForgeLab-{ver}-Windows-x64.zip"
+    folder_name = f"ForgeLab-{ver}"
+    final = DIST / folder_name
+    for directory in (ROOT, WORK, DIST):
+        win_path(directory)
+    summary = DIST / f"{folder_name}-smoke.txt"
+    if not args.staging_only:
+        for output in (final, DIST / archive_name, summary):
+            win_path(output)
+            if output.exists():
+                raise FileExistsError("release output already exists; deliberately do not overwrite it")
+    run = WORK / ("windows-" + uuid.uuid4().hex[:12])
+    run.mkdir(parents=True, exist_ok=False)
+    for area in ("tmp", "spec", "work", "dist", "empty-cwd"):
+        (run / area).mkdir()
+    build_env = dict(os.environ)
+    for variable in tuple(build_env):
+        if re.search(r"key|token|secret|password|credential", variable, re.I) or variable.upper() in {
+                "PYTHONHOME", "PYTHONSTARTUP", "PYTHONPATH", "TCL_LIBRARY", "TK_LIBRARY", "TCLLIBPATH"}:
+            build_env.pop(variable, None)
+    build_env.update(TMP=str(run / "tmp"), TEMP=str(run / "tmp"), PYTHONUTF8="1",
+                     PYTHONDONTWRITEBYTECODE="1", PYINSTALLER_CONFIG_DIR=str(run / "cache"))
+    demo = public_demo(run, build_env)
+    if demo is None:
+        raise RuntimeError("Public text-only demo is required for the portable bundle.")
+    release_tuple = tuple(map(int, ver.split("."))) + (0,)
+    pe_version = run / "version-info.txt"
+    pe_version.write_text(
+        f"VSVersionInfo(ffi=FixedFileInfo(filevers={release_tuple}, prodvers={release_tuple}, "
+        "mask=0x3f, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0,0)), "
+        "kids=[StringFileInfo([StringTable('040904b0',[StringStruct('FileDescription', "
+        f"'ForgeLab workbench'), StringStruct('FileVersion','{ver}'), StringStruct('ProductName','ForgeLab'), "
+        f"StringStruct('ProductVersion','{ver}')])]), VarFileInfo([VarStruct('Translation', [1033,1200])])])",
+        encoding="ascii")
+    command = [sys.executable, "-B", "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir", "--noupx",
+               "--version-file", str(pe_version), "--name", "ForgeLab", "--distpath", str(run / "dist"),
+               "--workpath", str(run / "work"), "--specpath", str(run / "spec"), "--paths", str(ROOT)]
+    for rel in EVIDENCE_FILES:
+        src = win_path(ROOT / rel, stat.S_ISREG)
+        command += ["--add-data", f"{src}:{Path(rel).parent.as_posix()}"]
+    if demo:
+        command += ["--add-data", f"{demo}:examples/public/demo"]
+    command += [str(win_path(ROOT / "tools/packaging/entry.py", stat.S_ISREG))]
+    print("Build directory:", run, flush=True)
+    with (run / "build.log").open("w", encoding="utf-8") as log:
+        log.write(f"Windows x64; CPython {sys.version.split()[0]}; PyInstaller {pyi}; ForgeLab {ver}\n")
+        log.flush()
+        subprocess.run(command, cwd=ROOT, env=build_env, stdout=log, stderr=subprocess.STDOUT,
+                       check=True, timeout=180)
+    product = run / "dist" / "ForgeLab"
+    (product / "README-请先读.txt").write_text(dist_text(ver, bool(demo)), encoding="utf-8-sig")
+    add_notices(product)
+    smoke_log = run / "smoke.log"
+    sroot = Path(os.environ["SystemRoot"])
+    # New empty cwd, no Python/IDF on PATH, no user credentials in the smoke process.
+    smoke_env = {"SystemRoot": str(sroot), "WINDIR": str(sroot), "PATH": str(sroot / "System32"),
+                 "TEMP": str(run / "tmp"), "TMP": str(run / "tmp")}
+    exe = product / "ForgeLab.exe"
+    subprocess.run([str(exe), "--smoke-log", str(smoke_log)], cwd=run / "empty-cwd", env=smoke_env,
+                   check=True, timeout=45, creationflags=subprocess.CREATE_NO_WINDOW)
+    text = smoke_log.read_text(encoding="utf-8")
+    if "smoke PASS" not in text or any((run / "empty-cwd").iterdir()):
+        raise RuntimeError(f"packaged smoke did not pass from an empty directory: {smoke_log}")
+    print(text.rstrip())
+    if args.staging_only:
+        print("Staged executable:", exe)
+        print("Smoke log:", smoke_log)
+        return 0
+    DIST.mkdir(exist_ok=True)
+    package_zip = run / archive_name
+    with zipfile.ZipFile(package_zip, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for file in sorted(product.rglob("*")):
+            if file.is_file():
+                archive.write(file, (Path(folder_name) / file.relative_to(product)).as_posix())
+    package_digest = sha256(package_zip.read_bytes()).hexdigest()
+    product.rename(final)
+    package_zip.rename(DIST / archive_name)
+    with summary.open("x", encoding="utf-8") as report:
+        report.write(f"ForgeLab {ver} · Windows x64 · CPython {sys.version.split()[0]} · PyInstaller {pyi}\n")
+        report.write("Portable smoke: ran packaged executable from separate, empty working directory.\n")
+        report.write("Child PATH was limited to Windows System32; no Python/EDA/IDF activated.\n")
+        report.write(text)
+        report.write(f"ZIP SHA-256: {package_digest}\n")
+    print("Executable:", final / "ForgeLab.exe")
+    print("ZIP:", DIST / archive_name, f"({package_digest})")
+    print("Smoke log:", summary)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(arch())
