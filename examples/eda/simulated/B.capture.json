@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "simulated",
+  "board_rev": "B",
+  "sheet_id": "Display",
+  "expected_sheet_id": "Display",
+  "project_relpath": null,
+  "project_snapshot_ref": null,
+  "eda_version": null,
+  "format": "Protel2",
+  "netlist_path": "B.net",
+  "sync_ok": true,
+  "origin": "handwritten test only"
+}

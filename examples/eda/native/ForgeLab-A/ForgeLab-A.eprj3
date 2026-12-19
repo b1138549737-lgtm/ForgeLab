@@ -1,0 +1,62 @@
+{
+  "name": "ForgeLab-A",
+  "owner_uuid": "61137369b3d25be1a06124a1a5a32664",
+  "creator_uuid": "61137369b3d25be1a06124a1a5a32664",
+  "modifier_uuid": "61137369b3d25be1a06124a1a5a32664",
+  "created_at": "2026-12-19 09:33:26",
+  "updated_at": "2026-12-19 09:33:26",
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "0b510cd2d15458ca": {
+        "uuid": "0b510cd2d15458ca",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "3cb4674990185f4f": {
+        "uuid": "3cb4674990185f4f",
+        "name": "Display",
+        "board": "0b510cd2d15458ca",
+        "source": "",
+        "version": "1797672806254",
+        "updateTime": 1797672806254
+      }
+    },
+    "sheets": {
+      "2592907c3c865dcf": {
+        "uuid": "2592907c3c865dcf",
+        "title": "Bus",
+        "schematic_uuid": "3cb4674990185f4f",
+        "zIndex": 1,
+        "source": "",
+        "version": "1797672806254",
+        "updateTime": 1797672806254
+      }
+    },
+    "owner": {
+      "uuid": "61137369b3d25be1a06124a1a5a32664"
+    },
+    "pcbs": {},
+    "panels": {},
+    "blockSymbols": {},
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "2592907c3c865dcf",
+    "settings": {}
+  },
+  "default_sheet": "2592907c3c865dcf",
+  "boards": [],
+  "branch_uuid": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "content": "",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "pcb_count": 0,
+  "block_symbol_attrs_groups": {}
+}
