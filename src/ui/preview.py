@@ -7,6 +7,7 @@ from tkinter import filedialog, ttk
 
 from src.ui.checklist_view import ChecklistPane, default_materials
 from src.ui.compatibility_view import CompatibilityPane
+from src.ui.environment_view import EnvironmentPane
 from src.ui.model import demo_packages, diagram_preview, package_preview
 
 REPO = Path(__file__).resolve().parents[2]
@@ -76,6 +77,10 @@ class Workbench:
         self.tabs.add(self.checklist, text="开源资料清单")
         self.compatibility = CompatibilityPane(self.tabs, REPO)
         self.tabs.add(self.compatibility, text="配套核对")
+        self.environment = EnvironmentPane(
+            self.tabs, get_untrusted_roots=lambda: ((self.checklist.folder,) if self.checklist.folder else ())
+        )
+        self.tabs.add(self.environment, text="开发环境")
         self.tabs.select(self.compatibility)
         evidence = ttk.Frame(self.tabs, padding=(10, 10), style="Page.TFrame")
         self.tabs.add(evidence, text="固件和图纸证据预览")
@@ -231,6 +236,7 @@ class Workbench:
         self.retired = True
         self.checklist.close()
         self.compatibility.close()
+        self.environment.close()
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.window.destroy()
 
@@ -265,6 +271,8 @@ def main():
             assert ui.checklist.rows, ui.checklist.summary.get()
             assert "选择" not in ui.checklist.summary.get(), "materials not rendered"
             assert ui.checklist.next_action.get(), "missing next action"
+        assert ui.environment.intent.get() == "查看现成包"
+        assert ui.environment.job is None, "viewing release packages must not inspect tools"
         pane = ui.compatibility
         f04 = "-"
         if all(path.is_dir() for path in (*pane.diagrams.values(), *pane.packages.values())):
