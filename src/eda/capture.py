@@ -55,7 +55,7 @@ def snapshot(project):
 
 def select_session(rows, project, session):
     found = [r for r in rows if r.get("sessionId")==session and
-             str(r.get("status","")).lower() in {"open","opened","ready","active","running","connected"} and
+             str(r.get("status","")).lower() in {"alive","open","opened","ready","active","running","connected"} and
              isinstance(r.get("path"),str) and Path(r["path"]).resolve()==project.resolve()]
     if len(found)!=1: raise ValueError("No unique known-live session at this exact project path.")
     return found[0]

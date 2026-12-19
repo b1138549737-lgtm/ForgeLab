@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "record_id": "2a97d0c26ad7828df206843593ec6f765297fa35d58c6bf9cbbea7b76e77d682",
+  "evidence_kind": "real",
+  "board_rev": "A",
+  "project_relpath": "examples/eda/native/ForgeLab-A/ForgeLab-A.eprj3",
+  "snapshot_ref": "5ab9f31f93b4f00d6c0da6be454876b99d8a81be2b4ee19a2b51e53bd82df49b",
+  "sheet_id": "2592907c3c865dcf",
+  "eda_version": "4.1.128.eafc08c8",
+  "signals": [
+    {
+      "signal": "SDA",
+      "screen": {
+        "ref": "J1",
+        "pin": "3"
+      },
+      "net_name": null,
+      "mcu": {
+        "ref": "U1",
+        "part_number": "ESP32-S3-WROOM-1",
+        "pad": null
+      },
+      "gpio": null,
+      "state": "missing",
+      "reason": "UNSUPPORTED_PROTEL2_LINE:1",
+      "refs": [],
+      "candidates": []
+    },
+    {
+      "signal": "SCL",
+      "screen": {
+        "ref": "J1",
+        "pin": "4"
+      },
+      "net_name": null,
+      "mcu": {
+        "ref": "U1",
+        "part_number": "ESP32-S3-WROOM-1",
+        "pad": null
+      },
+      "gpio": null,
+      "state": "missing",
+      "reason": "UNSUPPORTED_PROTEL2_LINE:1",
+      "refs": [],
+      "candidates": []
+    }
+  ],
+  "netlist": {
+    "format": "Protel2",
+    "artifact_ref": "export.net",
+    "sha256": "a30cbd0e7b3f954510c671dba882fafe73fb942abb2f74d86ba83e1380ca8d6a",
+    "export_status": "UNSUPPORTED_PROTEL2_LINE:1"
+  }
+}

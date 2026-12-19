@@ -1,0 +1,17 @@
+{
+  "export_page": "2592907c3c865dcf",
+  "tab": "2592907c3c865dcf@4ba100b3390dab8f728751fd6b4c1c4a2ebcd0d8ab86dc6e3af2a5e4894654bd",
+  "sync_ok": true,
+  "raw_sha256": "a30cbd0e7b3f954510c671dba882fafe73fb942abb2f74d86ba83e1380ca8d6a",
+  "raw_size": 895,
+  "snapshot_files": {
+    "ForgeLab-A.eprj3": "00373d5309cda202c56717a9e9e97d8230d3ba0cb6387381e3f2d120c9627e56",
+    "sch/Display/Bus.esch2": "48cda89f9ffd3981ca86b36a75030cd630efc10e1fdb93f19bb6003e807307a1",
+    "sch/Display/Display.ecfg": "8245b1343628c9b13e073b05a06aa9bb8048bbd9ad63d6b9db87da45164374ba",
+    "sch/Display/Display.evar": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "interface_sha256": "b650a5c3d01ded70ee3a95de1d2ff9ee07e721ebf9c818d40beb0bbb31bd75f8",
+  "session": "699cf628-aec7-4dc5-803e-a29c79995434",
+  "session_status": "alive",
+  "version": "4.1.128.eafc08c8"
+}

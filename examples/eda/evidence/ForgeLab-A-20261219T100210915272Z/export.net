@@ -1,0 +1,75 @@
+PROTEL NETLIST 2.0
+[
+DESIGNATOR
+J1
+FOOTPRINT
+
+PARTTYPE
+ForgeLab OLED interface
+DESCRIPTION
+Signal excerpt
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+ForgeLab OLED interface
+PCB Layer
+Default
+Name
+ForgeLab OLED interface
+Designator
+J1
+Symbol
+ForgeLab OLED interface
+Unique ID
+b2eef83e6783
+Description
+Signal excerpt
+
+*
+]
+[
+DESIGNATOR
+U1
+FOOTPRINT
+
+PARTTYPE
+ESP32-S3-WROOM-1
+DESCRIPTION
+Signal excerpt
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+ESP32-S3-WROOM-1
+PCB Layer
+Default
+Name
+ESP32-S3-WROOM-1
+Designator
+U1
+Symbol
+ESP32-S3-WROOM-1
+Unique ID
+7bf0bea435d7
+Description
+Signal excerpt
+
+*
+]
+(
+N_DATA 
+J1-3 ForgeLab OLED interface-SDA Passive 
+U1-12 ESP32-S3-WROOM-1-IO8 Passive 
+)
+(
+N_CLK 
+J1-4 ForgeLab OLED interface-SCL Passive 
+U1-17 ESP32-S3-WROOM-1-IO9 Passive 
+)

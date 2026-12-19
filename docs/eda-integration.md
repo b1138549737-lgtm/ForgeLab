@@ -1,6 +1,6 @@
 # F02｜EDA 接入：哪些证据已经有，哪些还没有
 
-**本轮状态：** 本机 CLI 帮助输出、桥接器响应以及运行模式查询均已取得。版本 4.1.128.eafc08c8，doctor 返回 connected=true、versionMatch=true，模式 HALF_OFFLINE。受 Windows 客户端日志 EPERM 异常影响，已停止再次启动客户端；没有当前项目真实导出记录。帮助文本在 examples/eda/evidence/cli-help.txt，不是网表。独立原创的 A/B 原生工程文件已经生成，程序校验了页标识、元件和线记录结构，但本轮尚未验证 GUI 打开效果、客户端格式验证、活动图页或真实导出语法。模拟报告不得改成实测。
+**状态（2026-12-19）：** 嘉立创 4.1.128 已从用户打开的 ForgeLab-A Display / Bus 真实导出并成功解析。A：J1.3 → U1.12 → GPIO8；J1.4 → U1.17 → GPIO9。首份原始导出保留了此前解析器不支持表头的失败记录，修正会话状态 alive 和原生 Protel2 2.0 语法后重新采集通过。B 尚未获得真实导出。
 
 ## 项目与取证边界
 
@@ -8,7 +8,7 @@
 - J1 为本项目自定义 I²C 显示屏接口，1=GND，2=3V3，3=SDA，4=SCL。本样例只画两条信号；未实现供电/去耦/上拉/完整引出或上板验收，不能用作制板、接线或烧录指导。无商用显示模块针序假设。
 - 模组为 ESP32-S3-WROOM-1，依据[乐鑫数据手册 v1.8 第 3 章表 3-1](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=11)：模块第 12 脚为 GPIO8，第 17 脚为 GPIO9，第 18 脚为 GPIO10。不用封装脚号直接推算 GPIO、不读固件清单。设计意图为 A 的 J1.3→U1.12，B 的 J1.3→U1.18，J1.4→U1.17 不动；这不是客户端已导出结论。
 - 数据层分离：interface.json 指定器件/屏端角色与数据手册；Protel2 解析器检查组件块中的模组名称、网络的端点、对应物理脚是否唯一，然后映射到 GPIO。SDA/SCL 同网、同端点挂多个网、资料缺失、重复记录、未支持的语法均不报通过。导出器对实际客户端响应、工程快照和文件内容负责。核心不读固件目录。新版本输出超出受支持语法时先保留原件，补测试和适配，不以手写网表冒充。
-- 适配器现仅支持 UTF-8/UTF-8 BOM、单页、括号网块、每行一个“位号-脚号”的 Protel2 子集，要求模组标识可在器件块中确切匹配。其他文件类型和多页工程均未验证。
+- 适配器支持 UTF-8/UTF-8 BOM、单页、真实 Protel2 2.0 表头与元件字段及其端点元数据，也保留精简模拟格式，要求模组标识可在器件块中确切匹配。其他文件类型和多页工程均未验证。
 
 ## 无需 EDA 的复现（项目根目录）
 
@@ -20,7 +20,7 @@ python -B -m src.eda.diagram examples/eda/simulated/B.capture.json examples/eda/
 
 两份输出均须标注 simulated。仅对夹具，SDA 应由 8 变为 10、SCL 保持 9。同路径内容或映射变化会改变 record_id。模拟、未验证来源及实际采集分开；离线入口不接受标志位将 JSON 提升为真实采集。
 
-## 将来的真实采集（非本轮实测）
+## 真实采集复现（A 已实测；B 待采集）
 
 仅在应用由本人成功打开、日志权限正常且对应样例已打开并聚焦 Bus 页后使用；有权限报错时停止，不重启、不改日志/ACL、不动 555 工程。导出器没有打开/关闭或激活窗口、切模式等操作。先确认匹配的现有会话 ID，A、B 分别用其各自的 ID，不粘贴任意其他项目的 ID：
 
@@ -34,3 +34,5 @@ python -B -m src.eda.capture B <B的现有会话ID>
 **F02 真实验收**：核对两次实际工程路径、页及有权公开的源文件。两份独立原始网表能反查上述 J1→U1 端点变化；接口源与模组手册必须可追溯，记录中两线均已知。否则只记录已走到哪一步和实际错误。
 
 参考：[官方 CLI](https://prodocs.lceda.cn/cn/api/guide/cli.html)、[网表 API](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html)、[当前文档 API](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_selectcontrol.getcurrentdocumentinfo.html)、[工程格式](https://github.com/easyeda/easyeda-eprj3-format)。导出 API 为 Beta。
+
+A 首次采集：examples/eda/evidence/ForgeLab-A-20261219T100210915272Z；修正后采集：examples/eda/evidence/ForgeLab-A-20261219T100324017224Z。原始网表分别保留，首次失败不作为通过。重新计算 export.net SHA-256 可与 provenance.json 核对。
