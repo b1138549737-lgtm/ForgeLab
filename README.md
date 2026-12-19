@@ -2,6 +2,8 @@
 
 嘉立创 EDA 工具生态赛道。当前先验证 Windows 上的一组 ESP32-S3 I²C 屏幕复刻流程。
 
+双击 Start-ForgeLab.cmd 打开[桌面预览](docs/desktop-preview.md)：真实固件与模拟图纸分开呈现，不作板卡配套裁决。
+
 - [F01 数据接口约定](docs/contract.md)及[新手复刻流程](docs/replication-flow.md)
 - [F02 EDA 接入和复现](docs/eda-integration.md)及[日志问题排查](docs/eda-diagnostic-20261219.md)
 - [F03 固件与便携清单](docs/firmware-manifest.md)
