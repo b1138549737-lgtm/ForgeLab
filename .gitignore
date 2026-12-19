@@ -13,3 +13,5 @@ build-*/
 
 # Private third-party projects, never commit or publish.
 /_local_imports/
+
+/tests/environment/.scratch/
