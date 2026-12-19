@@ -56,6 +56,35 @@ class PackageTests(unittest.TestCase):
         self.assertEqual((result["file_check"], result["build_evidence_check"], result["evidence_kind"]),
                          ("MATCH", "PORTABLE_CONSISTENT", "simulated"))
 
+    def test_manifest_cannot_relabel_application(self):
+        out = self.issue()
+        app = out / self.desc["app_bin"]
+        replacement = b"other binary of a different size"
+        app.write_bytes(replacement)
+        m = manifest.parse(out / "BuildManifest.json")
+        m["artifact"].update(sha256=manifest.sha(replacement), size_bytes=len(replacement))
+        manifest.write(out / "BuildManifest.json", m)
+        result = manifest.inspect(out)
+        self.assertEqual((result["file_check"], result["build_evidence_check"]), ("MATCH", "UNKNOWN"))
+        self.assertIn("build output", result["evidence_reason"])
+
+    def test_real_claim_requires_consistent_compiled_marker_on_selected_bytes(self):
+        out = self.issue()
+        p = out / "portable-evidence.json"
+        e = manifest.parse(p)
+        m = manifest.parse(out / "BuildManifest.json")
+        m["evidence_kind"] = e["evidence_kind"] = "real"
+        for payload in (b"without marker", b"FL-I2C-v1:SDA=8;SCL=9;END\0FL-I2C-v1:SDA=10;SCL=9;END"):
+            e["app_output_record"].update(artifact_sha256=manifest.sha(payload), size_bytes=len(payload))
+            m["artifact"].update(sha256=manifest.sha(payload), size_bytes=len(payload))
+            (out / "forgelab_display.bin").write_bytes(payload)
+            manifest.write(p, e)
+            m["portable_sha256"] = manifest.sha(p.read_bytes())
+            manifest.write(out / "BuildManifest.json", m)
+            result = manifest.inspect(out)
+            self.assertEqual((result["file_check"], result["build_evidence_check"]), ("MATCH", "UNKNOWN"))
+            self.assertIn("compiled marker", result["evidence_reason"])
+
     def test_same_name_same_length_substitution(self):
         out = self.issue()
         p = out / self.desc["app_bin"]
@@ -63,7 +92,8 @@ class PackageTests(unittest.TestCase):
         p.write_bytes(b"X" * p.stat().st_size)
         after = manifest.inspect(out)
         self.assertNotEqual(before["actual_sha256"], after["actual_sha256"])
-        self.assertEqual(after["file_check"], "MISMATCH")
+        self.assertEqual((after["file_check"], after["build_evidence_check"]),
+                         ("MISMATCH", "PORTABLE_CONSISTENT"))
 
     def test_build_evidence_missing_but_bytes_match(self):
         out = self.issue()
