@@ -9,6 +9,7 @@
 - [F03 固件与便携清单](docs/firmware-manifest.md)
 - [桌宠资料清单实测](docs/desktop-pet-intake.md)
 - [F04 配套判定与复现](docs/compatibility.md)
+- [F05 工程目录导入和缺件提示](docs/directory-import.md)
 - [开发状态](docs/status.md)
 
 本地真实固件输出保留在 examples/firmware/releases/，二进制不纳入 Git；新检出的仓库需按 F03 文档构建本地包。仓库不负责刷写或操作实物。模拟原理图网表不作为赛事实测证据。
