@@ -11,6 +11,7 @@ from src.ui.checklist_view import ChecklistPane, default_materials
 from src.ui.compatibility_view import CompatibilityPane, builtins
 from src.ui.environment_view import EnvironmentPane
 from src.ui.model import diagram_preview, package_preview
+from src.ui.url_intake_view import UrlIntakePane
 from src.ui.workbench import GuidePane, recommend
 
 try:
@@ -116,7 +117,7 @@ class Workbench:
         body = ttk.Frame(win, padding=(24, 17), style="Page.TFrame")
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="ForgeLab  复刻证据工作台", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(body, text="资料与核对在本地   ·   不运行导入文件、不烧录   ·   联网求助需手动确认",
+        ttk.Label(body, text="本地核对 · 不执行、不烧录 · 公开链接只在你点生成时读取",
                   style="Page.TLabel").pack(anchor="w", pady=(1, 14))
         style.configure("TNotebook", background=PALETTE["bg"], borderwidth=0)
         style.configure("TNotebook.Tab", background=PALETTE["tint"], padding=(14, 7))
@@ -125,6 +126,8 @@ class Workbench:
         self.tabs.pack(fill="both", expand=True)
         self.guide = GuidePane(self.tabs, self.go, simulated_demo=self.use_public, demo_available=self.demo_available)
         self.tabs.add(self.guide, text="开始复刻")
+        self.url_intake = UrlIntakePane(self.tabs, lambda: self.go("choose"))
+        self.tabs.add(self.url_intake, text="链接下载清单")
         self.checklist = ChecklistPane(self.tabs, None if self.use_public else default_materials(REPO))
         self.tabs.add(self.checklist, text="开源资料清单")
         self.compatibility = CompatibilityPane(self.tabs, (self.public_diagrams["A"].parent if self.use_public else REPO))
@@ -223,6 +226,10 @@ class Workbench:
                 self.compatibility.firmware.set("A")
                 self.compatibility.refresh(True)
             self.tabs.select(self.compatibility)
+        elif route == "url":
+            self.context_kind = "url"
+            self.tabs.select(self.url_intake)
+            self.url_intake.entry.focus_set()
         elif route == "environment":
             self.context_kind = "environment"
             self.tabs.select(self.environment)
@@ -239,6 +246,8 @@ class Workbench:
             self.context_kind = "materials"
         elif selected == str(self.compatibility):
             self.context_kind = "demo"
+        elif selected == str(self.url_intake):
+            self.context_kind = "url"
         elif selected == str(self.environment):
             self.context_kind = "environment"
         self._state_changed()
@@ -409,6 +418,7 @@ class Workbench:
         self.checklist.close()
         self.compatibility.close()
         self.environment.close()
+        self.url_intake.close()
         if self.help is not None:
             self.help.close()
         self.pool.shutdown(wait=False, cancel_futures=True)
@@ -475,7 +485,27 @@ def main():
             assert pane.current and pane.current["overall"] == "SCOPED_MATCH", pane.current
             assert wrong != pane.current["input_revision"], "input identity did not change"
             f04 = "B/A conflict -> B/B scoped match"
-        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; simulated rows=2; "
+        ui.go("url")
+        url = ui.url_intake
+        assert ui.tabs.select() == str(url) and url.job is None
+        url.analyzer = lambda link, *, pasted_text=None: {
+            "title": "合成网页条目（界面测试，不联网）", "source_status": "snapshot",
+            "items": [{"title": "可复刻资料", "priority": "required",
+                       "url": "https://example.com/material", "note": "只测展示"}],
+            "next_action": "自行确认项目版本后下载。",
+        }
+        url.url.set("https://example.com/project")
+        assert not url.table.get_children()
+        url.start()
+        cutoff = time.monotonic() + 5
+        while url.pending and time.monotonic() < cutoff:
+            win.update()
+            time.sleep(.025)
+        assert len(url.table.get_children()) == 1 and "本地版本快照" in url.head.get()
+        assert url.link.get() == "https://example.com/material"
+        url.url.set("https://example.com/another")
+        assert not url.table.get_children() and not url.link.get()
+        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; URL pane=offline snapshot/render/reset; simulated rows=2; "
               f"packages={len(ui.names)}; material rows={len(ui.checklist.rows)}; F04={f04}")
     finally:
         ui.close()
