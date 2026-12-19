@@ -1,6 +1,6 @@
 """Build a newcomer checklist from directory names and metadata, without using file contents."""
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import stat
 
@@ -10,8 +10,9 @@ MAX_EVIDENCE = 8
 REPARSE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 FIRMWARE = {".hex", ".bin", ".uf2", ".dfu"}
 SOURCE_PROJ = {".uvproj", ".uvprojx", ".ioc", ".ewp"}
-BOARD_DESIGN = {".eprj3", ".epro", ".esch2", ".epcb2", ".schdoc", ".pcbdoc",
-                ".kicad_pro", ".kicad_sch", ".kicad_pcb", ".sch", ".brd"}
+PRIMARY_PROJECT = {".eprj3", ".epro", ".kicad_pro", ".prjpcb"}
+BOARD_DESIGN = PRIMARY_PROJECT | {".esch2", ".epcb2", ".schdoc", ".pcbdoc",
+                                  ".kicad_sch", ".kicad_pcb", ".sch", ".brd"}
 MODELS = {".step", ".stp", ".stl", ".obj", ".3mf"}
 EXECUTABLE = {".exe", ".msi", ".inf", ".sys", ".apk", ".cmd", ".bat", ".ps1", ".sh"}
 
@@ -21,9 +22,16 @@ def _linked(metadata):
 
 
 def _enumerate(root):
-    names, stack = [], [(root, 0)]
     seen = links = skipped = unreadable = deep = 0
     capped = False
+    # Reject an alias anywhere in the selected root path as well as its children.
+    root = root.absolute()
+    if ".." in root.parts or root.drive.startswith(chr(92) * 2):
+        raise ValueError("请选择一个普通的本地目录。")
+    for parent in reversed(root.parents):
+        if _linked(parent.lstat()):
+            raise ValueError("所选路径经过链接或联接点。")
+    names, stack = [], [(root, 0)]
     home = root.lstat()
     if not stat.S_ISDIR(home.st_mode) or _linked(home):
         raise ValueError("请选择一个普通目录，不使用链接或联接点。")
@@ -57,7 +65,7 @@ def _enumerate(root):
                             names.append(Path(ent.path).relative_to(root).as_posix())
                     except OSError:
                         unreadable += 1
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
             unreadable += 1
     warnings = []
     if links:
@@ -181,18 +189,84 @@ def _generic(paths, partial):
     return rows, action
 
 
-def scan(root):
-    """Return JSON-friendly inventory; paths in evidence are relative to the selected root."""
+def _project_candidates(paths):
+    """Recognize entries by names, not by guessing that all files form one board."""
+    primaries = [PurePosixPath(p) for p in paths if _ext(p) in PRIMARY_PROJECT]
+    secondary = [PurePosixPath(p) for p in paths if _ext(p) in BOARD_DESIGN - PRIMARY_PROJECT]
+    # Strong project entries shadow supporting objects in the same folder.
+    # Only observed/typical EDA subfolder names count, not arbitrary version folders.
+    children = {"sch", "pcb", "schematic", "schematics", "layout"}
+    selected = [p.as_posix() for p in primaries]
+    support = {
+        ".eprj3": {".esch2", ".epcb2"},
+        ".epro": {".esch2", ".epcb2"},
+        ".kicad_pro": {".kicad_sch", ".kicad_pcb"},
+        ".prjpcb": {".schdoc", ".pcbdoc"},
+    }
+    primary_folders = {}
+    for p in primaries:
+        primary_folders.setdefault(p.parent, set()).update(support[p.suffix.casefold()])
+
+    def is_support(path):
+        ext = path.suffix.casefold()
+        if ext in primary_folders.get(path.parent, set()):
+            return True
+        return any(ext in primary_folders[parent] and
+                   path.relative_to(parent).parts[0].casefold() in children
+                   for parent in path.parents if parent in primary_folders)
+
+    standalone = {p for p in secondary if not is_support(p)}
+    # Exact same-basename KiCad drawing/board pair is a single plausible entry;
+    # this labels the entry only, not genuine pairing or electrical compatibility.
+    for path in secondary:
+        if path in standalone and not (path.suffix.casefold() == ".kicad_pcb" and
+                                       path.with_suffix(".kicad_sch") in standalone):
+            selected.append(path.as_posix())
+    return sorted(selected, key=lambda p: (p.count("/"), p.casefold(), p))
+
+
+def _within_project(paths, entry, candidates):
+    chosen = PurePosixPath(entry)
+    siblings = [PurePosixPath(p) for p in candidates if p != entry]
+    if siblings and (not chosen.parent.parts or any(p.parent == chosen.parent for p in siblings)):
+        return [entry], "多个工程共享同一资料目录，未将公用说明、固件或其他文件自动归给选中工程。"
+    excludes = {p.parent for p in siblings if chosen.parent in p.parent.parents}
+    scoped = [p for p in paths if chosen.parent in PurePosixPath(p).parents
+              and excludes.isdisjoint(PurePosixPath(p).parents)]
+    if siblings or chosen.parent.parts:
+        return scoped, "仅列选中工程所在子目录的材料，排除其他工程和上级公共材料；同目录不证明配套。"
+    return scoped, None
+
+
+def scan(root, selected_project=None):
+    """Read names and metadata. A chosen project must exactly match a listed relative path."""
     selected = Path(root)
     try:
         paths, warnings, partial = _enumerate(selected)
-    except (OSError, ValueError):
-        return dict(root_name=selected.name, items=[],
+    except (OSError, ValueError, RuntimeError):
+        return dict(root_name=selected.name, items=[], projects=[], selected_project=None, requires_selection=False,
                     next_action="请选择存在且可读取的普通资料目录（非链接或联接点）。",
                     warnings=["未读取任何材料。"])
-    if _pet_version(paths):
+    projects = _project_candidates(paths)
+    choice = selected_project if isinstance(selected_project, str) and selected_project in projects else None
+    invalid = selected_project is not None and choice is None
+    needs_choice = bool(projects) and choice is None and (len(projects) > 1 or invalid)
+    if invalid:
+        warnings.append("没有使用上次选择：它不是本次所列的相对工程入口。")
+    if needs_choice:
+        rows = [_item("工程选择", projects, "candidate",
+                      "只列项目入口；选定之前不会将任一工程的图纸、固件和配套说明拼在一起。",
+                      partial)]
+        action = "请按作者说明或手头板号选择一个工程入口；现在不要选固件。"
+    elif choice or projects:
+        scoped, note = _within_project(paths, choice or projects[0], projects)
+        if note:
+            warnings.append(note)
+        rows, action = _generic(scoped, partial)
+    elif _pet_version(paths):
         rows, action = _pet(paths, partial)
     else:
         rows, action = _generic(paths, partial)
     warnings.insert(0, f"清点了 {len(paths)} 个普通文件。只凭文件名和目录分类，不解析、不运行、不做兼容性判断。")
-    return dict(root_name=selected.name, items=rows, next_action=action, warnings=warnings)
+    return dict(root_name=selected.name, items=rows, next_action=action, warnings=warnings,
+                projects=projects, selected_project=choice, requires_selection=needs_choice)
