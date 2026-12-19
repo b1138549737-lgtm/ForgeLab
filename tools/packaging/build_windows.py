@@ -169,8 +169,12 @@ def arch(argv=None):
     subprocess.run([str(exe), "--smoke-log", str(smoke_log)], cwd=run / "empty-cwd", env=smoke_env,
                    check=True, timeout=45, creationflags=subprocess.CREATE_NO_WINDOW)
     text = smoke_log.read_text(encoding="utf-8")
-    if "smoke PASS" not in text or any((run / "empty-cwd").iterdir()):
-        raise RuntimeError(f"packaged smoke did not pass from an empty directory: {smoke_log}")
+    expected_smoke = ["smoke PASS"]
+    if release_tuple >= (0, 1, 1, 0):
+        expected_smoke.extend(["URL pane=offline snapshot/render/reset",
+                               "URL backend=offline pasted public links"])
+    if any(marker not in text for marker in expected_smoke) or any((run / "empty-cwd").iterdir()):
+        raise RuntimeError(f"packaged smoke did not prove all expected workflows: {smoke_log}")
     print(text.rstrip())
     if args.staging_only:
         print("Staged executable:", exe)
