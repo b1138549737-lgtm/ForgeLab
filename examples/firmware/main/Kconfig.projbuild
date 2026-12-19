@@ -1,0 +1,8 @@
+menu "ForgeLab reference board"
+config FORGELAB_SDA
+    int "Display SDA GPIO"
+    range 0 48
+config FORGELAB_SCL
+    int "Display SCL GPIO"
+    range 0 48
+endmenu

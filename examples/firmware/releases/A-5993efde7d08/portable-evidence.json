@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "real",
+  "build_id": "A-5993efde7d08",
+  "target": "esp32s3",
+  "idf_version": "v6.0.1",
+  "signals": {
+    "SDA": 8,
+    "SCL": 9
+  },
+  "driver_binding": {
+    "source": "main/display.c",
+    "sha256": "a75b62ca408cfcc6e9e155edce4c42a60992e61f5be1c003a2e886314ba0f982",
+    "SDA": "cfg.sda_io_num = CONFIG_FORGELAB_SDA",
+    "SCL": "cfg.scl_io_num = CONFIG_FORGELAB_SCL",
+    "consumer": "i2c_new_master_bus(&cfg, &bus)",
+    "compiled_marker": "FL-I2C-v1:SDA=8;SCL=9;END"
+  },
+  "effective_config": {
+    "source": "build/config/sdkconfig.h",
+    "sha256": "b10d518813721f0aa77f0513ea8a7ed4bef20b804d8e304fa84d44e629b9c144"
+  },
+  "source_files": {
+    "CMakeLists.txt": "19e814bf7b45d3ea6f37835660fc62478d322f572045706702ffa9aba7a4359b",
+    "main/CMakeLists.txt": "024363c49c95ac188fb5ab86b4b7fecf4ecf4332dbde598ed59ab46308b4d7a9",
+    "main/display.c": "a75b62ca408cfcc6e9e155edce4c42a60992e61f5be1c003a2e886314ba0f982",
+    "main/Kconfig.projbuild": "6ab5f30de771cb7c627b9fe21eda01a97d8ccfaef6e63fee4526b0b8585b4907",
+    "variants/A.defaults": "9e67d72d862aa250ccfb679296cd6a13411f1340531731833df04d6c518da5df"
+  },
+  "app_output_record": {
+    "source": "build/project_description.json",
+    "app_bin": "forgelab_display.bin",
+    "sha256": "387b92c4f81145d817b1a099f57a1cd0b6b57e3e8ae87357dace24825c1798fb"
+  },
+  "build_log": {
+    "sha256": "1d7e17ce37b9ef113c7044951c50d598ffe1b494291ceae0d61d7719e8f5f474",
+    "exit_codes": [
+      0,
+      0
+    ]
+  }
+}

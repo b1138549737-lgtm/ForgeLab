@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "record_id": "manifest:B-140f63d61fca",
+  "build_id": "B-140f63d61fca",
+  "board_rev": "B",
+  "evidence_kind": "real",
+  "build_status": "success",
+  "target": "esp32s3",
+  "idf_version": "v6.0.1",
+  "bus_role": "display_i2c",
+  "signals": {
+    "SDA": 10,
+    "SCL": 9
+  },
+  "artifact": {
+    "kind": "app_bin",
+    "relative_path": "forgelab_display.bin",
+    "sha256": "f997a96b8bd867ac2cdf6383504cfe21c8b48f1ef81a98106fe0ef6eb6362eaf",
+    "size_bytes": 161408
+  },
+  "refs": {
+    "effective_config": "portable-evidence.json#/effective_config",
+    "driver_binding": "portable-evidence.json#/driver_binding",
+    "build_log": "portable-evidence.json#/build_log",
+    "app_output_record": "portable-evidence.json#/app_output_record"
+  },
+  "source_snapshot_ref": "portable-evidence.json#/source_files",
+  "source_revision": "sha256:2202709510195c37eab66752ea523f4c4506aee6df8b9fecc5a1780a25dbe6d1",
+  "portable_sha256": "ec8ad4e095ef79ee04e5142cb639c3e79606c3668a8ddc046f88718f9c6c653f"
+}
