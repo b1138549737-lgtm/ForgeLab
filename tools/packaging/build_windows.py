@@ -173,6 +173,10 @@ def arch(argv=None):
     if release_tuple >= (0, 1, 1, 0):
         expected_smoke.extend(["URL pane=offline snapshot/render/reset",
                                "URL backend=offline pasted public links"])
+    if release_tuple >= (0, 1, 2, 0):
+        expected_smoke.extend(["URL multi-source=offline independent projects, disk and video clues",
+                               "URL AI preview=offline redaction, no request",
+                               "multi-source=offline/no URL/editable draft"])
     if any(marker not in text for marker in expected_smoke) or any((run / "empty-cwd").iterdir()):
         raise RuntimeError(f"packaged smoke did not prove all expected workflows: {smoke_log}")
     print(text.rstrip())
