@@ -72,6 +72,70 @@ def _offline_multi_source_smoke():
     print("URL AI preview=offline redaction, no request")
 
 
+def _offline_public_url_smoke():
+    from src.web_intake.public_page import analyze_public_url
+
+    source = "https://example.org/open-hardware/forgelab-package-smoke"
+    visited = []
+
+    def fixture(url):
+        visited.append(url)
+        return ("<html><head><title>Fixture</title></head><body><main>"
+                "<article itemprop='articleBody'><h1>Portable sample</h1>"
+                "<p>V4.2.1 必须下载原理图 Smoke-Generic-Drawing.eprj3</p>"
+                "<p>固件见作者网盘，按板版复核。</p><script>NotPublicSource123</script>"
+                "</article></main></body></html>", "text/html")
+
+    report = analyze_public_url(source + "?tracking=NoTrackFixture123", fetcher=fixture)
+    text = json.dumps(report, ensure_ascii=False)
+    if visited != [source] or report.get("source_status") != "live" or not report.get("items") or (
+            "Smoke-Generic-Drawing.eprj3" not in report.get("public_excerpt", "")
+            or "NoTrackFixture123" in text or "NotPublicSource123" in text):
+        raise AssertionError("one pasted URL did not produce the safe public-excerpt fixture")
+    print("public URL backend=offline fixture, single page and sanitized excerpt")
+
+
+def _offline_gzip_smoke():
+    """Exercise actual bounded decoder behind an entirely fake transport."""
+    from email.message import Message
+    from gzip import compress
+    from io import BytesIO
+    from types import SimpleNamespace
+    from src.web_intake import public_page as page
+
+    source = "https://example.org/open-hardware/gzip-package-smoke"
+    html = "<article>ForgeLab fake compressed public excerpt</article>"
+    compressed = compress(html.encode("utf-8"))
+    requests = []
+
+    def transport(host, deadline):
+        if host != "example.org":
+            raise AssertionError("unexpected host in an offline fixture")
+        headers = Message()
+        headers["Content-Type"] = "text/html; charset=utf-8"
+        headers["Content-Encoding"] = "gzip"
+        stream = BytesIO(compressed)
+
+        def record(method, target, headers):
+            requests.append((method, target))
+
+        return SimpleNamespace(
+            sock=SimpleNamespace(settimeout=lambda _: None, close=lambda: None, shutdown=lambda _: None),
+            connect=lambda: None, request=record, close=lambda: None,
+            getresponse=lambda: SimpleNamespace(status=200, headers=headers, read1=stream.read1,
+                                               close=stream.close))
+
+    previous = page._PinnedHTTPS
+    page._PinnedHTTPS = transport
+    try:
+        body, media = page._fetch_public(source)
+        if body != html or media != "text/html" or requests != [("GET", "/open-hardware/gzip-package-smoke")]:
+            raise AssertionError("the bounded gzip fixture produced an unexpected result")
+    finally:
+        page._PinnedHTTPS = previous
+    print("public gzip=offline fixture, bounded decoder")
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--smoke-log":
         path = Path(sys.argv[2])
@@ -82,6 +146,8 @@ def main():
                 try:
                     _offline_url_smoke()
                     _offline_multi_source_smoke()
+                    _offline_public_url_smoke()
+                    _offline_gzip_smoke()
                     workbench()
                 except BaseException:
                     traceback.print_exc()
