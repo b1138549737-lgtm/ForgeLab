@@ -6,3 +6,7 @@ build-*/
 .forgelab-build/
 .env
 .env.*
+/examples/firmware/_work/
+/tests/package/.scratch/
+# Local firmware outputs; audit linked notices before redistribution.
+/examples/firmware/releases/*/*.bin
