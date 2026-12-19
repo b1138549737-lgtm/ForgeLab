@@ -14,6 +14,7 @@ class HelpPane(ttk.Frame):
         super().__init__(parent)
         self.context_provider=context_provider or (lambda:{})
         self.stamp=None
+        self.source_draft=False
         self.run=None
         self.worker=None
         self.closed=False
@@ -79,7 +80,7 @@ class HelpPane(ttk.Frame):
     def _stamp(c):
         c=c if isinstance(c,dict) else {}
         r=c.get("report")
-        rev=r.get("input_revision",r.get("report_id")) if isinstance(r,dict) else None
+        rev=r.get("input_revision",r.get("report_id")) if isinstance(r,dict) else c.get("source_revision")
         return (build_draft(c,"author"),rev)
 
     def _snapshot(self):
@@ -98,11 +99,30 @@ class HelpPane(ttk.Frame):
     def invalidate_context(self):
         self.cancel()
         self.stamp=None
+        self.source_draft=False
         self._set_draft("")
         self._answer("")
         self.note.set("上下文或求助对象已改变；请重新生成草稿。")
 
+    def adopt_local_draft(self, text):
+        """Explicit handoff into an empty editor; never overwrite or send."""
+        if self.closed or self.run is not None or self.draft.get("1.0","end-1c").strip():
+            return False
+        from src.web_intake import sanitize_ai_materials
+        text=sanitize_ai_materials(text)
+        if not text.strip():
+            return False
+        self.target.set("AI")
+        self.stamp=self._snapshot()
+        self.source_draft=True
+        self._set_draft(text)
+        self._answer("")
+        self.tabs.select(0)
+        self.note.set("已接收本地草稿，尚未发送。可编辑或复制；联网仍需逐次预览确认。")
+        return True
+
     def generate(self):
+        self.source_draft=False
         try:
             self.cancel()
             context=self.context_provider()
@@ -122,6 +142,9 @@ class HelpPane(ttk.Frame):
             raise ValueError("请先根据当前资料生成新的求助稿。")
         sent=self.draft.get("1.0","end-1c")
         clean=redact(sent,self.key.get())
+        if self.source_draft is True:
+            from src.web_intake import sanitize_ai_materials
+            clean=sanitize_ai_materials(clean)
         if clean!=sent:
             self._set_draft(clean)
             self.tabs.select(0)
