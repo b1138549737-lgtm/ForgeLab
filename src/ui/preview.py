@@ -5,6 +5,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from src.ui.checklist_view import ChecklistPane, default_materials
 from src.ui.model import demo_packages, diagram_preview, package_preview
 
 REPO = Path(__file__).resolve().parents[2]
@@ -40,7 +41,7 @@ class Workbench:
     def make(self):
         win = self.window
         win.title("ForgeLab · 复刻证据工作台")
-        win.geometry("960x665")
+        win.geometry("1000x705")
         win.minsize(820, 600)
         win.configure(background=PALETTE["bg"])
         style = ttk.Style(win)
@@ -65,7 +66,17 @@ class Workbench:
         ttk.Label(body, text="ForgeLab  复刻证据工作台", style="Title.TLabel").pack(anchor="w")
         ttk.Label(body, text="阶段预览   ·   本地只读   ·   不下兼容结论、不烧录、不联网",
                   style="Page.TLabel").pack(anchor="w", pady=(1, 14))
-        fw = ttk.Frame(body, padding=(16, 12), style="Card.TFrame")
+        style.configure("TNotebook", background=PALETTE["bg"], borderwidth=0)
+        style.configure("TNotebook.Tab", background=PALETTE["tint"], padding=(14, 7))
+        style.map("TNotebook.Tab", background=[("selected", PALETTE["card"])])
+        self.tabs = ttk.Notebook(body)
+        self.tabs.pack(fill="both", expand=True)
+        self.checklist = ChecklistPane(self.tabs, default_materials(REPO))
+        self.tabs.add(self.checklist, text="开源资料清单")
+        evidence = ttk.Frame(self.tabs, padding=(10, 10), style="Page.TFrame")
+        self.tabs.add(evidence, text="固件和图纸证据预览")
+
+        fw = ttk.Frame(evidence, padding=(16, 12), style="Card.TFrame")
         fw.pack(fill="x", pady=(0, 9))
         ttk.Label(fw, text="01  固件发布包", style="Heading.TLabel").pack(anchor="w")
         opts = ttk.Frame(fw, style="Card.TFrame")
@@ -80,7 +91,7 @@ class Workbench:
         self.status(fw, "构建证据", self.build_state)
         ttk.Label(fw, textvariable=self.more, style="Hint.TLabel", wraplength=755).pack(anchor="w", pady=(3, 0))
 
-        eda = ttk.Frame(body, padding=(16, 12), style="Card.TFrame")
+        eda = ttk.Frame(evidence, padding=(16, 12), style="Card.TFrame")
         eda.pack(fill="x", pady=(0, 9))
         header = ttk.Frame(eda, style="Card.TFrame")
         header.pack(fill="x", pady=(0, 5))
@@ -98,7 +109,7 @@ class Workbench:
         self.diagram_hint = tk.StringVar(value="模拟解析 ≠ 真实 EDA 导出，也不会与上方固件自动配对。")
         ttk.Label(eda, textvariable=self.diagram_hint, style="Hint.TLabel", wraplength=755).pack(anchor="w", pady=(5, 0))
 
-        foot = ttk.Frame(body, padding=(16, 9), style="Card.TFrame")
+        foot = ttk.Frame(evidence, padding=(16, 9), style="Card.TFrame")
         foot.pack(fill="x")
         ttk.Button(foot, text="复制补件问题", command=self.copy_question).pack(side="right")
         ttk.Label(foot, textvariable=self.notice, style="Hint.TLabel", wraplength=580).pack(side="left")
@@ -214,6 +225,7 @@ class Workbench:
 
     def close(self):
         self.retired = True
+        self.checklist.close()
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.window.destroy()
 
@@ -232,7 +244,8 @@ def main():
     try:
         import time
         cutoff = time.monotonic() + 7
-        while ui.names and ui.file_state.get() == "检查中…" and time.monotonic() < cutoff:
+        while ((ui.names and ui.file_state.get() == "检查中…")
+               or (ui.checklist.folder and ui.checklist.summary.get().startswith("正在扫描"))) and time.monotonic() < cutoff:
             win.update()
             time.sleep(.025)
         assert len(ui.table.get_children()) == 2, "A did not display two signals"
@@ -242,7 +255,12 @@ def main():
         assert first != ui.table.item(ui.table.get_children()[0], "values")[-1], "B change not rendered"
         if ui.names:
             assert ui.file_state.get() == "当前字节与清单指纹相符", ui.file_state.get()
-        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; simulated rows=2; packages={len(ui.names)}")
+        if ui.checklist.folder:
+            assert ui.checklist.rows, ui.checklist.summary.get()
+            assert "选择" not in ui.checklist.summary.get(), "materials not rendered"
+            assert ui.checklist.next_action.get(), "missing next action"
+        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; simulated rows=2; "
+              f"packages={len(ui.names)}; material rows={len(ui.checklist.rows)}")
     finally:
         ui.close()
 
