@@ -15,6 +15,9 @@ class Guidance:
 
 def recommend(*, context="materials", has_folder=False, scan_state="idle", report=None):
     """One recommendation, no synthesis of a new evidence verdict."""
+    if context == "url":
+        return Guidance("打开链接清单", "url", "先确定要下载哪些资料",
+                        "粘贴公开项目页链接，整理必需项和按需项。下载仍由你手动完成。", "链接清单")
     if context == "demo":
         report = report or {}
         overall = report.get("overall")
@@ -79,6 +82,7 @@ class GuidePane(ttk.Frame):
         routes.pack(fill="x", pady=(0, 9))
         # Utility entry points are visually secondary to the sole recommended action.
         choices = (
+            ("粘贴项目链接", "url", "从公开项目页列下载清单；不会替你下载。"),
             ("我的开源资料", "materials", "导入目录、查缺件；不替你识别实物板型。"),
             (("样例准备说明" if not self.demo_available else
               "模拟错包演示" if self.simulated_demo else "真实错包演示"), "demo",
@@ -90,7 +94,7 @@ class GuidePane(ttk.Frame):
         for i, (title, route, detail) in enumerate(choices):
             routes.columnconfigure(i, weight=1, uniform="routes")
             entry = ttk.Frame(routes, padding=(11, 9), style="Card.TFrame")
-            entry.grid(row=0, column=i, sticky="nsew", padx=((0, 5) if i == 0 else ((5, 0) if i == 2 else 5)))
+            entry.grid(row=0, column=i, sticky="nsew", padx=((0, 5) if i == 0 else ((5, 0) if i == len(choices) - 1 else 5)))
             ttk.Button(entry, text=title, command=lambda dest=route: self.on_route(dest)).pack(anchor="w")
             label = ttk.Label(entry, text=detail, style="Hint.TLabel", wraplength=190)
             label.pack(anchor="w", pady=(5, 0))
