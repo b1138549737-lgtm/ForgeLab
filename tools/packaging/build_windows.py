@@ -14,6 +14,11 @@ import sysconfig
 import uuid
 import zipfile
 
+if __package__:
+    from .mcp_smoke import smoke as smoke_mcp
+else:
+    from mcp_smoke import smoke as smoke_mcp
+
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / ".forgelab-build"
 DIST = ROOT / "dist"
@@ -51,7 +56,8 @@ def dist_text(version, demo):
     extra = "内置公开练习材料只有模拟文本，不是可烧录固件。\n" if demo else ""
     return (f"ForgeLab {version}｜Windows x64 本地验证版\n\n"
             "请解压整份文件夹再双击 ForgeLab.exe。_internal 与 exe 必须一起保留。\n"
-            "运行不需要安装 Python、EDA 或 ESP-IDF。不要从不可信位置运行本程序。\n" + extra +
+            "运行不需要安装 Python、EDA 或 ESP-IDF。不要从不可信位置运行本程序。\n"
+            "ForgeLab-MCP.exe 供 AI 客户端通过标准输入输出启动；不监听端口。\n" + extra +
             "未包含私人资料、真实构建产物或 API 密钥。没有签名；这是本地交付，不是已公开发布。\n")
 
 
@@ -142,15 +148,27 @@ def arch(argv=None):
         f"'ForgeLab workbench'), StringStruct('FileVersion','{ver}'), StringStruct('ProductName','ForgeLab'), "
         f"StringStruct('ProductVersion','{ver}')])]), VarFileInfo([VarStruct('Translation', [1033,1200])])])",
         encoding="ascii")
-    command = [sys.executable, "-B", "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir", "--noupx",
-               "--version-file", str(pe_version), "--name", "ForgeLab", "--distpath", str(run / "dist"),
-               "--workpath", str(run / "work"), "--specpath", str(run / "spec"), "--paths", str(ROOT)]
-    for rel in EVIDENCE_FILES:
-        src = win_path(ROOT / rel, stat.S_ISREG)
-        command += ["--add-data", f"{src}:{Path(rel).parent.as_posix()}"]
-    if demo:
-        command += ["--add-data", f"{demo}:examples/public/demo"]
-    command += [str(win_path(ROOT / "tools/packaging/entry.py", stat.S_ISREG))]
+    spec = run / "spec" / "ForgeLab.spec"
+    roots = [str(ROOT)]
+    version_file = str(pe_version)
+    datas = [(str(win_path(ROOT / rel, stat.S_ISREG)), Path(rel).parent.as_posix())
+             for rel in EVIDENCE_FILES]
+    datas.append((str(demo), "examples/public/demo"))
+    sources = [str(win_path(ROOT / "tools/packaging" / file, stat.S_ISREG))
+               for file in ("entry.py", "mcp_entry.py")]
+    # Use distinct PYZ archives for the two entry points but one runtime folder.
+    # The console bootloader preserves MCP pipe handles when the GUI one does not.
+    spec.write_text(
+        f"g=Analysis({sources[:1]!r}, pathex={roots!r}, datas={datas!r})\n"
+        f"m=Analysis({sources[1:]!r}, pathex={roots!r})\n"
+        f"gui=EXE(PYZ(g.pure), g.scripts, [], exclude_binaries=True, name='ForgeLab', "
+        f"console=False, upx=False, version={version_file!r})\n"
+        f"mcp=EXE(PYZ(m.pure), m.scripts, [], exclude_binaries=True, name='ForgeLab-MCP', "
+        f"console=True, upx=False, version={version_file!r})\n"
+        "bundle=COLLECT(gui, mcp, g.binaries, g.datas, m.binaries, m.datas, "
+        "strip=False, upx=False, name='ForgeLab')\n", encoding="utf-8")
+    command = [sys.executable, "-B", "-m", "PyInstaller", "--noconfirm",
+               "--distpath", str(run / "dist"), "--workpath", str(run / "work"), str(spec)]
     print("Build directory:", run, flush=True)
     with (run / "build.log").open("w", encoding="utf-8") as log:
         log.write(f"Windows x64; CPython {sys.version.split()[0]}; PyInstaller {pyi}; ForgeLab {ver}\n")
@@ -169,6 +187,9 @@ def arch(argv=None):
     subprocess.run([str(exe), "--smoke-log", str(smoke_log)], cwd=run / "empty-cwd", env=smoke_env,
                    check=True, timeout=45, creationflags=subprocess.CREATE_NO_WINDOW)
     text = smoke_log.read_text(encoding="utf-8")
+    mcp_exe = product / "ForgeLab-MCP.exe"
+    mcp_proof = smoke_mcp(mcp_exe, run / "empty-cwd", smoke_env, expected_version=ver)
+    (run / "mcp-smoke.log").write_text(mcp_proof, encoding="utf-8")
     expected_smoke = ["smoke PASS"]
     if release_tuple >= (0, 1, 1, 0):
         expected_smoke.extend(["URL pane=offline snapshot/render/reset",
@@ -177,11 +198,18 @@ def arch(argv=None):
         expected_smoke.extend(["URL multi-source=offline independent projects, disk and video clues",
                                "URL AI preview=offline redaction, no request",
                                "multi-source=offline/no URL/editable draft"])
+    if release_tuple >= (0, 1, 3, 0):
+        expected_smoke.extend(["public URL backend=offline fixture, single page and sanitized excerpt",
+                               "public excerpt=editable/redacted/reset"])
+    if release_tuple >= (0, 1, 4, 0):
+        expected_smoke.append("public gzip=offline fixture, bounded decoder")
     if any(marker not in text for marker in expected_smoke) or any((run / "empty-cwd").iterdir()):
         raise RuntimeError(f"packaged smoke did not prove all expected workflows: {smoke_log}")
     print(text.rstrip())
+    print(mcp_proof.rstrip())
     if args.staging_only:
         print("Staged executable:", exe)
+        print("Staged MCP executable:", mcp_exe)
         print("Smoke log:", smoke_log)
         return 0
     DIST.mkdir(exist_ok=True)
@@ -198,8 +226,10 @@ def arch(argv=None):
         report.write("Portable smoke: ran packaged executable from separate, empty working directory.\n")
         report.write("Child PATH was limited to Windows System32; no Python/EDA/IDF activated.\n")
         report.write(text)
+        report.write(mcp_proof)
         report.write(f"ZIP SHA-256: {package_digest}\n")
     print("Executable:", final / "ForgeLab.exe")
+    print("MCP executable:", final / "ForgeLab-MCP.exe")
     print("ZIP:", DIST / archive_name, f"({package_digest})")
     print("Smoke log:", summary)
     return 0
