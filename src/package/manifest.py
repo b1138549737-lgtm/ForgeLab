@@ -19,6 +19,11 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def has_only_marker(data, expected):
+    """A controlled ForgeLab build must contain the intended marker, not conflicting ones."""
+    return set(re.findall(rb"FL-I2C-v1:SDA=[0-9]{1,3};SCL=[0-9]{1,3};END", data)) == {expected.encode("ascii")}
+
+
 def parse(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -78,7 +83,7 @@ def publish(run, dest):
     need(values["SDA"] != values["SCL"], "signals shorted in configuration")
     actual = safe_file(build, desc["app_bin"]).read_bytes()
     marker = "FL-I2C-v1:SDA={SDA};SCL={SCL};END".format(**values)
-    need(marker.encode("ascii") in actual, "compiled bus-config marker missing")
+    need(has_only_marker(actual, marker), "compiled bus-config marker missing or conflicting")
     artifact = dict(kind="app_bin", relative_path="forgelab_display.bin",
                     sha256=sha(actual), size_bytes=len(actual))
     portable = dict(schema_version=1, evidence_kind=kind, build_id=bid, target=desc["target"],
@@ -89,7 +94,8 @@ def publish(run, dest):
                                     "consumer": "i2c_new_master_bus(&cfg, &bus)", "compiled_marker": marker},
                     effective_config={"source": "build/config/sdkconfig.h", "sha256": sha((build / "config/sdkconfig.h").read_bytes())},
                     source_files=snapshot, app_output_record={"source": "build/project_description.json",
-                    "app_bin": desc["app_bin"], "sha256": sha((build / "project_description.json").read_bytes())},
+                    "app_bin": desc["app_bin"], "sha256": sha((build / "project_description.json").read_bytes()),
+                    "artifact_sha256": sha(actual), "size_bytes": len(actual)},
                     build_log={"sha256": sha((run / "build.log").read_bytes()), "exit_codes": [0, 0]})
     refs = {name: "portable-evidence.json#/" + name for name in
             ("effective_config", "driver_binding", "build_log", "app_output_record")}
@@ -153,12 +159,19 @@ def inspect(root):
              and e["driver_binding"]["SCL"] == "cfg.scl_io_num = CONFIG_FORGELAB_SCL"
              and e["driver_binding"]["sha256"] == e["source_files"]["main/display.c"]
              and e["app_output_record"]["app_bin"] == m["artifact"]["relative_path"], "evidence source mismatch")
+        output = e["app_output_record"]
+        need(type(output["size_bytes"]) is int and output["size_bytes"] == m["artifact"]["size_bytes"]
+             and re.fullmatch("[0-9a-f]{64}", output["artifact_sha256"])
+             and output["artifact_sha256"] == m["artifact"]["sha256"], "application claim disagrees with build output")
         for key in ("driver_binding", "effective_config", "app_output_record", "build_log"):
             need(re.fullmatch("[0-9a-f]{64}", e[key]["sha256"]) and
                  m["refs"][key] == "portable-evidence.json#/" + key, "incomplete evidence")
         need(e["driver_binding"]["consumer"] == "i2c_new_master_bus(&cfg, &bus)" and
              e["driver_binding"]["compiled_marker"] == "FL-I2C-v1:SDA={SDA};SCL={SCL};END".format(**pins),
              "incomplete driver binding")
+        if result["evidence_kind"] == "real" and result["file_check"] == "MATCH":
+            need(has_only_marker(data, e["driver_binding"]["compiled_marker"]),
+                 "digest-matching application has missing or conflicting compiled marker")
         result["build_evidence_check"] = "PORTABLE_CONSISTENT"
     except (KeyError, OSError, TypeError, ValueError) as error:
         result["evidence_reason"] = str(error)

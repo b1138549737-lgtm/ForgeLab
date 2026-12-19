@@ -30,7 +30,9 @@
   "app_output_record": {
     "source": "build/project_description.json",
     "app_bin": "forgelab_display.bin",
-    "sha256": "2d6bddae42734b8b89cdb3ab1088f3b07d0a764fd1553e8eb876552daa6f36eb"
+    "sha256": "2d6bddae42734b8b89cdb3ab1088f3b07d0a764fd1553e8eb876552daa6f36eb",
+    "artifact_sha256": "f997a96b8bd867ac2cdf6383504cfe21c8b48f1ef81a98106fe0ef6eb6362eaf",
+    "size_bytes": 161408
   },
   "build_log": {
     "sha256": "2dbfb6a80f21087b298ccf8e9bb99b6a6f93723d90acff22eeb38ad61d2a1abf",
