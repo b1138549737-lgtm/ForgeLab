@@ -37,3 +37,13 @@ class CaptureBoundaries(unittest.TestCase):
         self.assertEqual(select_session([row],p,'s'),row)
         with self.assertRaises(ValueError):
             select_session([row,row],p,'s')
+
+    def test_pathless_gui_requires_verified_identity(self):
+        p=Path('ForgeLab-B.eprj3').resolve()
+        row=dict(status='alive',path=None,sessionId='s',origin='user',title='ForgeLab-B | editor')
+        with self.assertRaises(ValueError):
+            select_session([row],p,'s')
+        self.assertEqual(select_session([row],p,'s','a'*64),row)
+        for changes in (dict(title='Other | editor'),dict(origin='cli'),dict(path=str(p.with_name('other.eprj3')))):
+            with self.assertRaises(ValueError):
+                select_session([{**row,**changes}],p,'s','a'*64)

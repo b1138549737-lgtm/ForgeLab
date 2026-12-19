@@ -53,15 +53,19 @@ def snapshot(project):
     return digest(json.dumps(files,sort_keys=True).encode()), files
 
 
-def select_session(rows, project, session):
+def select_session(rows, project, session, gui_project_uuid=None):
     found = [r for r in rows if r.get("sessionId")==session and
              str(r.get("status","")).lower() in {"alive","open","opened","ready","active","running","connected"} and
-             isinstance(r.get("path"),str) and Path(r["path"]).resolve()==project.resolve()]
+             ((isinstance(r.get("path"),str) and bool(r["path"]) and Path(r["path"]).resolve()==project.resolve()) or
+              (gui_project_uuid and not r.get("path") and r.get("origin") == "user" and
+               str(r.get("title") or "").startswith(project.stem + " |")))]
     if len(found)!=1: raise ValueError("No unique known-live session at this exact project path.")
     return found[0]
 
 
-def export(rev,session):
+def export(rev,session,gui_project_uuid=None):
+    if gui_project_uuid is not None and not re.fullmatch(r"[a-f0-9]{64}", gui_project_uuid):
+        raise ValueError("Invalid verified GUI project UUID")
     # No externally supplied paths; never operate on other projects or the 555 exercise.
     name = "ForgeLab-"+rev
     project = EX / "native" / name / (name+".eprj3")
@@ -80,24 +84,33 @@ def export(rev,session):
     diag=call(["doctor"])["value"]
     if diag.get("connected") is not True or diag.get("versionMatch") is not True:
         raise ValueError("Existing matched bridge not connected")
-    matched=select_session(call(["session","list"])["value"],project,session)
+    matched=select_session(call(["session","list"])["value"],project,session,gui_project_uuid)
+    gui_identity = gui_project_uuid if not matched.get("path") else None
     js = """
 const pg=await eda.dmt_SelectControl.getCurrentDocumentInfo();
 if(!pg||pg.documentType!==1||pg.uuid!==PAGE) throw Error('WRONG_PAGE');
+if (GUI_ID_VALUE) {
+  const p=await eda.dmt_Project.getCurrentProjectInfo();
+  if (!p || p.uuid!==GUI_ID_VALUE || pg.parentProjectUuid!==GUI_ID_VALUE || (p.name!==EXPECTED && p.name!=="/"+EXPECTED) ||
+      !p.data?.some(b=>b.schematic?.page?.some(x=>x.uuid===pg.uuid && x.name==="Bus")))
+    throw Error("WRONG_GUI_PROJECT");
+}
 const sync=await eda.sch_Document.waitForAllDocsConsistent({timeoutMs:60000});
 if(!sync||sync.ok!==true) throw Error('SCHEMATIC_NOT_READY');
 const file=await eda.sch_ManufactureData.getNetlistFile('ForgeLab','Protel2');
 if(!file||!file.size||file.size>1048576) throw Error('EMPTY_NETLIST');
 const bytes=new Uint8Array(await file.arrayBuffer());
 const again=await eda.dmt_SelectControl.getCurrentDocumentInfo();
-if(!again||again.uuid!==pg.uuid||again.tabId!==pg.tabId) throw Error('FOCUS_CHANGED');
+if(!again||again.uuid!==pg.uuid||again.tabId!==pg.tabId || (GUI_ID_VALUE && again.parentProjectUuid!==GUI_ID_VALUE)) throw Error('FOCUS_CHANGED');
 let binary=''; for(let i=0;i<bytes.length;i+=4096) binary+=String.fromCharCode(...bytes.subarray(i,i+4096));
-return {page:pg.uuid,tab:pg.tabId,documentType:pg.documentType,syncOk:sync.ok,bytes:bytes.length,b64:btoa(binary)};
-""".replace("!==PAGE","!=="+json.dumps(page))
+return {page:pg.uuid,tab:pg.tabId,projectUuid:pg.parentProjectUuid,documentType:pg.documentType,syncOk:sync.ok,bytes:bytes.length,b64:btoa(binary)};
+""".replace("!==PAGE","!=="+json.dumps(page)).replace("EXPECTED",json.dumps(name)).replace("GUI_ID_VALUE",json.dumps(gui_identity))
     receipt=call(["invoke","--session",session,"--timeout","90000","--code",js],100)
     val=receipt["value"]
     if val.get("syncOk") is not True or val.get("page")!=page or val.get("documentType")!=1:
         raise ValueError("Invalid inner export receipt")
+    if gui_identity and val.get("projectUuid") != gui_identity:
+        raise ValueError("GUI project identity did not persist in receipt")
     raw=base64.b64decode(val["b64"],validate=True)
     if not raw or len(raw)!=val["bytes"] or start!=snapshot(project)[0]:
         raise ValueError("Empty, truncated or changed input during export")
@@ -118,7 +131,8 @@ return {page:pg.uuid,tab:pg.tabId,documentType:pg.documentType,syncOk:sync.ok,by
     put("capture.json",cap)
     put("provenance.json",dict(export_page=page,tab=val.get("tab"),sync_ok=True,raw_sha256=digest(raw),
         raw_size=len(raw),snapshot_files=files,interface_sha256=digest(mapping_bytes),
-        session=session,session_status=matched["status"],version=diag["bridgeVersion"]))
+        session=session,session_status=matched["status"],version=diag["bridgeVersion"],
+        session_reported_path=matched.get("path") or None, verified_gui_project_uuid=gui_identity))
     put("diagram.json",_analyze(raw,cap,json.loads(mapping_bytes),verified_capture=True))
     return out
 
@@ -127,5 +141,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("revision",choices=["A","B"])
     p.add_argument("session",help="An already-live session ID for this exact ForgeLab project")
+    p.add_argument("--verified-gui-project-uuid", help="Project UUID independently observed from the user-opened GUI session when its filesystem path is not reported")
     args=p.parse_args()
-    print(export(args.revision,args.session))
+    print(export(args.revision,args.session,args.verified_gui_project_uuid))
