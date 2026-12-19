@@ -1,0 +1,17 @@
+{
+  "part": "ESP32-S3-WROOM-1",
+  "source": "Espressif ESP32-S3-WROOM-1 & WROOM-1U Datasheet v1.8, Table 3-1",
+  "url": "https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=11",
+  "pads": {
+    "12": 8,
+    "17": 9,
+    "18": 10
+  },
+  "mcu_ref": "U1",
+  "screen_ref": "J1",
+  "screen_pins": {
+    "SDA": "3",
+    "SCL": "4"
+  },
+  "screen_source": "ForgeLab J1 reference interface v1: pin1=GND, 2=3V3, 3=SDA, 4=SCL; not a commercial OLED pinout."
+}
