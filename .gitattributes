@@ -1,1 +1,5 @@
 /examples/eda/evidence/**/export.net binary -whitespace
+# Capture/manifest checks compare original file bytes, including line endings.
+/examples/eda/native/** binary -whitespace
+/examples/eda/interface.json -text -whitespace
+/examples/firmware/releases/**/portable-evidence.json -text -whitespace
