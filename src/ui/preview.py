@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from src.ui.checklist_view import ChecklistPane, default_materials
+from src.ui.compatibility_view import CompatibilityPane
 from src.ui.model import demo_packages, diagram_preview, package_preview
 
 REPO = Path(__file__).resolve().parents[2]
@@ -64,7 +65,7 @@ class Workbench:
         body = ttk.Frame(win, padding=(24, 17), style="Page.TFrame")
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="ForgeLab  复刻证据工作台", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(body, text="阶段预览   ·   本地只读   ·   不下兼容结论、不烧录、不联网",
+        ttk.Label(body, text="本地只读   ·   仅核对有证据的样例项目   ·   不烧录、不联网",
                   style="Page.TLabel").pack(anchor="w", pady=(1, 14))
         style.configure("TNotebook", background=PALETTE["bg"], borderwidth=0)
         style.configure("TNotebook.Tab", background=PALETTE["tint"], padding=(14, 7))
@@ -73,6 +74,9 @@ class Workbench:
         self.tabs.pack(fill="both", expand=True)
         self.checklist = ChecklistPane(self.tabs, default_materials(REPO))
         self.tabs.add(self.checklist, text="开源资料清单")
+        self.compatibility = CompatibilityPane(self.tabs, REPO)
+        self.tabs.add(self.compatibility, text="配套核对")
+        self.tabs.select(self.compatibility)
         evidence = ttk.Frame(self.tabs, padding=(10, 10), style="Page.TFrame")
         self.tabs.add(evidence, text="固件和图纸证据预览")
 
@@ -226,6 +230,7 @@ class Workbench:
     def close(self):
         self.retired = True
         self.checklist.close()
+        self.compatibility.close()
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.window.destroy()
 
@@ -245,7 +250,8 @@ def main():
         import time
         cutoff = time.monotonic() + 7
         while ((ui.names and ui.file_state.get() == "检查中…")
-               or (ui.checklist.folder and ui.checklist.summary.get().startswith("正在扫描"))) and time.monotonic() < cutoff:
+               or (ui.checklist.folder and ui.checklist.summary.get().startswith("正在扫描"))
+               or ui.compatibility.pending) and time.monotonic() < cutoff:
             win.update()
             time.sleep(.025)
         assert len(ui.table.get_children()) == 2, "A did not display two signals"
@@ -259,8 +265,25 @@ def main():
             assert ui.checklist.rows, ui.checklist.summary.get()
             assert "选择" not in ui.checklist.summary.get(), "materials not rendered"
             assert ui.checklist.next_action.get(), "missing next action"
+        pane = ui.compatibility
+        f04 = "-"
+        if all(path.is_dir() for path in (*pane.diagrams.values(), *pane.packages.values())):
+            assert pane.current and pane.current["overall"] == "SIGNAL_CONFLICT", pane.current
+            assert len(pane.table.get_children()) == 2
+            wrong = pane.current["input_revision"]
+            assert pane.firmware.get() == "A", "recommendation was applied automatically"
+            pane.firmware.set("B")
+            pane.refresh(True)
+            assert not pane.table.get_children(), "old verdict still visible"
+            cutoff = time.monotonic() + 7
+            while pane.pending and time.monotonic() < cutoff:
+                win.update()
+                time.sleep(.025)
+            assert pane.current and pane.current["overall"] == "SCOPED_MATCH", pane.current
+            assert wrong != pane.current["input_revision"], "input identity did not change"
+            f04 = "B/A conflict -> B/B scoped match"
         print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; simulated rows=2; "
-              f"packages={len(ui.names)}; material rows={len(ui.checklist.rows)}")
+              f"packages={len(ui.names)}; material rows={len(ui.checklist.rows)}; F04={f04}")
     finally:
         ui.close()
 
