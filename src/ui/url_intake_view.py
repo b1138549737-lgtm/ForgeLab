@@ -18,6 +18,7 @@ ORIGINS = {
 REQUIRED = {"essential", "required", "must", "核心", "优先", "必需", "必须", "必下", "优先下载"}
 OPTIONAL = {"conditional", "optional", "recommended", "supplementary", "按需", "可选", "扩展", "备选", "补充"}
 DEADLINE = 12.0
+EXAMPLE_URL = "https://oshwhub.com/sngelswyh/stm32-smart-desktop-pet"
 _PRIVATE = re.compile(r"(?i)[a-z]:[\\\/]|\\\\|/(?:home|users|private|tmp)/|"
                       r"(?:api[_ -]?key|authorization|token|password|密钥|令牌|密码)\s*[:=：]|"
                       r"\bbearer\s+|https?://|sk[-_][a-z0-9._-]{8,}")
@@ -89,8 +90,29 @@ def present_items(result):
 
 
 def run_intake(url, pasted_text=None):
-    from src.web_intake import analyze
-    return analyze(url, pasted_text=pasted_text)
+    if pasted_text is not None:
+        return run_sources({"project_text": pasted_text})
+    from src.web_intake.public_page import analyze_public_url
+    return analyze_public_url(url)
+
+
+def excerpt_for_draft(result):
+    """Only collect bounded sanitized text from a positive source, without claiming live access."""
+    if not isinstance(result, dict) or result.get("source_status") not in {"live", "snapshot"}:
+        return ""
+    excerpt = result.get("public_excerpt")
+    if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 16000:
+        return ""
+    try:
+        from src.web_intake import sanitize_ai_materials
+        clean = sanitize_ai_materials(excerpt)
+    except (ImportError, TypeError, ValueError):
+        return ""
+    if not clean.strip():
+        return ""
+    label = ("本次读取的公开页面摘录" if result["source_status"] == "live"
+             else "本地版本快照摘录，未核实网页当前状态")
+    return f"{label}：\n{clean[:6000]}"
 
 
 SOURCES = (
@@ -247,6 +269,7 @@ class UrlIntakePane(ttk.Frame):
         self.next_action = tk.StringVar()
         self.copy_note = tk.StringVar()
         self.link = tk.StringVar()
+        self.excerpt = ""
         self._make()
         self.url.trace_add("write", self.new_url)
         self.discard()
@@ -254,7 +277,7 @@ class UrlIntakePane(ttk.Frame):
     def _make(self):
         card = ttk.Frame(self, padding=(13, 10), style="Card.TFrame")
         card.pack(fill="x", pady=(0, 7))
-        ttk.Label(card, text="从项目链接列下载清单", style="Heading.TLabel").pack(anchor="w")
+        ttk.Label(card, text="粘贴公开网页链接，列下载清单", style="Heading.TLabel").pack(anchor="w")
         line = ttk.Frame(card, style="Card.TFrame")
         line.pack(fill="x", pady=(5, 3))
         self.entry = ttk.Entry(line, textvariable=self.url)
@@ -262,13 +285,18 @@ class UrlIntakePane(ttk.Frame):
         self.entry.bind("<Return>", lambda _e: self.start())
         self.read = ttk.Button(line, text="生成下载清单", style="Accent.TButton", command=self.start)
         self.read.pack(side="left")
-        ttk.Label(card, text="粘贴公开项目页链接。只有点生成才读取公开页面；不登录、不跟随附件、不自动下载。",
+        ttk.Button(line, text="填入示例", command=lambda: self.url.set(EXAMPLE_URL)).pack(side="left", padx=(6, 0))
+        ttk.Label(card, text="公开 HTTPS 项目页不限平台。点击生成才读取这一页；不读取登录内容、不自动跟随附件或下载。",
                   style="Hint.TLabel", wraplength=750).pack(anchor="w")
 
         metadata = ttk.Frame(self, padding=(13, 8), style="Card.TFrame")
         metadata.pack(fill="x", pady=(0, 7))
-        self.paste = ttk.Button(metadata, text="粘贴描述 / B站 / 网盘…", command=self.paste_dialog)
-        self.paste.pack(side="right", padx=(7, 0))
+        actions = ttk.Frame(metadata, style="Card.TFrame")
+        actions.pack(side="right", padx=(7, 0))
+        self.paste = ttk.Button(actions, text="粘贴描述 / B站 / 网盘…", command=self.paste_dialog)
+        self.paste.pack(anchor="e")
+        self.preview_ai = ttk.Button(actions, text="预览 AI 求助稿", command=self.open_excerpt_draft)
+        self.preview_ai.pack(anchor="e", pady=(3, 0))
         ttk.Label(metadata, textvariable=self.head, style="Heading.TLabel", wraplength=570).pack(anchor="w")
         ttk.Label(metadata, textvariable=self.origin, style="Hint.TLabel", wraplength=570).pack(anchor="w", pady=(2, 0))
 
@@ -303,7 +331,10 @@ class UrlIntakePane(ttk.Frame):
 
         next_card = ttk.Frame(self, padding=(13, 8), style="Card.TFrame")
         next_card.pack(fill="x")
-        ttk.Button(next_card, text="下载后，清点本地目录…", command=self.on_import).pack(side="right")
+        foot_actions = ttk.Frame(next_card, style="Card.TFrame")
+        foot_actions.pack(side="right", padx=(5, 0))
+        ttk.Button(foot_actions, text="下载后，清点本地目录…", command=self.on_import).pack(side="right")
+        ttk.Button(foot_actions, text="AI / MCP 接入", command=self.mcp_info).pack(side="right", padx=(0, 6))
         ttk.Label(next_card, text="下一步", style="Heading.TLabel").pack(anchor="w")
         ttk.Label(next_card, textvariable=self.next_action, style="Card.TLabel", wraplength=570).pack(anchor="w")
 
@@ -324,6 +355,7 @@ class UrlIntakePane(ttk.Frame):
         self._cancel_poll()
         self.job = None
         self.current = None
+        self.excerpt = ""
         self.rows = ()
         self._render_rows()
         self.head.set("尚未生成清单")
@@ -336,6 +368,7 @@ class UrlIntakePane(ttk.Frame):
         enabled = not self.pending and bool(text)
         self.read.state(["!disabled"] if enabled else ["disabled"])
         self.paste.state(["!disabled"] if not self.pending else ["disabled"])
+        self.preview_ai.state(["!disabled"] if self.excerpt and not self.pending else ["disabled"])
 
     def start(self, pasted_text=None):
         url = self.url.get().strip()
@@ -403,7 +436,7 @@ class UrlIntakePane(ttk.Frame):
                     self.next_action.set("修订粘贴内容后再生成本地清单。")
                 else:
                     self.head.set("这个链接不能直接读取")
-                    self.origin.set("只有受支持的公开项目页可直接读取；B站、网盘和其他站点请粘贴可见说明。")
+                    self.origin.set("请输入不含账户或密钥的公开 HTTPS 页面链接；受限内容可粘贴可见说明。")
                     self.next_action.set("改用「粘贴描述 / B站 / 网盘」在本地整理，不需要项目网址。")
             except (AttributeError, KeyError, TypeError, OSError, ImportError, RuntimeError):
                 self.head.set("暂时无法整理这个项目")
@@ -418,6 +451,8 @@ class UrlIntakePane(ttk.Frame):
         label, info = ORIGINS.get(status, ORIGINS["unavailable"])
         self.head.set(f"{str(data.get('title') or '项目材料清单')[:125]}  ·  {label}")
         self.rows = present_items(data)
+        self.excerpt = excerpt_for_draft(data)
+        self._controls()
         details = safe_notice(data.get("source_detail"))
         self.origin.set("  ".join(part for part in (info, details, f"显示 {len(self.rows)} 项。") if part))
         self._render_rows()
@@ -450,6 +485,32 @@ class UrlIntakePane(ttk.Frame):
             self.clipboard_clear()
             self.clipboard_append(link)
             self.copy_note.set("已复制链接。未打开网页，未下载。")
+
+    def open_excerpt_draft(self):
+        if self.closed or self.pending or not self.excerpt:
+            return None
+        dialog = SourcesDialog(self, self.start_sources, {"project_text": self.excerpt}, self.on_handoff)
+        dialog.title("预览 AI 求助稿：公开网页摘录")
+        dialog.generate()
+        return dialog
+
+    def mcp_info(self):
+        guide = tk.Toplevel(self)
+        guide.title("AI / MCP 接入（自行选择，不自动配置）")
+        guide.transient(self.winfo_toplevel())
+        guide.geometry("630x300")
+        box = ttk.Frame(guide, padding=16)
+        box.pack(fill="both", expand=True)
+        for title, detail in (
+            ("网页助手", "预览并编辑求助稿，再手动复制。不需要 API 密钥；ForgeLab 不提交。"),
+            ("自备密钥咨询", "先明确送到「求助」页。检查模型、正文和费用，再逐次确认发送。"),
+            ("MCP 客户端", "在支持本地 stdio 的 MCP 客户端里，按随包 MCP 接入文档手动配置 ForgeLab-MCP.exe。源码说明位于 docs/mcp.md。"
+             "图形界面不启动服务、不修改客户端设置，也不会替你获得登录权限。"),
+        ):
+            ttk.Label(box, text=title, style="Heading.TLabel").pack(anchor="w", pady=(6, 2))
+            ttk.Label(box, text=detail, wraplength=560).pack(anchor="w")
+        ttk.Button(box, text="关闭", command=guide.destroy).pack(anchor="e", pady=(8, 0))
+        return guide
 
     def paste_dialog(self):
         if not self.pending and not self.closed:
