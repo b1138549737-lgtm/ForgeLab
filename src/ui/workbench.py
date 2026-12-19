@@ -17,7 +17,7 @@ def recommend(*, context="materials", has_folder=False, scan_state="idle", repor
     """One recommendation, no synthesis of a new evidence verdict."""
     if context == "url":
         return Guidance("打开链接清单", "url", "先确定要下载哪些资料",
-                        "粘贴公开项目页链接，整理必需项和按需项。下载仍由你手动完成。", "链接清单")
+                        "粘贴公开链接，或直接整理项目描述、B站和网盘线索。下载仍由你完成。", "链接清单")
     if context == "demo":
         report = report or {}
         overall = report.get("overall")
@@ -82,7 +82,7 @@ class GuidePane(ttk.Frame):
         routes.pack(fill="x", pady=(0, 9))
         # Utility entry points are visually secondary to the sole recommended action.
         choices = (
-            ("粘贴项目链接", "url", "从公开项目页列下载清单；不会替你下载。"),
+            ("从链接或描述开始", "url", "项目页、B站简介、网盘线索；不会替你下载。"),
             ("我的开源资料", "materials", "导入目录、查缺件；不替你识别实物板型。"),
             (("样例准备说明" if not self.demo_available else
               "模拟错包演示" if self.simulated_demo else "真实错包演示"), "demo",

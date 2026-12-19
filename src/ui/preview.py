@@ -83,7 +83,7 @@ class Workbench:
         self.window.after(STAMP_MS, self.tick)
         self.window.protocol("WM_DELETE_WINDOW", self.close)
         for tracked in (self.checklist.summary, self.checklist.project_note, self.compatibility.input_label,
-                        self.compatibility.headline, self.compatibility.origin, self.environment.head):
+                        self.compatibility.headline, self.compatibility.origin, self.environment.head, self.url_intake.head):
             tracked.trace_add("write", self._state_changed)
         self._state_changed()
 
@@ -126,7 +126,7 @@ class Workbench:
         self.tabs.pack(fill="both", expand=True)
         self.guide = GuidePane(self.tabs, self.go, simulated_demo=self.use_public, demo_available=self.demo_available)
         self.tabs.add(self.guide, text="开始复刻")
-        self.url_intake = UrlIntakePane(self.tabs, lambda: self.go("choose"))
+        self.url_intake = UrlIntakePane(self.tabs, lambda: self.go("choose"), on_handoff=self.receive_url_draft)
         self.tabs.add(self.url_intake, text="链接下载清单")
         self.checklist = ChecklistPane(self.tabs, None if self.use_public else default_materials(REPO))
         self.tabs.add(self.checklist, text="开源资料清单")
@@ -252,6 +252,12 @@ class Workbench:
             self.context_kind = "environment"
         self._state_changed()
 
+    def receive_url_draft(self, text):
+        if self.context_kind != "url" or self.help is None or not self.help.adopt_local_draft(text):
+            return False
+        self.tabs.select(self.help)
+        return True
+
     def help_context(self):
         """No path, original file content, username or model credential enters the handoff."""
         report = intake = environment = None
@@ -296,7 +302,8 @@ class Workbench:
                     for key, item in self.environment.details.items() if item.get("status") in allowed]
             if rows:
                 environment = {"profile": self.environment.profile_id, "intent": "rebuild", "tools": rows}
-        return dict(report=report, intake=intake, environment=environment)
+        return dict(report=report, intake=intake, environment=environment,
+                    source_revision=self.url_intake.generation if self.context_kind == "url" else None)
 
     @staticmethod
     def status(parent, title, variable):
@@ -422,6 +429,9 @@ class Workbench:
         if self.help is not None:
             self.help.close()
         self.pool.shutdown(wait=False, cancel_futures=True)
+        for timer in self.window.tk.call("after", "info"):
+            # Leave registered Tcl commands for their owning widgets to delete.
+            self.window.tk.call("after", "cancel", timer)
         self.window.destroy()
 
 
@@ -505,7 +515,24 @@ def main():
         assert url.link.get() == "https://example.com/material"
         url.url.set("https://example.com/another")
         assert not url.table.get_children() and not url.link.get()
-        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; URL pane=offline snapshot/render/reset; simulated rows=2; "
+        url.url.set("")
+        assert not url.paste.instate(["disabled"]) and url.read.instate(["disabled"])
+        dialog = url.paste_dialog()
+        dialog.withdraw()
+        dialog.fields["project_text"].insert("1.0", "作者说明：V2.0 必须下载对应原理图、PCB工程。")
+        dialog.fields["video_text"].insert("1.0", "B站教程：这里是装配演示，网盘需登录，看不到目录。")
+        dialog.fields["disk_text"].insert("1.0", "网盘可见文件名：V2.0-结构外壳.step")
+        dialog.generate()
+        assert dialog.draft_stamp is not None and dialog.draft.get("1.0", "end-1c")
+        dialog.checklist()
+        cutoff = time.monotonic() + 5
+        while url.pending and time.monotonic() < cutoff:
+            win.update()
+            time.sleep(.025)
+        assert url.current and url.current["source_status"] == "pasted", url.head.get()
+        assert len(url.rows) >= 2 and any(row.source for row in url.rows), url.rows
+        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; URL pane=offline snapshot/render/reset; "
+              "multi-source=offline/no URL/editable draft; simulated rows=2; "
               f"packages={len(ui.names)}; material rows={len(ui.checklist.rows)}; F04={f04}")
     finally:
         ui.close()

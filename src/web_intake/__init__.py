@@ -6,6 +6,9 @@ import re
 
 from .fetch import FetchError, fetch
 from .links import canonicalize, parse_html, parse_paste
+from .materials import analyze_sources, prepare_ai_materials, sanitize_ai_materials
+
+__all__=["analyze","analyze_sources","prepare_ai_materials","sanitize_ai_materials"]
 
 PET="https://oshwhub.com/sngelswyh/stm32-smart-desktop-pet"
 PET_PACK="https://pan.quark.cn/s/c42a0e2e4523"

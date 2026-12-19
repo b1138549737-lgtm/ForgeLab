@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import ttk
 
 
 ORIGINS = {
@@ -29,7 +29,7 @@ def safe_notice(value):
     return " ".join(value.split())[:220]
 
 
-def launch_worker(analyzer, url, pasted_text):
+def launch_worker(task):
     """A blocked DNS lookup cannot keep the Windows desktop process alive."""
     future = Future()
 
@@ -37,7 +37,7 @@ def launch_worker(analyzer, url, pasted_text):
         if not future.set_running_or_notify_cancel():
             return
         try:
-            future.set_result(analyzer(url, pasted_text=pasted_text))
+            future.set_result(task())
         except Exception as exc:
             future.set_exception(exc)
 
@@ -51,6 +51,7 @@ class Material:
     group: str
     url: str | None
     note: str
+    source: str = ""
 
 
 def copyable_url(value):
@@ -81,7 +82,8 @@ def present_items(result):
             i = 2
         value = Material(str(row.get("title") or "项目材料")[:120],
                          ("优先确认与下载", "按需补充", "待核实")[i],
-                         copyable_url(row.get("url")), str(row.get("note") or "")[:700])
+                         copyable_url(row.get("url")), str(row.get("note") or "")[:700],
+                         safe_notice(row.get("source"))[:36])
         groups[i].append(value)
     return tuple(row for group in groups for row in group)
 
@@ -91,11 +93,147 @@ def run_intake(url, pasted_text=None):
     return analyze(url, pasted_text=pasted_text)
 
 
+SOURCES = (
+    ("project_text", "项目描述或作者的资料说明"),
+    ("video_text", "B站简介或作者置顶内容"),
+    ("disk_text", "网盘可见文件名或作者说明"),
+)
+
+
+def run_sources(sources):
+    from src.web_intake import analyze_sources
+    return analyze_sources(**sources)
+
+
+def prepare_draft(sources):
+    from src.web_intake import prepare_ai_materials
+    return prepare_ai_materials(**sources)
+
+
+class SourcesDialog(tk.Toplevel):
+    def __init__(self, parent, on_checklist, sources=None, on_handoff=None):
+        super().__init__(parent)
+        self.on_checklist = on_checklist
+        self.on_handoff = on_handoff
+        self.title("整理项目描述、B站和网盘线索")
+        self.transient(parent.winfo_toplevel())
+        self.geometry("720x640")
+        self.minsize(600, 575)
+        self.box = ttk.Frame(self, padding=14)
+        self.box.pack(fill="both", expand=True)
+        ttk.Label(self.box, text="没有项目链接也可以。三栏按需填，只粘贴你已经能看到的公开内容。",
+                  style="Heading.TLabel", wraplength=630).pack(anchor="w", pady=(0, 4))
+        ttk.Label(self.box, text="不访问网盘或视频，不登录。教程是参考资料，不等同于工程或固件；登录后内容保留未知。",
+                  wraplength=630).pack(anchor="w", pady=(0, 5))
+        self.fields = {}
+        self.draft_stamp = None
+        self.status = tk.StringVar()
+        for key, label in SOURCES:
+            ttk.Label(self.box, text=label).pack(anchor="w", pady=(4, 1))
+            widget = tk.Text(self.box, height=3, wrap="word", undo=True)
+            widget.pack(fill="x")
+            if sources and sources.get(key):
+                widget.insert("1.0", sources[key])
+            self.fields[key] = widget
+        actions = ttk.Frame(self.box)
+        actions.pack(fill="x", pady=(7, 4))
+        ttk.Button(actions, text="生成本地清单", style="Accent.TButton", command=self.checklist).pack(side="left")
+        ttk.Button(actions, text="预览 AI 求助稿", command=self.generate).pack(side="left", padx=(8, 0))
+        ttk.Label(self.box, text="AI 求助稿（可编辑；只复制，不发送）").pack(anchor="w")
+        self.draft = tk.Text(self.box, height=6, wrap="word", undo=True)
+        self.draft.pack(fill="both", expand=True, pady=(3, 0))
+        transfer = ttk.Frame(self.box)
+        transfer.pack(fill="x", pady=(5, 0))
+        ttk.Button(transfer, text="复制给网页助手", command=self.copy_draft).pack(side="right")
+        if on_handoff is not None:
+            ttk.Button(transfer, text="送到求助页（不发送）", command=self.handoff).pack(side="right", padx=(0, 6))
+        ttk.Label(self.box, textvariable=self.status, wraplength=650).pack(anchor="w")
+        self.fields[SOURCES[0][0]].focus_set()
+        self.grab_set()
+
+    def read(self):
+        return {key: text.get("1.0", "end-1c").strip() for key, text in self.fields.items()}
+
+    def validated(self):
+        sources = self.read()
+        if not any(sources.values()):
+            self.status.set("至少粘贴一类公开内容。")
+            return None
+        if any(len(text) > 12000 for text in sources.values()):
+            self.status.set("每一栏最多 12000 字；请选择需要整理的公开段落。")
+            return None
+        return sources
+
+    def checklist(self):
+        sources = self.validated()
+        if sources is not None:
+            self.destroy()
+            self.on_checklist(sources)
+
+    def generate(self):
+        self.draft_stamp = None
+        self.draft.delete("1.0", "end")
+        sources = self.validated()
+        if sources is None:
+            return
+        try:
+            text = prepare_draft(sources)
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError
+        except (TypeError, ValueError, RuntimeError, ImportError):
+            self.status.set("没有生成求助稿；请缩短文字或先使用本地清单。")
+            return
+        self.draft.insert("1.0", text)
+        self.draft_stamp = sources
+        self.status.set("请检查并编辑草稿。仍不需要 API 密钥；当前没有发送。")
+
+    def review_draft(self):
+        if self.draft_stamp is None or self.read() != self.draft_stamp:
+            self.status.set("材料已改动或未生成草稿，请重新预览后再复制。")
+            return
+        from src.web_intake import sanitize_ai_materials
+        raw = self.draft.get("1.0", "end-1c").strip()
+        try:
+            checked = sanitize_ai_materials(raw)
+        except ValueError:
+            self.status.set("草稿过长，请压缩后再复制。")
+            return
+        if not checked:
+            self.status.set("草稿为空，尚未复制。")
+            return
+        if checked != raw:
+            self.draft.delete("1.0", "end")
+            self.draft.insert("1.0", checked)
+            self.status.set("已隐藏可能含敏感信息的文字。请再次核对，再点复制。")
+            return
+        return checked
+
+    def copy_draft(self):
+        text = self.review_draft()
+        if text:
+            self.clipboard_clear()
+            self.clipboard_append(text)
+            self.status.set("已复制到剪贴板，未打开网页、未发送。")
+
+    def handoff(self):
+        text = self.review_draft()
+        if not text or self.on_handoff is None:
+            return
+        if self.on_handoff(text):
+            self.destroy()
+        else:
+            self.status.set("求助页已有草稿或请求，未覆盖。你仍可手动复制。")
+
+
+
 class UrlIntakePane(ttk.Frame):
-    def __init__(self, parent, on_import, analyzer=run_intake):
+    def __init__(self, parent, on_import, analyzer=run_intake, source_analyzer=run_sources, on_handoff=None):
         super().__init__(parent, padding=(15, 11), style="Page.TFrame")
         self.on_import = on_import
+        self.on_handoff = on_handoff
         self.analyzer = analyzer
+        self.source_analyzer = source_analyzer
+        self.manual_sources = None
         self.lanes = {"network": None, "local": None}
         self.poll_id = None
         self.job = None
@@ -110,7 +248,7 @@ class UrlIntakePane(ttk.Frame):
         self.copy_note = tk.StringVar()
         self.link = tk.StringVar()
         self._make()
-        self.url.trace_add("write", self.discard)
+        self.url.trace_add("write", self.new_url)
         self.discard()
 
     def _make(self):
@@ -129,17 +267,18 @@ class UrlIntakePane(ttk.Frame):
 
         metadata = ttk.Frame(self, padding=(13, 8), style="Card.TFrame")
         metadata.pack(fill="x", pady=(0, 7))
-        self.paste = ttk.Button(metadata, text="改用粘贴页面正文…", command=self.paste_dialog)
+        self.paste = ttk.Button(metadata, text="粘贴描述 / B站 / 网盘…", command=self.paste_dialog)
         self.paste.pack(side="right", padx=(7, 0))
         ttk.Label(metadata, textvariable=self.head, style="Heading.TLabel", wraplength=570).pack(anchor="w")
         ttk.Label(metadata, textvariable=self.origin, style="Hint.TLabel", wraplength=570).pack(anchor="w", pady=(2, 0))
 
         tablebox = ttk.Frame(self, style="Card.TFrame")
         tablebox.pack(fill="both", expand=True, pady=(0, 7))
-        self.table = ttk.Treeview(tablebox, columns=("priority", "material", "link"),
+        self.table = ttk.Treeview(tablebox, columns=("priority", "material", "source", "link"),
                                   show="headings", selectmode="browse", height=6)
         for key, title, width, stretch in (
-            ("priority", "下载顺序", 142, False), ("material", "材料", 400, True), ("link", "出处", 130, False)
+            ("priority", "下载顺序", 137, False), ("material", "材料", 330, True),
+            ("source", "来自", 135, False), ("link", "链接", 124, False)
         ):
             self.table.heading(key, text=title)
             self.table.column(key, width=width, minwidth=85, stretch=stretch, anchor="w")
@@ -173,6 +312,10 @@ class UrlIntakePane(ttk.Frame):
             self.after_cancel(self.poll_id)
             self.poll_id = None
 
+    def new_url(self, *_ignored):
+        self.manual_sources = None
+        self.discard()
+
     def discard(self, *_ignored):
         if self.closed:
             return
@@ -185,27 +328,40 @@ class UrlIntakePane(ttk.Frame):
         self._render_rows()
         self.head.set("尚未生成清单")
         self.origin.set("支持范围以项目页和可核实的资料为准。")
-        self.next_action.set("先粘贴公开项目链接，再点「生成下载清单」。")
+        self.next_action.set("有公开项目链接就粘贴生成；没有链接可从描述、B站简介或网盘文件名开始。")
         self._controls()
 
     def _controls(self):
         text = self.url.get().strip()
         enabled = not self.pending and bool(text)
         self.read.state(["!disabled"] if enabled else ["disabled"])
-        self.paste.state(["!disabled"] if enabled else ["disabled"])
+        self.paste.state(["!disabled"] if not self.pending else ["disabled"])
 
     def start(self, pasted_text=None):
         url = self.url.get().strip()
         if self.closed or self.pending or not url:
             return "break"
+        analyze = self.analyzer
+        return self._start_task(lambda: analyze(url, pasted_text=pasted_text),
+                                lane="network" if pasted_text is None else "local")
+
+    def start_sources(self, sources):
+        if self.closed or self.pending or not any(sources.values()):
+            return "break"
+        self.manual_sources = dict(sources)
+        current = dict(sources)
+        analyze = self.source_analyzer
+        return self._start_task(lambda: analyze(current), lane="local", multiple=True)
+
+    def _start_task(self, task, *, lane, multiple=False):
         self.discard()
         token = self.generation
         self.pending = True
-        self.head.set("正在整理项目页资料…" if pasted_text is None else "正在本地整理粘贴内容…")
+        self.head.set("正在整理项目页资料…" if lane == "network" else "正在本地整理粘贴内容…")
         self.origin.set("旧清单已清除；切换链接后不会显示旧结果。")
         self.next_action.set("等这次整理完成，再查看需要手动下载的材料。")
         self._controls()
-        lane = "network" if pasted_text is None else "local"
+        # The local lane never uses the network reader.
         deadline = time.monotonic() + DEADLINE
         future = None
 
@@ -231,7 +387,7 @@ class UrlIntakePane(ttk.Frame):
                     # Keep only this latest explicitly requested job queued for this lane.
                     again()
                     return
-                future = self.job = self.lanes[lane] = launch_worker(self.analyzer, url, pasted_text)
+                future = self.job = self.lanes[lane] = launch_worker(task)
             if not future.done():
                 again()
                 return
@@ -241,9 +397,14 @@ class UrlIntakePane(ttk.Frame):
                 data = future.result()
                 self.render(data)
             except ValueError:
-                self.head.set("没有用到可支持的项目链接")
-                self.origin.set("请粘贴项目详情页的完整公开 HTTPS 链接，不要粘贴登录或网盘链接。")
-                self.next_action.set("改用支持的项目详情链接，再生成清单。")
+                if multiple:
+                    self.head.set("无法整理这组公开材料")
+                    self.origin.set("请粘贴简短的公开可见描述，不要粘贴账号、私有链接或登录令牌。")
+                    self.next_action.set("修订粘贴内容后再生成本地清单。")
+                else:
+                    self.head.set("这个链接不能直接读取")
+                    self.origin.set("只有受支持的公开项目页可直接读取；B站、网盘和其他站点请粘贴可见说明。")
+                    self.next_action.set("改用「粘贴描述 / B站 / 网盘」在本地整理，不需要项目网址。")
             except (AttributeError, KeyError, TypeError, OSError, ImportError, RuntimeError):
                 self.head.set("暂时无法整理这个项目")
                 self.origin.set("没有下载任何文件。也可以改用公开页面正文。")
@@ -268,7 +429,7 @@ class UrlIntakePane(ttk.Frame):
             self.table.delete(iid)
         for i, row in enumerate(self.rows):
             self.table.insert("", "end", iid=str(i), values=(
-                row.group, row.title, "可复制链接" if row.url else "暂无可核实链接"
+                row.group, row.title, row.source or "—", "可复制链接" if row.url else "暂无可核实链接"
             ))
         if self.rows:
             self.table.selection_set("0")
@@ -291,30 +452,8 @@ class UrlIntakePane(ttk.Frame):
             self.copy_note.set("已复制链接。未打开网页，未下载。")
 
     def paste_dialog(self):
-        if self.pending or not self.url.get().strip():
-            return
-        dialog = tk.Toplevel(self)
-        dialog.title("粘贴公开项目页正文")
-        dialog.transient(self.winfo_toplevel())
-        dialog.geometry("600x380")
-        box = ttk.Frame(dialog, padding=12)
-        box.pack(fill="both", expand=True)
-        ttk.Label(box, text="只粘贴公开的材料说明，不要粘贴账号、密钥、登录页内容或私有链接。",
-                  wraplength=550).pack(anchor="w", pady=(0, 6))
-        editor = tk.Text(box, width=60, height=11, wrap="word")
-        editor.pack(fill="both", expand=True)
-        editor.focus_set()
-
-        def submit():
-            text = editor.get("1.0", "end-1c").strip()
-            if not 0 < len(text) <= 32000:
-                messagebox.showinfo("检查正文", "请输入非空的公开正文，不超过 32000 字。", parent=dialog)
-                return
-            dialog.destroy()
-            self.start(pasted_text=text)
-        ttk.Button(box, text="仅在本地生成", command=submit).pack(anchor="e", pady=(8, 0))
-        dialog.grab_set()
-
+        if not self.pending and not self.closed:
+            return SourcesDialog(self, self.start_sources, self.manual_sources, self.on_handoff)
     def close(self):
         self.closed = True
         self._cancel_poll()
