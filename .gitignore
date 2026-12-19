@@ -10,3 +10,6 @@ build-*/
 /tests/package/.scratch/
 # Local firmware outputs; audit linked notices before redistribution.
 /examples/firmware/releases/*/*.bin
+
+# Private third-party projects, never commit or publish.
+/_local_imports/
