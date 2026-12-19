@@ -500,6 +500,7 @@ def main():
         assert ui.tabs.select() == str(url) and url.job is None
         url.analyzer = lambda link, *, pasted_text=None: {
             "title": "合成网页条目（界面测试，不联网）", "source_status": "snapshot",
+            "public_excerpt": "作者说明：V2.0 必须下载对应原理图、PCB工程。提取码：x123",
             "items": [{"title": "可复刻资料", "priority": "required",
                        "url": "https://example.com/material", "note": "只测展示"}],
             "next_action": "自行确认项目版本后下载。",
@@ -513,8 +514,16 @@ def main():
             time.sleep(.025)
         assert len(url.table.get_children()) == 1 and "本地版本快照" in url.head.get()
         assert url.link.get() == "https://example.com/material"
+        assert not url.preview_ai.instate(["disabled"])
+        review = url.open_excerpt_draft()
+        review.withdraw()
+        assert review.draft_stamp and review.draft.get("1.0", "end-1c")
+        assert "本地版本快照" in review.fields["project_text"].get("1.0", "end-1c")
+        assert "x123" not in review.fields["project_text"].get("1.0", "end-1c")
+        review.destroy()
         url.url.set("https://example.com/another")
         assert not url.table.get_children() and not url.link.get()
+        assert url.preview_ai.instate(["disabled"])
         url.url.set("")
         assert not url.paste.instate(["disabled"]) and url.read.instate(["disabled"])
         dialog = url.paste_dialog()
@@ -532,7 +541,7 @@ def main():
         assert url.current and url.current["source_status"] == "pasted", url.head.get()
         assert len(url.rows) >= 2 and any(row.source for row in url.rows), url.rows
         print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; URL pane=offline snapshot/render/reset; "
-              "multi-source=offline/no URL/editable draft; simulated rows=2; "
+              "multi-source=offline/no URL/editable draft; public excerpt=editable/redacted/reset; simulated rows=2; "
               f"packages={len(ui.names)}; material rows={len(ui.checklist.rows)}; F04={f04}")
     finally:
         ui.close()
