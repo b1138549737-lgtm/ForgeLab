@@ -33,7 +33,7 @@ class CaptureBoundaries(unittest.TestCase):
 
     def test_one_exact_active_session_required(self):
         p=Path('ForgeLab-A.eprj3').resolve()
-        row=dict(status='active',path=str(p),sessionId='s')
+        row=dict(status='alive',path=str(p),sessionId='s')
         self.assertEqual(select_session([row],p,'s'),row)
         with self.assertRaises(ValueError):
             select_session([row,row],p,'s')

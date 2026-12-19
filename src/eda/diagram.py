@@ -12,26 +12,73 @@ def digest(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def parse_nets(text):
-    """Skip component blocks; reject unrecognized structure, duplicates and truncation."""
-    nets = {}
+REF = r"[A-Za-z][A-Za-z0-9_.]*"
+PORT = re.compile(rf"({REF})-([A-Za-z0-9_.]+)")
+NATIVE_HEADER = "PROTEL NETLIST 2.0"
+
+
+def _component(rows, native):
+    if not native:
+        if not rows or not re.fullmatch(REF, rows[0]):
+            raise ValueError("INVALID_COMPONENT_DESIGNATOR")
+        return rows[0], rows[1:]
+    # Native blocks are labeled pairs. Empty values (e.g. FOOTPRINT) occupy
+    # one line and must not be collapsed, unlike the legacy fixture dialect.
+    while rows and not rows[-1]:
+        rows.pop()
+    if not rows or rows.pop() != "*":
+        raise ValueError("MALFORMED_NATIVE_COMPONENT")
+    while rows and not rows[-1]:
+        rows.pop()
+    if len(rows) % 2:
+        raise ValueError("MALFORMED_NATIVE_COMPONENT")
+    fields = {}
+    for key, value in zip(rows[::2], rows[1::2]):
+        if not key or key in fields:
+            raise ValueError("INVALID_OR_DUPLICATE_COMPONENT_FIELD")
+        fields[key] = value
+    # Capitalized Designator/Description are extra object properties, not
+    # additional native headers. A conflicting designator is unsafe.
+    ref, part = fields.get("DESIGNATOR", ""), fields.get("PARTTYPE", "")
+    if not re.fullmatch(REF, ref) or not part or fields.get("Designator", ref) != ref:
+        raise ValueError("INVALID_NATIVE_COMPONENT_IDENTITY")
+    return ref, [part]
+
+
+def parse_protel2(text):
+    """Read the observed native v2.0 dialect and the minimal legacy fixture grammar."""
+    lines = text.lstrip("\ufeff").splitlines()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    native = bool(lines and lines[0].strip() == NATIVE_HEADER)
+    nets, parts = {}, {}
     mode = None
     rows = []
-    for n, line in enumerate(text.lstrip("\ufeff").splitlines(), 1):
+    for n, line in enumerate(lines[int(native):], 1 + int(native)):
         s = line.strip()
         if not s:
+            if native and mode == "[":
+                rows.append("")
             continue
         if mode is None:
             if s not in ("[", "("):
                 raise ValueError(f"UNSUPPORTED_PROTEL2_LINE:{n}")
             mode, rows = s, []
         elif s == ("]" if mode == "[" else ")"):
-            if mode == "(":
+            if mode == "[":
+                ref, values = _component(rows, native)
+                if ref in parts:
+                    raise ValueError("INVALID_OR_DUPLICATE_COMPONENT")
+                parts[ref] = values
+            else:
                 if len(rows) < 2 or rows[0] in nets:
                     raise ValueError("INVALID_OR_DUPLICATE_NET")
                 ports = []
-                for refpin in rows[1:]:
-                    m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_.]*)-([A-Za-z0-9_.]+)", refpin)
+                for row in rows[1:]:
+                    # Native rows have non-normative display metadata after
+                    # the first token; connectivity is exactly that token.
+                    token = row.split(maxsplit=1)[0] if native else row
+                    m = PORT.fullmatch(token)
                     if not m or m.groups() in ports:
                         raise ValueError("INVALID_OR_DUPLICATE_ENDPOINT")
                     ports.append(m.groups())
@@ -43,25 +90,17 @@ def parse_nets(text):
             rows.append(s)
     if mode is not None or not nets:
         raise ValueError("EMPTY_OR_TRUNCATED_NETLIST")
-    return nets
+    if native and any(ref not in parts for ports in nets.values() for ref, _ in ports):
+        raise ValueError("UNDECLARED_NATIVE_COMPONENT")
+    return nets, parts
+
+
+def parse_nets(text):
+    return parse_protel2(text)[0]
 
 
 def component_values(text):
-    """First row is reference; require exact part identity from its own component block."""
-    parts = {}
-    group = None
-    for line in text.splitlines():
-        s = line.strip()
-        if s == "[":
-            group = []
-        elif group is not None and s == "]":
-            if not group or group[0] in parts:
-                raise ValueError("INVALID_OR_DUPLICATE_COMPONENT")
-            parts[group[0]] = group[1:]
-            group = None
-        elif group is not None:
-            group.append(s)
-    return parts
+    return parse_protel2(text)[1]
 
 
 def analyze(raw, cap, mapping):
@@ -90,8 +129,8 @@ def _analyze(raw, cap, mapping, *, verified_capture):
     else:
         try:
             decoded = raw.decode("utf-8-sig")
-            nets = parse_nets(decoded)
-            parts = component_values(decoded)
+            nets, parts = parse_protel2(decoded)
+
         except (ValueError, UnicodeError) as exc:
             err = str(exc)
     for sig in SIGNALS:
