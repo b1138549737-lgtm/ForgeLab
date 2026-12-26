@@ -73,14 +73,16 @@ def circuit(docs,bid):
             out[uid].append(dict(ref=ref,page=meta(doc).get('title'),model=dev.get('title',''),nets=nets,device=x.get('Device')))
     return out
 
-def read_board(docs,doc):
+def read_board(docs,doc,*,isolate=False):
     bid=meta(doc)['board']
     sch=circuit(docs,bid)
     items=list(parts(doc))
     freq=Counter(x.get('Unique ID') for _,_,x,_ in items)
+    duplicates={r:n for r,n in Counter(r for _,_,_,r in items).items() if n>1}
     loc={};ids={};tracks=[];marks=[];edges=[]
     for k,b,x,ref in items:
         uid=x.get('Unique ID')
+        if isolate and ref in duplicates:continue
         if ref in loc:raise ValueError('同一张 PCB 上有重复位号。')
         cross=sch[uid][0] if uid and freq[uid]==1 and len(sch[uid])==1 else None
         if cross and (cross['ref']!=ref or not cross['device'] or cross['device']!=x.get('Device')):cross=None
@@ -114,14 +116,14 @@ def read_board(docs,doc):
         nets=(d['sch'] or {}).get('nets',{})
         d['matched']={n:s for n,s in nets.items() if pins.get(n)==s}
         d['conflicts']=[n for n,s in nets.items() if pins.get(n) and not pins[n].startswith('$') and pins[n]!=s]
-    return dict(board=meta(docs.get(('BOARD',bid),[])).get('title',''),pcb=meta(doc)['title'],parts=loc,marks=marks,tracks=tracks,edges=edges)
+    return dict(duplicates62=duplicates,board=meta(docs.get(('BOARD',bid),[])).get('title',''),pcb=meta(doc)['title'],parts=loc,marks=marks,tracks=tracks,edges=edges)
 
-def read(blob):
+def read(blob,*,isolate=False):
     with _archive(blob) as z:
         files=[f for f in z.infolist() if f.filename.lower().endswith('.epru')]
         if len(files)!=1 or files[0].file_size>32*1024*1024:raise ValueError('需要单个完整专业版工程，解压后工程流不超过 32 MiB。')
         docs=records(z.read(files[0]))
-    boards=[read_board(docs,d) for (k,i),d in docs.items() if k=='PCB']
+    boards=[read_board(docs,d,isolate=isolate) for (k,i),d in docs.items() if k=='PCB']
     if not boards:raise ValueError('工程中没有可定位的 PCB。')
     return dict(boards=boards,digest=hashlib.sha256(blob).hexdigest())
 PASS='https://oshwhub.com/mercaplink/rhodesepass_riep_v0-6'

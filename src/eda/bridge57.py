@@ -49,10 +49,17 @@ def link(board,rows):
     from src.web_intake.bom import designators
     entries=defaultdict(list)
     groups=[]
-    issues=[]
+    duplicate=board.get('duplicates62',{})
+    issues=[f'{ref} 出现 {n} 次，已隔离全部同名位置，不按位号合并或定位。' for ref,n in duplicate.items()]
     lines=[]
     for i,row in enumerate(rows,1):
         refs=designators(row['ref']) or []
+        if not refs:
+            names=[n.strip().upper() for n in row['ref'].split(',')]
+            if names and all(n in board['parts'] for n in names) and len(names)==len(set(names)):
+                refs=names
+        if duplicate:
+            refs=[r for r in refs if r not in duplicate]
         label=' '.join(dict.fromkeys(filter(None,(board47.field(row.get(k)) for k in ('name','model','spec','package','code')))))
         qty=row.get('qty')
         ok=bool(refs and qty==len(set(refs))==len(refs) and '不装' not in row.get('status',''))
@@ -87,13 +94,21 @@ def link(board,rows):
     name=board47.field(board['pcb']) or '当前板'
     head=f"PCB 识别 {len(parts)} 个位号 · BOM {len(rows)} 组 · 原理图与物料关联 {sum(r['linked'] for r in links)} 个 · {name}"
     good=[r['label'] for r in links if not r['issue']]
-    text='\n'.join([head,*issues,*good,*lines])
+    if duplicate:head+=' · 另隔离重号 '+str(sum(duplicate.values()))+' 个位置'
+    if sum(map(len,good+lines+issues))>17500:
+        # Keep one representative per group and board side. Never truncate the local ledger.
+        sample={}
+        for r in links:
+            if r['issue']:continue
+            sample.setdefault((entries[r['ref']][0][0],r['side']),r['label'])
+        good=['同组同面只列一个装配示例，完整位号见本机清单。',*sample.values()]
+    text='\n'.join([head,*issues,*lines,*good])
     if len(text)>50000 or len(links)>1500:raise ValueError('单板摘要过大，请分开补充。')
-    return dict(groups61=groups,head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
+    return dict(duplicates62=duplicate,groups61=groups,head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
 
 def evidence(target,project,bom,pins=None):
     import hashlib
-    boards=fusion52.read(project)['boards']
+    boards=fusion52.read(project,isolate=True)['boards']
     found=[b for b in boards if b['pcb']==target['board']]
     if len(found)!=1:raise ValueError('工程中不能唯一匹配当前 PCB，请核对名称或改用文件。')
     _,rows,_=board47.load_files([('bom.csv',bom)])
@@ -169,10 +184,15 @@ def request(bridge,number,op,key,board_name=None):
         project,bom=capture(s['id'],t)
         pins={}
         r=evidence(t,project,bom,pins)
-        try:
-            r['view59']=geometry(s['id'],t,bom,r['links57'],pins)
-        except Exception:
-            r['checks'].append('真实板图未对齐或接口不可用，保留位号示意。请检查当前板后重读。')
+        if r.get('duplicates62'):
+            r['checks'].append('重号位置已隔离，仅对唯一位号显示位置示意。')
+        elif len(r['links57'])>300:
+            r['checks'].append('大型 PCB 优先保留整表和位号示意，未读取实时铜层。请在专业版对照焊盘。')
+        else:
+            try:
+                r['view59']=geometry(s['id'],t,bom,r['links57'],pins)
+            except Exception:
+                r['checks'].append('真实板图未对齐或接口不可用，保留位号示意。请检查当前板后重读。')
         if identify(s['id'])!=t:return dict(error='窗口已变化，请重新检测。')
         if valid():return r
     return dict(error='选定工程或 PCB 已切换，请重新检测。')
