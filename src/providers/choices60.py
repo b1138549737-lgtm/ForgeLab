@@ -3,7 +3,7 @@ import json
 import re
 from collections import defaultdict
 
-INSTRUCTION = """同一个 JSON 再加 choices 数组，最多6条。只从P开头的作者原句找会改变采购、焊接或装配的可选功能、替代方案、不同版本、不同安装方式或条件限制。每条格式 {"ref":"P1-2","kind":"optional","name":"原文连续短语","terms":["原文中的器件或选项名"]}。kind 只用 optional（明确可省的物料）、alternative（互斥替代）、condition（配置条件和依赖）。name 和每个 terms 逐字摘自该句，不改写，优先具体物料而非功能口号。涉及位号时保留准确位号。不要据多个名称臆断二选一，不把软件功能、测试现象、一般介绍当硬件选项。禁止编造数量或极性。找不到就返回空数组。"""
+INSTRUCTION = """同一个 JSON 再加 choices 数组，最多6条。只从P开头的作者原句找会改变采购、焊接或装配的可选功能、替代方案、不同版本、不同安装方式或条件限制。每条格式 {"ref":"P1-2","kind":"optional","name":"原文连续短语","terms":["原文中的器件或选项名"]}。kind 只用 optional（明确可省的物料）、alternative（互斥替代）、condition（配置条件和依赖）。name 和每个 terms 逐字摘自该句，不改写，优先具体物料而非功能口号。涉及位号时保留准确位号。不要据多个名称臆断二选一，不把软件功能、测试现象、一般介绍当硬件选项。禁止编造数量或极性。找不到就返回空数组。另加 extras 数组，至多10条，每条含 ref 和 name，从作者 P 原句逐字提取可能另备的实物如屏幕、外壳、线材、电池、遥控模块、天线，不要写参数、软件、推测数量或虚构型号。"""
 OPTION=re.compile(r'选装|选配|可选|可省|可以不|可不|不用焊|不需要焊|不必焊|不用装|可根据|按需|二选一|可换|替换|换成|或者|也可以|如果|若|不同|版本|只需|不焊|不装|无需|兼容|取决于|可用|可以用|可使用|选择|可自行|根据|也可|可接|可加|可以选择|短接|跳线|焊盘|预留|可通过|可采用|可替代|改用|两种|三种|可调|需要时')
 OMIT=re.compile(r'选装|选配|可省略|可以不焊|可不焊|可以不装|可不装|不必焊')
 REF=re.compile(r'(?<![A-Za-z0-9_])[A-Z]{1,5}[1-9]\d{0,4}(?![A-Za-z0-9_])')
@@ -39,6 +39,11 @@ def enrich(board,summary):
         ref=row['ref']
         if ref not in endpoints:continue
         attrs=parts[ref]
+        if attrs.get('row61'):
+            row['row61']=attrs['row61']
+            row['mark61']=attrs['mark61']
+            hint=f"{ref} 与顶面「{attrs['row61']}」丝印同行，仅作候选，需确认"
+            if len(summary.get('text',''))<49800:summary['text']=summary.get('text','')+'\n'+hint
         row['value60']=attrs.get('value60','')
         if row['value60'].upper() in ('NC','DNP','DNI'):
             row['issue']='NC / 不装标记，请核对作者版本'
@@ -151,11 +156,26 @@ def pair_choice(q,key,parts):
     verified=len(refs)==2 and all(r in parts and parts[r]['linked'] and not parts[r]['issue'] and
                                   parts[r]['matched'] and parts[r].get('two60') for r in refs)
     direction=labels==['正向','反向']
+    if direction and len(refs)==2 and {parts[r].get('row61') for r in refs}==set(labels):
+        refs.sort(key=lambda r:labels.index(parts[r]['row61']))
+        proof='顶面两行丝印与输入支路对应，推测 '+'、'.join(a+' → '+r for a,r in zip(labels,refs))+'。请对照实板确认，不能推断电机实际转向。'
+        direction=False
     if direction or re.search('如果|若|除非|仅当|否则|不同版本',q):verified=False
     if verified:
         verified=refs[1] in parts[refs[0]].get('shared60',[])
+    defaults=[]
+    if len(refs)==2 and labels==refs and all(r in parts and len(parts[r].get('ports60',[]))==1 for r in refs):
+        for a,b in (refs,refs[::-1]):
+            x,y=parts[a],parts[b]
+            if (x.get('linked') and not x['issue'] and x['matched'] and b in x.get('shared60',[])
+                    and y.get('value60','').upper() in ('NC','DNI','DNP') and y.get('linked')
+                    and x.get('signal60','').endswith('_ANT') and x['signal60']==y.get('signal60')
+                    and x['ports60']!=y['ports60']):
+                defaults=[a]
+                proof=f'当前板 {b} 标为不装，仅 {a} 按表试算。切换至 {b} 需核实版本和替代料。'
     return dict(key=key,kind='pair',title='互斥选项',terms=labels,quote=q,refs=refs,
-                proof=proof if verified or (direction and refs) else '缺少完整 BOM、存在不装标记或网络待核。只记录偏好。',countable=verified,
+                defaults61=defaults,confirm61=verified and labels==['正向','反向'],
+                proof=proof if defaults or verified or (direction and refs) else '缺少完整 BOM、存在不装标记或网络待核。只记录偏好。',countable=verified,
                 candidates=[],groups={})
 
 
@@ -169,5 +189,22 @@ def merge_pairs(lines,parts,result):
     merged=pairs+[r for r in result if r['key'] not in keys]
     for row in merged:
         if any(other is not row and set(other['refs']).intersection(row['refs']) for other in merged):
-            row.update(countable=False,proof='同一位号涉及多个条件，需逐项核对。')
+            row.update(countable=False,defaults61=[],proof='同一位号涉及多个条件，需逐项核对。')
     return merged[:12]
+
+
+def extras(lines,content):
+    raw=json.loads(re.sub(r'^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$', '', content.strip(),flags=re.I))
+    items=raw.get('extras')
+    if not isinstance(items,list):return []
+    seen={}
+    for item in items[:16]:
+        if not isinstance(item,dict):continue
+        key,name=item.get('ref'),item.get('name')
+        if not isinstance(key,str) or not re.fullmatch(r'P\d+-\d+',key):continue
+        text=lines.get(key,'')
+        if not isinstance(name,str) or not 2<=len(name)<=40 or name not in text or BLOCK.search(text):continue
+        name=re.sub(r'(?:链接如下|链接|设计|如下)$','',name)
+        if re.search('电池|外壳|屏幕|显示屏|螺|遥控|电机|天线|排线|数据线|喇叭|扬声器|支架|适配器|电源线|铜柱|麦克风|镜片|卡槽|SD卡',name,re.I):
+            seen.setdefault(name,dict(key=key,name=name,quote=text[:300]))
+    return list(seen.values())[:10]
