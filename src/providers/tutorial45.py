@@ -210,6 +210,10 @@ def request(bridge,number,preview,extra=None):
     if source.get('links57'):
         for step,notes in author_constraints(lines,source['links57']).items():
             if notes:steps[step]['constraints']=notes
+        from src.eda.options59 import options
+        plan=options(steps[4].get('constraints',[]),source)
+        if plan:
+            for idx in (3,4):steps[idx]['mount59']=plan
     for row in steps:
         if row.get("ref","").startswith(("B","F","A","D")):
             row["source"]="公开附件线索 · "+row["source"]
