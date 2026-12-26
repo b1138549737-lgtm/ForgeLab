@@ -733,13 +733,13 @@
       })
       const live=el('div',''),choices=el('div','')
       const current=()=>owner===cart&&id===liveId&&area.isConnected
-      async function connect(op,key=''){
+      async function connect(op,key='',board=null){
         if(!current()||live.dataset.busy||loading45||pending)return
         live.dataset.busy='1';pick.disabled=save.disabled=true
         choices.replaceChildren(el('p',op==='read'?'正在本机核对原理图、PCB 与 BOM…':'正在检查专业版窗口…'))
         try{
           if(op==='read')choices.replaceChildren(el('p','正在读取工程、物料、真实焊盘与丝印，请保持 PCB 页打开…'))
-          const r=await api.eda57(id,op,key)
+          const r=await api.eda57(id,op,key,board)
           if(!current())return
           choices.replaceChildren()
           if(r.error){choices.append(el('p',r.error));return}
@@ -747,6 +747,11 @@
             if(!r.items.length)choices.append(el('p','请在桌面专业版打开工程，双击 PCB 看到铜线后重新检测。'))
             for(const s of r.items)choices.append(control(s.title,()=>connect('identify',s.key)))
           }else if(op==='identify'){
+            if(r.boards){
+              choices.append(el('b',r.title),el('p','未选中 PCB 页。选一张板先核对设计，不含正式 BOM 或铜层。需要完整清单请打开 PCB 后重新检测。'))
+              for(const name of r.boards)choices.append(control('读取设计 · '+name,()=>connect('design',r.key,name)))
+              return
+            }
             choices.append(el('p','当前网页 · '+data.title),el('b',r.title+' / '+r.board),
               el('p','请核对是否为同一版本。只读取当前板，保存后替换旧摘要。'),
               control('确认这块板，读取并预览教程',()=>connect('read',r.key),'primary'))
@@ -771,6 +776,7 @@
       if(owner!==cart||id!==liveId||pending||loading45)return
       const updated={note:note.value.trim(),vision:vision.value.trim(),evidence}
       if(JSON.stringify(updated)!==JSON.stringify(old)){
+        if(old.evidence?.fingerprint57&&old.evidence.fingerprint57!==evidence?.fingerprint57)delete cart.decisions60
         delete cart.choice59;cart.material46=updated;cart.rev46=(cart.rev46||0)+1;delete cart.lesson45
         spaceChanged();wizard()
       }
@@ -960,6 +966,7 @@
       }
       display59()
     }
+    if([3,4].includes(pos))configure60(card,row?.choices60,cart.material46?.evidence,cart,spaceChanged)
   }
   function apply45(steps){
     const p=plan45()

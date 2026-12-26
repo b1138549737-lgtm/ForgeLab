@@ -897,7 +897,7 @@ async function preview(choose,ready){
  $('msg').textContent='请核对摘录和未解析项。';
  $('captureState').textContent=r.capture||'本次仅核对网页与附件，请单独检查工程。'
  $('retrySource').hidden=!ready||!!pendingDocs
- if(r.error){$('peek').close();$('msg').textContent=r.error;return}
+ if(r.error){$('peek').close();$('msg').textContent=r.error+' 也可点「仅分析文字」生成教程，附件需另补。';return}
  $('edaHelp').hidden=!r.token||!!pendingDocs||!!r.capture&&!r.noBoard; $('excerpt').value=r.text;pendingPics=r.images||{};ticket=r.token
  $('photos').replaceChildren()
  $('picinfo').textContent=Object.keys(pendingPics).length?(secret?'可点图放大。只发送勾选的公开配图，最多 4 张，勾选烧录截图时最多两次 Go 请求。':'仅本机预览，未开启识图。'):'未提取可用正文配图，按文字分析。'

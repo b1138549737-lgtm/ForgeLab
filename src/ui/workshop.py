@@ -351,9 +351,9 @@ class Bridge:
         except Exception:pass
         return dict(error='处理失败。检查视频格式、网络或本机转写环境，也可改选短视频及字幕。')
 
-    def eda57(self,number,op,key=''):
+    def eda57(self,number,op,key='',board_name=None):
         from src.eda.bridge57 import request
-        try:return request(self,number,op,key)
+        try:return request(self,number,op,key,board_name)
         except Exception as exc:
             if type(exc)==ValueError and str(exc).startswith(('请','工程中','单板')):
                 return dict(error=str(exc)[:100])
@@ -1169,6 +1169,11 @@ class Bridge:
                     else:
                         title,lib=project(url)
                         data=lib.data
+                        if not stop.is_set() and self.stopper is stop:
+                            # The text-only route also needs a public snapshot for tutorial previews.
+                            from types import SimpleNamespace
+                            public=SimpleNamespace(blocks=dict(lib.blocks),pics={})
+                            self._snapshot=(title,public,'','')
                 except Exception:
                     if not notes.strip():
                         update(msg="页面无法读取。请打开立创原页，完成验证后点「读取原页」。")
@@ -1306,7 +1311,7 @@ def launch(proof=None):
     page=page.replace('/*FLASH_COACH*/',(here/'flash_coach.js').read_text(encoding='utf8')).replace('</style>',(here/'flash_coach.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*COMPANION*/',(here/'companion.js').read_text(encoding='utf8')).replace('</style>',(here/'studio.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*PROJECT_SPACE*/',(here/'project_space.js').read_text(encoding='utf8'))
-    page=page.replace('/*COACH44*/',(here/'mount59.js').read_text(encoding='utf8')+'\n'+(here/'matrix44.js').read_text(encoding='utf8')+'\n'+(here/'companion44.js').read_text(encoding='utf8'))
+    page=page.replace('/*COACH44*/',(here/'configure60.js').read_text(encoding='utf8')+'\n'+(here/'mount59.js').read_text(encoding='utf8')+'\n'+(here/'matrix44.js').read_text(encoding='utf8')+'\n'+(here/'companion44.js').read_text(encoding='utf8'))
     page=page.replace('</style>',(here/'matrix44.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('</style>',(here/'companion44.css').read_text(encoding='utf8')+'</style>',1)
     guide=(here/'parts.js').read_text(encoding='utf8').replace('/*PART_DATA*/ null','{}')
