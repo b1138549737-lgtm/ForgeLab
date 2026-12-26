@@ -1,0 +1,65 @@
+// Preserve user decisions independently of model phrasing, scoped to the exact cited line.
+function configure60(card,rows,ev,cart,changed){
+  if(!rows?.length)return
+  const box=el('section','','config60'),body=el('div',''),title=el('b','按作者说明选配')
+  const parts=new Map((ev?.links57||[]).map(p=>[p.ref,p]))
+  box.append(title,el('small',parts.size?'仅调整明确关联的选装位号。未核对的物料仍按原表复查。':'先记录偏好。补充当前 PCB 后，再核对位号、数量和板面。'),body)
+  function render(){
+    body.replaceChildren()
+    for(const row of rows){
+      const item=el('section',''),quote=el('details',''),tools=el('div','','actions59')
+      quote.append(el('summary','作者原文 · '+row.key),el('p',row.quote))
+      item.append(el('strong',row.title),quote,tools)
+      const pair=row.kind==='pair',optional=row.kind==='optional'
+      const opts=pair?row.terms:optional?['保留','省略']:row.kind==='alternative'?row.terms:['标记待核']
+      const key=JSON.stringify([row.quote,opts])
+      const picked=cart.decisions60?.[key]||''
+      const choice=opts.indexOf(picked)
+      for(const v of [...opts,'']){
+        const btn=el('button',v||'未决定')
+        btn.type='button';btn.dataset.pick60=v
+        btn.setAttribute('aria-pressed',String(picked===v))
+        btn.onclick=()=>{cart.decisions60??={};cart.decisions60[key]=v;changed();render()}
+        tools.append(btn)
+      }
+      if(row.proof)item.append(el('small',row.proof))
+      for(const r of row.refs){
+        const p=parts.get(r)
+        if(p?.issue)item.append(el('p',r+' · '+p.issue,'gap46'))
+        if(p?.signal60)item.append(el('small',r+' · '+p.signal60+(p.ports60?.length?' → '+p.ports60.join('、'):'')))
+      }
+      if(row.terms.includes('NTC 热敏电阻'))item.append(el('small','这里只统计位置。固定电阻与热敏电阻的温度响应不同，温度保护必须另行核实。'))
+      const valid=row.countable&&choice>=0&&row.refs.every(r=>parts.has(r))
+      const use=valid?(pair?[row.refs[choice]]:choice===0?row.refs:[]):[]
+      const omit=valid?row.refs.filter(r=>!use.includes(r)):[]
+      if(valid){
+        item.append(el('p','单板采购 · 仅本选项 '+use.length+' 件　'+(use.join('、')||'暂不计入'),'count60'),
+          el('p','焊接 · '+(use.length?'核对 '+use.join('、'):'此项留空')+(omit.length?'　留空 '+omit.join('、'):'')+'。'),
+          el('p',use.length?'装配 · 先核对 '+use[0]+' 所在'+parts.get(use[0]).side+'的封装与空间。'+(pair?'两项不可同时安装。':''):'装配 · 核实省略该项不影响其他功能。'))
+      }else{
+        item.append(el('p',pair?'二选一 · 不可同时装。'+(picked?'已选 '+picked+'，仍需核对实际电路。':'请先选定方案。'):row.quote))
+        if(!row.countable)item.append(el('small','暂不改动采购数量。需确认同版原理图、BOM 和具体装配条件。'))
+      }
+      for(const ref of [...row.refs,...row.candidates]){
+        const part=parts.get(ref)
+        if(!part){item.append(el('small',ref+' · 缺少对应的 PCB 记录'));continue}
+        const detail=el('details','')
+        const flag=row.candidates.includes(ref)?'型号候选':use.includes(ref)?'本次核对':omit.includes(ref)?'留空':'待核'
+        detail.append(el('summary',flag+' · '+ref+' / '+part.side),el('p',part.label))
+        if(part.signal60)detail.append(el('p','PCB 网络 · '+part.signal60))
+        if(part.ports60?.length)detail.append(el('p','另一端同网接口 · '+part.ports60.join('、')))
+        if(part.issue&&!row.refs.includes(ref))detail.append(el('p',part.issue,'gap46'))
+        if(part.peers60?.length)detail.append(el('p','同网器件线索 · '+part.peers60.join('、')+'，仅表示同网。'))
+        if(card.locate59){
+          const locate=el('button','查看 '+ref+' 在板上的位置')
+          locate.type='button'
+          locate.onclick=()=>{card.locate59(ref);card.querySelector('.mount59 svg')?.scrollIntoView({block:'center'})}
+          detail.append(locate)
+        }
+        item.append(detail)
+      }
+      body.append(item)
+    }
+  }
+  render();card.prepend(box)
+}

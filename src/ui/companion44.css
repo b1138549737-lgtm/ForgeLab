@@ -53,3 +53,10 @@
 .mount59 button[aria-pressed=true]{background:#09695f;color:white}
 .mount59 .gap46{padding:10px;border-radius:8px;background:#ffede6;color:#9b301d}
 .mount59 p{line-height:1.6;margin:8px 0}
+
+.config60{padding:16px;background:#eff7f6;border:1px solid #c6dedc;border-radius:16px;margin:12px 0;color:#18333d;overflow-wrap:anywhere}
+.config60 section{margin-top:12px;padding:14px;background:white;border-radius:12px}
+.config60 .actions59{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.config60 [aria-pressed=true]{background:#09695f;color:white}
+.config60 small,.config60 details{display:block;margin-top:6px;line-height:1.6}
+.config60 .count60{font-weight:650;color:#075b55}
