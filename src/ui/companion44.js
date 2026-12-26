@@ -712,7 +712,7 @@
       const area=el('section','','board47'),output=el('div','')
       const display=()=>{
         output.replaceChildren()
-        if(!evidence){output.append(el('p','从 PCB 页导出 BOM。按住 Ctrl 同选一份专业版 .epro2 或 .epcb2 和同版 XLSX / CSV，也可选单板工程 ZIP。重新选择会替换整组。'));return}
+        if(!evidence){output.append(el('p','从 PCB 页导出 BOM。标准版按住 Ctrl 同选 PCB JSON 和 BOM CSV。专业版同选一份 .epro2 或 .epcb2 和同版 XLSX / CSV，也可选单板工程 ZIP。重新选择会替换整组。'));return}
         output.append(el('b',evidence.head),el('small','位号交集仅作索引。电气、焊盘尺寸、板版和实物尚未核实。'))
         for(const issue of evidence.issues)output.append(el('p',issue,'gap46'))
         for(const item of evidence.checks)output.append(el('p',item))
@@ -764,7 +764,8 @@
         }catch{choices.replaceChildren(el('p','未能读取，原摘要保留。请重新检测或手动选文件。'))}
         finally{delete live.dataset.busy;pick.disabled=save.disabled=false}
       }
-      live.append(control('从已打开的嘉立创 EDA 读取',()=>connect('list'),'primary'),
+      const scan=control('从已打开的嘉立创 EDA 读取',()=>connect('list'),'primary');scan.id='scan63'
+      live.append(scan,
         el('small','打开专业版 PCB 页 → 选择窗口 → 核对板名。原工程仅在内存中解析。'),choices)
       area.append(live)
       pick.id='pick47'
@@ -908,7 +909,7 @@
         if(note.uncertain)notice.append(el('small','部分位号有疑点，先查原图。'))
         for(const ref of note.refs||[]){
           notice.append(control('定位 '+ref,()=>{
-            if(card.locate59){card.locate59(ref);card.querySelector('.mount59 svg').scrollIntoView({block:'center'});return}
+            if(card.locate59){const panel=card.querySelector('.plan63');if(panel)panel.open=true;card.locate59(ref);card.querySelector('.mount59 svg').scrollIntoView({block:'center'});return}
             const find=card.querySelector('input[data-locate]')
             if(!find)return
             find.closest('details').open=true;find.value=ref;find.oninput()
@@ -953,11 +954,12 @@
     },p?'':'primary')
     make.id='make45';make.disabled=loading45;card.append(make)
     host.append(card)
-    if([3,4].includes(pos)&&cart.material46?.evidence?.view59){
+    if([3,4].includes(pos)&&cart.material46?.evidence?.view59&&(!window.guide63||row?.mount59)){
       const ev=cart.material46.evidence,plan=row?.mount59
       function display59(){
         card.querySelector('.mount59')?.remove()
-        const locate=mount59(card,ev,plan,cart.choice59,side=>{
+        const host59=card.querySelector('.plan63')||card
+          const locate=mount59(host59,ev,plan,cart.choice59,side=>{
           if(cart!==owner||id!==liveId)return
           cart.choice59={side,digest:ev.fingerprint57}
           spaceChanged();display59()

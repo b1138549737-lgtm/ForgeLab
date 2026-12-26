@@ -1,0 +1,80 @@
+"""Read a standard-edition PCB and its separate BOM. Geometry stays local."""
+import hashlib
+import json
+import math
+from pathlib import Path
+
+from .standard_local import parse
+
+
+def combine(files):
+    from .bridge57 import link
+
+    def number(value):
+        value = float(value)
+        if not math.isfinite(value) or abs(value) > 1_000_000:
+            raise ValueError("PCB 坐标超出范围")
+        return value
+
+    try:
+        if len(files) != 2:
+            raise ValueError
+        inputs = {Path(name).suffix.lower(): (name, raw) for name, raw in files}
+        name, raw = inputs[".json"]
+        table = next(inputs[x] for x in (".csv", ".xlsx", ".tsv") if x in inputs)
+        groups = parse(name, raw)["lines"]
+        rows = parse(*table)["lines"]
+        if sum(x["qty"] for x in groups) > 300:
+            raise ValueError
+        indexed = {ref: g for g in groups for ref in g["refs"].split(",")}
+        parts, pads, layers = {}, {}, {}
+        count = 0
+        for shape in json.loads(raw.decode("utf-8-sig"))["shape"]:
+            if shape.startswith("TRACK~"):
+                fields = shape.split("~")
+                if fields[2] in ("1", "2", "3", "4"):
+                    coords = [number(x) for x in fields[4].split()]
+                    if len(coords) % 2 or len(coords) < 4:
+                        raise ValueError
+                    count += len(coords)
+                    if count > 80000:
+                        raise ValueError
+                    path = "M" + " ".join(str(x if not i % 2 else -x) for i, x in enumerate(coords))
+                    layers.setdefault(fields[2], []).append([abs(number(fields[1])), path])
+            if not shape.startswith("LIB~"):
+                continue
+            _, *items = shape.split("#@$")
+            ref = next(v.split("~")[10].strip().upper() for v in items if v.startswith("TEXT~P~"))
+            if ref not in indexed or ref in parts:
+                raise ValueError
+            points = []
+            for s in items:
+                if not s.startswith("PAD~"):
+                    continue
+                f = s.split("~")
+                layer = int(f[6])
+                if layer not in (1, 2, 11):
+                    continue
+                points.append([f[8][:24], 12 if layer == 11 else layer, number(f[2]), -number(f[3]),
+                               f[1], abs(number(f[4])), abs(number(f[5])), -number(f[11] or 0)])
+                count += 10
+                if count > 80000:
+                    raise ValueError
+            sides = {p[1] for p in points if p[1] != 12}
+            parts[ref] = dict(layer=next(iter(sides)) if len(sides) == 1 else 0,
+                              xy=points[0][2:4] if points else [])
+            if points:
+                pads[ref] = points
+        if not parts.keys() & {r for row in rows for r in row["refs"].split(",")}:
+            raise ValueError
+        result = link(dict(pcb="标准版 PCB · 仅焊盘层", parts=parts),
+                      [dict(name=r["name"], package=r["detail"], ref=r["refs"], qty=r["qty"]) for r in rows])
+        flat = [p for group in pads.values() for p in group]
+        x, y = [p[2] for p in flat], [p[3] for p in flat]
+        border = f"M{min(x)-10} {min(y)-10}H{max(x)+10}V{max(y)+10}H{min(x)-10}Z"
+    except (ValueError, StopIteration, TypeError, IndexError, KeyError, AttributeError) as exc:
+        raise ValueError("请同时选择同版标准版 PCB JSON 与独立 BOM，核对位号、数量和文件格式。") from exc
+    result["view59"] = dict(border=border, layers=layers, pads=pads,
+                            warning="虚拟范围框，仅显示部分走线及焊盘。焊盘层不代表发光方向，无原理图，不能用于制板。")
+    result["fingerprint57"] = hashlib.sha256(raw + table[1]).hexdigest()
+    return result
