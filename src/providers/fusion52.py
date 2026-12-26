@@ -85,7 +85,9 @@ def read_board(docs,doc):
         cross=sch[uid][0] if uid and freq[uid]==1 and len(sch[uid])==1 else None
         if cross and (cross['ref']!=ref or not cross['device'] or cross['device']!=x.get('Device')):cross=None
         ids[k]=ref
-        loc[ref]=dict(xy=point(b['x'],b['y']),layer=b['layerId'],sch=cross,pins={},silk=[])
+        from .board47 import field
+        loc[ref]=dict(xy=point(b['x'],b['y']),layer=b['layerId'],sch=cross,pins={},silk=[],
+                      value60=field(x.get('Value')))
     for t,k,b in doc:
         if t=='PAD_NET':
             _,cid,pin,_=json.loads(k)

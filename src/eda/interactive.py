@@ -97,7 +97,7 @@ def closed_outline(outline):
     if math.dist(end,outline[0][:2])>.02:raise ValueError('open outline')
     return border+'Z'
 
-def convert(files,pads,positions,points,bom,name):
+def convert(files,pads,positions,points,bom,name,*,partial=False):
     info=json.loads(json.loads(files['bom_merge'])['data'])
     if info['file_info']['pcb_name']!=name:raise ValueError('wrong board')
     rows=[json.loads(l) for l in files['web'].splitlines() if l.strip()]
@@ -148,6 +148,9 @@ def convert(files,pads,positions,points,bom,name):
         if nets and nets[0]:
             byref[ref].setdefault('netNames',{})[str(num)]=nets[0]
         if style[0]=='POLYGON' and layer in (1,2):
+            if partial and (len(style[1])!=11 or style[1][2]!='L'):
+                warning+=f' {ref}.{num} 异形焊盘未单独定位，仅看原始铜层。'
+                continue
             w,h=copper_box(style[1],x,y,dx,dy,layers.get(layer,[]))
             byref[ref]['pads'].append([num,layer,round(x,4),round(y,4),'RECT',w/10,h/10,0,None])
             continue

@@ -96,6 +96,8 @@ def evidence(target,project,bom,pins=None):
     if len(found)!=1:raise ValueError('工程中不能唯一匹配当前 PCB，请核对名称或改用文件。')
     _,rows,_=board47.load_files([('bom.csv',bom)])
     result=link(found[0],rows)
+    from src.providers.choices60 import enrich
+    enrich(found[0],result)
     if pins is not None:pins.update({r:d['pins'] for r,d in found[0]['parts'].items()})
     result['fingerprint57']=hashlib.sha256(project+bom).hexdigest()
     return result
@@ -121,7 +123,7 @@ def geometry(sid,target,bom,links,pins=None):
         expected={(r,str(n),net) for r,values in pins.items() for n,net in values.items() if net}
         actual={(r,str(n),values[-1]) for r,n,*values in pads if values[-1]}
         if not expected or actual!=expected:raise ValueError('pad networks changed')
-    board=convert(files,pads,pos,points,table(bom),target['board'])
+    board=convert(files,pads,pos,points,table(bom),target['board'],partial=True)
     sides={'T':'顶面','B':'底面'}
     if {r['ref']:r['side'] for r in links}!={r['ref']:sides[r['side']] for r in points}:
         raise ValueError('side')
@@ -132,7 +134,7 @@ def geometry(sid,target,bom,links,pins=None):
     return view
 
 
-def request(bridge,number,op,key):
+def request(bridge,number,op,key,board_name=None):
     import secrets,time
     def valid():
         return bridge.state.get('id')==number and not bridge.state.get('busy')
@@ -146,11 +148,22 @@ def request(bridge,number,op,key):
         return dict(error='窗口选择已过期，请重新检测。')
     _,_,s,t=record
     if op=='identify' and t is None:
-        t=identify(s['id'])
+        from .design60 import project_info
+        try:t=identify(s['id'])
+        except ValueError as exc:
+            if str(exc)!='请双击目标 PCB，看到铜线后重新检测。':raise
+            t=project_info(s['id'])
+            if not t or not t.get('boards'):return dict(error='请打开含 PCB 的目标工程。')
+            t['design60']=True
         ticket=secrets.token_hex(12)
         bridge._targets57[ticket]=(number,time.monotonic(),s,t)
+        if t.get('design60'):return dict(key=ticket,title=t['title'],boards=t['boards'])
         return dict(key=ticket,title=t['title'],board=t['board'])
-    if op=='read' and t and identify(s['id'])==t and valid():
+    if op=='design' and t and t.get('design60') and board_name in t['boards']:
+        from .design60 import read,design
+        data=design(read(s['id'],t),board_name)
+        return data if valid() else dict(error='项目已切换。')
+    if op=='read' and t and not t.get('design60') and identify(s['id'])==t and valid():
         project,bom=capture(s['id'],t)
         pins={}
         r=evidence(t,project,bom,pins)
