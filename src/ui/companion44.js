@@ -822,11 +822,13 @@
       if(ev.links57?.length&&[1,3,4].includes(pos)){
         const box=el('details','','board47'),list=el('div',''),find=el('input','')
         box.open=pos>=3
-        find.placeholder='搜索位号、型号或封装'
+        find.dataset.locate='yes';find.placeholder='搜索位号、型号或封装'
         box.append(el('summary','从物料追到焊点 · '+ev.links57.length+' 个位置'),find,list)
         const draw=()=>{
           list.replaceChildren()
-          const hits=ev.links57.filter(r=>r.label.toLowerCase().includes(find.value.trim().toLowerCase()))
+          const term=find.value.trim().toUpperCase()
+          const direct=ev.links57.find(r=>r.ref===term)
+          const hits=direct?[direct]:ev.links57.filter(r=>r.label.toUpperCase().includes(term))
           list.append(el('small',hits.length+' 个位置 · 同组数量只计一次。坐标为工程原值，非毫米。'))
           const points=ev.links57.map(r=>r.xy)
           const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
@@ -886,6 +888,24 @@
       refs.append(el('summary',row.local?'本机找到的原文线索':row.ref?'查看本步依据':'这一步缺什么？'),el('p',row.source))
       if(row.local)refs.open=true
       card.append(refs)
+    }
+    if(row?.constraints?.length){
+      const notice=el('section','','notice44')
+      notice.append(el('b',[3,4].includes(pos)?'作者有条件装配说明 · 先核对板位，不要把所有位置都算作必装':pos===2?'作者的制板备注':'作者的固件配置要求'))
+      for(const note of row.constraints){
+        notice.append(el('p',note.ref+' · '+note.quote))
+        if(note.uncertain)notice.append(el('small','部分位号有疑点，先查原图。'))
+        for(const ref of note.refs||[]){
+          notice.append(control('定位 '+ref,()=>{
+            const find=card.querySelector('input[data-locate]')
+            if(!find)return
+            find.closest('details').open=true;find.value=ref;find.oninput()
+            const detail=find.nextElementSibling.querySelector('details')
+            if(detail){detail.open=true;detail.scrollIntoView({block:'center'})}
+          }))
+        }
+      }
+      card.prepend(notice)
     }
     for(const flag of p?.alerts||[])card.append(el('p','原文提醒 · '+flag.ref+' · '+flag.note,'notice44'))
     card.append(status)
