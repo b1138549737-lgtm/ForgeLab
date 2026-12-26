@@ -1306,7 +1306,7 @@ def launch(proof=None):
     page=page.replace('/*FLASH_COACH*/',(here/'flash_coach.js').read_text(encoding='utf8')).replace('</style>',(here/'flash_coach.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*COMPANION*/',(here/'companion.js').read_text(encoding='utf8')).replace('</style>',(here/'studio.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*PROJECT_SPACE*/',(here/'project_space.js').read_text(encoding='utf8'))
-    page=page.replace('/*COACH44*/',(here/'matrix44.js').read_text(encoding='utf8')+'\n'+(here/'companion44.js').read_text(encoding='utf8'))
+    page=page.replace('/*COACH44*/',(here/'mount59.js').read_text(encoding='utf8')+'\n'+(here/'matrix44.js').read_text(encoding='utf8')+'\n'+(here/'companion44.js').read_text(encoding='utf8'))
     page=page.replace('</style>',(here/'matrix44.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('</style>',(here/'companion44.css').read_text(encoding='utf8')+'</style>',1)
     guide=(here/'parts.js').read_text(encoding='utf8').replace('/*PART_DATA*/ null','{}')
