@@ -1,0 +1,4 @@
+$ErrorActionPreference='Stop'
+$python='.forgelab-build/agent020/Scripts/python.exe'
+& $python -m PyInstaller --noconfirm --log-level ERROR --windowed --onedir --name ForgeLab --paths . --icon "$PWD/tools/studio64/ForgeLab.ico" --specpath .forgelab-build/web64 --workpath .forgelab-build/app64 --distpath dist/Studio64 --add-data "$PWD/src/ui/*.html;src/ui" --add-data "$PWD/src/ui/*.js;src/ui" --add-data "$PWD/src/ui/*.css;src/ui" --add-data "$PWD/src/ui/components64.NOTICE;src/ui" --recursive-copy-metadata pydantic-ai-slim --collect-data pydantic_ai --exclude-module playwright --exclude-module matplotlib --exclude-module pandas --exclude-module scipy --exclude-module pytest --exclude-module IPython tools/studio64/desktop.py
+if($LASTEXITCODE){throw 'Packaging failed'}

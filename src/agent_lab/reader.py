@@ -58,6 +58,8 @@ def project(url, fetch=_fetch_public):
     page.feed(html)
     page.close()
     lib = Library()
+    thumb = __import__('re').search(r'<img[^>]*?src="(?:https:)?(//image\.lceda\.cn/[^"]+)"[^>]*class="detail_thumb',html)
+    lib.cover64='https:'+thumb[1] if thumb else ''
     lib.data=data
     scope = next((i for i in (3,2,1) if page.text[i] or page.anchors[i]),0)
     if not scope:

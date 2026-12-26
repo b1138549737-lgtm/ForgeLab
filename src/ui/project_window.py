@@ -51,7 +51,7 @@ SCRIPT = r"""(()=>{
  const designs=[...document.querySelectorAll('[class*="pcb-opera"],[class*="sch-opera"],a.ant-btn,button,[class*="detail_clone"]')]
  .filter(e=>e.offsetHeight&&e.innerText.length<90&&/在编辑器中打开|打开设计图|克隆工程/.test(e.innerText))
  .map(e=>e.innerText.trim().replace(/\s+/g,' '))
- return {bili:[...bili].slice(0,12),external:[...external].slice(0,40),designs:[...new Set(designs)],images,flashImages,downloads,url:location.origin+location.pathname,title:document.title.slice(0,150),lines,links:[...links].slice(0,4),clipped}
+ return {cover:document.querySelector('img[class*="detail_thumb"]')?.src||'',bili:[...bili].slice(0,12),external:[...external].slice(0,40),designs:[...new Set(designs)],images,flashImages,downloads,url:location.origin+location.pathname,title:document.title.slice(0,150),lines,links:[...links].slice(0,4),clipped}
 })()"""
 
 def target(url):
@@ -213,6 +213,7 @@ def snapshot(url,raw,paths):
     from src.agent_lab.resources import inspect
     from src.intake.bom_file import read_local_bytes
     lib=Library()
+    lib.cover64=raw.get('cover','')
     lib.links=[s for s in raw['links'] if re.fullmatch(r'https://github\.com/[\w.-]+/[\w.-]+',s)]
     lib.interactive=True
     lib.partial=bool(raw.get('clipped')) or len(raw.get('downloads',[]))>=40 or len(raw.get('images',[]))>=30
@@ -320,8 +321,10 @@ class Portal:
         self.files=[]
         self.bound=False
         self.cached=None
-        self.win=webview.create_window('立创原页 · 加载后回工作台点「读取原页」',self.url,
+        self.win=webview.create_window('ForgeLab   /   立创原页 · 验证后返回工作台',self.url,
             width=1060,height=730,text_select=True)
+        from src.ui.caption64 import style
+        style(self.win)
         self.win.events.loaded+=self.bind
 
     def bind(self):

@@ -98,12 +98,24 @@ class Projects:
         db.execute('CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY,stamp INTEGER,seq INTEGER,summary BLOB,ui BLOB,assets BLOB)')
         return db
 
+    def preference64(self, name, value=None):
+        import re
+        if not re.fullmatch('fold|star:[a-f0-9]{32}',name):
+            raise ValueError
+        with self.lock,closing(self.connect()) as db,db:
+            db.execute('CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value INTEGER)')
+            if isinstance(value,bool):
+                db.execute('INSERT OR REPLACE INTO preferences VALUES (?,?)',(name,int(value)))
+            return bool((db.execute('SELECT value FROM preferences WHERE name=?',(name,)).fetchone() or [0])[0])
+
     def listing(self):
         with self.lock,closing(self.connect()) as db:
             rows=[]
+            db.execute('CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value INTEGER)')
+            stars={row[0] for row in db.execute("SELECT name FROM preferences WHERE value=1")}
             for key,stamp,meta in db.execute('SELECT id,stamp,summary FROM projects ORDER BY stamp DESC'):
                 try:
-                    rows.append(dict(decode(meta),key=key,date=time.strftime('%m-%d %H:%M',time.localtime(stamp/1e9))))
+                    rows.append(dict(decode(meta),key=key,star='star:'+key in stars,date=time.strftime('%m-%d %H:%M',time.localtime(stamp/1e9))))
                 except Exception:rows.append(dict(key=key,title='本机无法解密的项目',date='',pos=0,verified=0))
             return rows
 
@@ -114,7 +126,7 @@ class Projects:
             validate(ui)
             ui=dict(ui,kit=state.get('kit'))
             variant=(ui.get('cart') or {}).get('variant40')
-            meta=encode(dict(title=state['title'],url=state['url'],pos=ui['pos'],verified=ui['verified'],
+            meta=encode(dict(title=state['title'],cover=state.get('cover',''),url=state['url'],pos=ui['pos'],verified=ui['verified'],
                              hasBoard=bool(state.get('hasBoard')),hasEvidence=bool(((ui.get('cart') or {}).get('material46') or {}).get('evidence')),variant=variant if variant in ('M412','F421') else ''))
             small=encode(ui)
             stamp=time.time_ns()

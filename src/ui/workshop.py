@@ -30,6 +30,7 @@ class Bridge:
         self._station=Station()
         from .project_space import Projects
         self._projects=Projects()
+        self._project_windows=set()
         self.state=dict(id=0,busy=False)
         self.stopper=threading.Event()
 
@@ -445,6 +446,11 @@ class Bridge:
         from .project_window import Portal
         try:
             self._portal=Portal(self._main,url.strip())
+            view=self._portal.win
+            self._project_windows.add(view)
+            def forget():
+                self._project_windows.discard(view)
+            view.events.closed+=forget
             return "在原页完成验证、展开正文并下载所需附件。保留窗口，回这里点「读取原页」。"
         except Exception:
             return "请检查立创项目链接，使用 https://oshwhub.com/作者/项目。"
@@ -698,6 +704,9 @@ class Bridge:
             return kit
         except Exception:
             return {}
+
+    def preference64(self,name,value=None):
+        return self._projects.preference64(name,value)
 
     def workspace_list(self):
         try:return dict(items=self._projects.listing())
@@ -1207,7 +1216,10 @@ class Bridge:
                 assembly=dict(models=getattr(lib,'models33',[]),notes=[line[:150] for k,v in lib.blocks.items() if k.startswith('P') for line in v.splitlines() if re.search('排针|固定孔|螺丝|连接器|支架|铜柱',line)][:10])
                 from src.agent_lab.kit40 import kit40
                 from src.providers.deep42 import author_indexes
-                update(title=title,groups=base,**author_indexes(lib,url),kit40=kit40(lib),assembly33=assembly,partialMaterials=getattr(lib,'partial_bom_rows',{}),firmware=getattr(lib,'fw_plan',None),kit=calculate(lib,{}),coverage=coverage(lib),msg="基础清单已就绪。"+("AI 正在补充…" if key else "可在设置中启用 AI。"))
+                from src.agent_lab.vision import prepare as cover_images
+                cover_url=getattr(lib,'cover64','').split('?')[0]
+                cover=cover_images([cover_url]).get('I1','') if cover_url else ''
+                update(title=title,cover=cover,groups=base,**author_indexes(lib,url),kit40=kit40(lib),assembly33=assembly,partialMaterials=getattr(lib,'partial_bom_rows',{}),firmware=getattr(lib,'fw_plan',None),kit=calculate(lib,{}),coverage=coverage(lib),msg="基础清单已就绪。"+("AI 正在补充…" if key else "可在设置中启用 AI。"))
                 if not stop.is_set():
                     try:
                         from src.agent_lab.plan39 import build
@@ -1374,8 +1386,22 @@ def launch(proof=None):
         page=page.replace("window.mount55?.(body,btn,open,tools39)","window.mount55?.(body,btn,open,tools39);window.panel56?.(body,btn);window.guide63?.mount(body,rail,btn,tools39,open,details,connect,board,foot)")
         page=page.replace('async function home46(){','async function home46(){return library56()} async function legacyHome46(){',1)
         page=page.replace(at49,(here/'guide63.js').read_text('utf8')+'\n'+(here/'workspace56.js').read_text('utf8')+'\n'+at49+'setup56();',1)
+        if __import__('os').environ.get('FL64','1')!='0':
+            import json as json64
+            script64=(here/'studio64.js').read_text('utf8')
+            for key,file in [('HOME64','home64.html'),('GUIDE64','guide64.html')]:
+                template=(here/file).read_text('utf8')
+                template=template.replace('/*WA_THEME*/',(here/'components64.css').read_text('utf8'))
+                template=template.replace('/*WA_JS*/',(here/'components64.js').read_text('utf8'))
+                script64=script64.replace(key,json64.dumps(template,ensure_ascii=False).replace('</',r'<\/'))
+            hook64=at49+'setup56();'
+            page=page.replace('listSpaces(true)','listSpaces(false)')
+            page=page.replace(hook64,script64+'\n'+hook64+'window.studio64.boot();',1)
+            page=page.replace('</style>',(here/'studio64.css').read_text('utf8')+'</style>',1)
     win=webview.create_window("ForgeLab   /   开源硬件复刻助手" if __import__('os').environ.get('FL55')=='1' else "ForgeLab   /   复刻向导 54" if __import__("os").environ.get("FL54")=="1" else "ForgeLab   /   复刻向导 53" if __import__('os').environ.get('FL53')=='1' else "ForgeLab   /   复刻向导 52" if __import__('os').environ.get('FL52')=='1' else "ForgeLab   /   复刻向导 51" if __import__('os').environ.get('FL51')=='1' else "ForgeLab   /   复刻向导 50" if __import__('os').environ.get('FL50')=='1' else "ForgeLab   /   复刻向导 49" if __import__('os').environ.get('FL49')=='1' else (("ForgeLab   /   复刻向导 48" if __import__('os').environ.get('FL48')=='1' else "ForgeLab   /   复刻向导 47") if __import__('os').environ.get('FL47')=='1' else "ForgeLab   /   复刻向导 46") if studio46 else "ForgeLab   /   硬件复刻工作室",html=page,js_api=api,width=1190,height=790,
         min_size=(880,610),background_color="#f5f6fa",text_select=True)
+    from src.ui.caption64 import style
+    style(win)
     api._main=win
     closing=threading.Event()
     finished=threading.Event()
@@ -1402,6 +1428,11 @@ def launch(proof=None):
     def release_serial():
         api._station.monitor.stop()
         api._station.monitor.clear()
+        for view in tuple(api._project_windows):
+            try:
+                view.destroy()
+            except Exception:
+                pass
     win.events.closed+=release_serial
     def test():
         try:
