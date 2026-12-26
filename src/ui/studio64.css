@@ -1,0 +1,14 @@
+
+body.full64{overflow:hidden}
+.full64 dialog{border:1px solid #dbe4f4;border-radius:18px;background:#fff;color:#202b40;box-shadow:0 24px 80px #13224b24}
+.full64 dialog::backdrop{background:#17254a45;backdrop-filter:blur(3px)}
+.full64 dialog .primary,.full64 #sendq{background:#4056ed;color:white;border-radius:10px}
+.full64 #qa[data-channel=official]{background:#f8faff;border-left:1px solid #e3e9f5}
+.full64 #qa[data-channel=official] #qaEvidence,.full64 #qa[data-channel=official] #qaout>*{background:#edf1ff;color:#293961;border-radius:12px}
+.full64 #qa[data-channel=official] #qaEvidence button,.full64 #qa .prompts button{color:#3547bc;border:1px solid #d9e2ff;border-radius:16px;background:white}
+.full64 #qa textarea{border-radius:13px;border:1px solid #cbd6f2;box-shadow:0 4px 14px #2949b008}
+.full64 #qa textarea:focus{outline:2px solid #8195fc}
+#studio64{position:fixed;inset:0;width:100vw;height:100vh;z-index:75;background:white;border:none}
+#return64{position:fixed;bottom:18px;right:24px;z-index:90;color:white;background:#3c50e5;border-radius:14px;padding:12px 20px;box-shadow:0 5px 20px #263cb43d}
+#studio64[hidden],#return64[hidden]{display:none!important}
+.full64 #qa[open]{position:fixed;z-index:120;left:auto;top:64px;right:0;bottom:0;width:clamp(354px,33vw,530px);max-height:none;height:calc(100vh - 64px);margin:0;background:white;border:1px solid #e6e9ef;border-radius:0;box-shadow:-12px 5px 37px #18285a0c;overflow:auto}

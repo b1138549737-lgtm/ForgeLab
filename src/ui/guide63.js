@@ -6,6 +6,7 @@
  try{collapsed=localStorage.getItem('forge.rail63')==='1'}catch{}
  const prefs=new WeakMap()
  function mount(body,rail,btn,tools,open,details,connect,board,foot){
+   window.guide63.actions={details,connect,open}
    const root=rail.parentNode
    const toggle=btn('',()=>{collapsed=!collapsed;layout();try{localStorage.setItem('forge.rail63',collapsed?'1':'0')}catch{}},'fold63')
    function layout(){
