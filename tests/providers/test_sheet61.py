@@ -42,6 +42,8 @@ const key=JSON.stringify([row.quote,terms])
 function run(choice,confirm=true){
  return ledger61(ev,[row],{[key]:choice},{[key]:confirm})
 }
+assert.equal(ledger61(ev,[],{},{},true).totals['待核'],3)
+assert.equal(ledger61(ev,[],{},{},false,new Set(['R1'])).totals['待核'],1)
 assert.equal(run('A',false).totals['待核'],2)
 for(const c of ['A','B','A']){
  const r=run(c)

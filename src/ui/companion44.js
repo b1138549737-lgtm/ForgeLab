@@ -966,7 +966,7 @@
       }
       display59()
     }
-    if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,spaceChanged,row?.extras61)
+    if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,spaceChanged,row?.extras61,row?.intent62)
   }
   function apply45(steps){
     const p=plan45()

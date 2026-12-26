@@ -1,9 +1,11 @@
 // Preserve user decisions independently of model phrasing, scoped to the exact cited line.
-function configure60(card,rows,ev,cart,changed,extras){
-  if(!rows.length&&!ev?.groups61&&!extras?.length)return
-  const box=el('section','','config60'),body=el('div',''),title=el('b','按作者说明选配')
+function configure60(card,rows,ev,cart,changed,extras,intent){
+  if(!rows.length&&!ev?.groups61&&!extras?.length&&!intent?.rows.length&&!intent?.notes.length&&!intent?.warnings.length)return
+  const box=el('section','','config60'),body=el('div',''),title=el('b',rows.length?'按作者说明选配':'作者资料与装配核对')
   const parts=new Map((ev?.links57||[]).map(p=>[p.ref,p]))
-  box.append(title,el('small',parts.size?'仅调整明确关联的选装位号。未核对的物料仍按原表复查。':'先记录偏好。补充当前 PCB 后，再核对位号、数量和板面。'),body)
+  box.append(title,el('small',intent?.warnings.length?'以下位置全部待核，零计入不等于不装。':parts.size?'仅调整明确关联的选装位号。未核对的物料仍按原表复查。':'先记录偏好。补充当前 PCB 后，再核对位号、数量和板面。'),body)
+  box.insertBefore(el('div','','author62'),body)
+  author62(box.querySelector('.author62'),intent)
   function render(){
     body.replaceChildren()
     for(const row of rows){
@@ -77,7 +79,36 @@ function configure60(card,rows,ev,cart,changed,extras){
       }
       body.append(item)
     }
-    sheet61(body,ev,rows,cart,extras,card)
+    sheet61(body,ev,rows,cart,extras,card,intent)
   }
   render();card.prepend(box)
+}
+function author62(host,intent){
+  if(!intent)return
+  for(const w of intent.warnings)host.append(el('p','暂停计数 · '+w.key+' · '+w.text,'gap46'))
+  if(intent.rows.length){
+    const list=el('details','','sheet61')
+    list.append(el('summary','作者物料表 · '+intent.rows.length+' 行 · 展开查规格和套件'),
+      el('small','作者数量与 EDA 清单分开核对，不能相加。料号命中只表示同编号，不保证替换兼容。'))
+    for(const r of intent.rows){
+      const d=el('details','')
+      d.append(el('summary',r.name+' × '+r.qty+'　'+r.key+(r.groups.length?' · 对照 BOM #'+r.groups.join('、#'):'')))
+      for(const note of r.notes)d.append(el('p',note))
+      if(r.codes.length)d.append(el('small','作者列出的料号（非累加） · '+r.codes.join('、')))
+      list.append(d)
+    }
+    host.append(list)
+  }
+  if(intent.notes.length){
+    const block=el('section','')
+    block.append(el('strong','装配线索 · 依原文顺序核对'),el('small','原文包含作者试错记录。扩展示例不自动加购，接口需逐项核实。'))
+    for(const n of intent.notes){
+      const d=el('details','')
+      d.open=['作者提醒','作者装配','需对照'].includes(n.label)
+      d.append(el('summary',n.label+' · '+n.key+(n.ai?' · AI 与规则一致':' · 原文筛选')),el('p',n.text))
+      block.append(d)
+    }
+    host.append(block)
+  }
+  if(intent.clipped)host.append(el('p','仅展示部分记录，请回原文核对余项。'))
 }

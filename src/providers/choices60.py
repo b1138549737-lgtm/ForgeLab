@@ -75,7 +75,9 @@ def extract(lines,content,source):
         key=item.get('ref')
         if not isinstance(key,str) or not re.fullmatch(r'P\d+-\d+',key) or key in seen:continue
         q=lines.get(key,'')
-        if not OPTION.search(q) or BLOCK.search(q):continue
+        from .intent62 import SHOP,HEADING
+        if not OPTION.search(q) or BLOCK.search(q) or SHOP.search(q) or HEADING.fullmatch(q):continue
+        if re.search('可扩展|扩展引脚支持',q) and not OMIT.search(q):continue
         if not re.search('电阻|电容|芯片|模块|接口|板|焊|安装|装配|元件|选装|器件|线材|丝印|外壳|螺|孔|屏|电机|电池|按键|传感器|插座|排线|LED|MOS|跳线|二选一',q,re.I) and not REF.search(q):continue
         name=item.get('name')
         if not isinstance(name,str) or not 2<=len(name)<=42 or name not in q:continue
@@ -205,6 +207,6 @@ def extras(lines,content):
         text=lines.get(key,'')
         if not isinstance(name,str) or not 2<=len(name)<=40 or name not in text or BLOCK.search(text):continue
         name=re.sub(r'(?:链接如下|链接|设计|如下)$','',name)
-        if re.search('电池|外壳|屏幕|显示屏|螺|遥控|电机|天线|排线|数据线|喇叭|扬声器|支架|适配器|电源线|铜柱|麦克风|镜片|卡槽|SD卡',name,re.I):
+        if re.search('光栅|亚克力|扩散板|中框|TF卡|导电胶|排座|开发板|电池|外壳|屏幕|显示屏|螺|遥控|电机|天线|排线|数据线|喇叭|扬声器|支架|适配器|电源线|铜柱|麦克风|镜片|卡槽|SD卡',name,re.I):
             seen.setdefault(name,dict(key=key,name=name,quote=text[:300]))
     return list(seen.values())[:10]
