@@ -1,0 +1,120 @@
+// Recalculate from the immutable source every time. One physical reference, one state.
+function ledger61(ev,rows,decisions,confirmed){
+  const parts=new Map(ev.links57.map(p=>[p.ref,p])), states=new Map(), owners=new Set()
+  const set=(ref,status)=>{
+    if(!parts.has(ref))return
+    states.set(ref,owners.has(ref)?'待核':status)
+    owners.add(ref)
+  }
+  for(const row of rows){
+    if(!['pair','optional'].includes(row.kind))continue
+    const pair=row.kind==='pair', opts=pair?row.terms:['保留','省略']
+    const key=JSON.stringify([row.quote,opts]), i=opts.indexOf(decisions?.[key])
+    const chosen=row.refs[i]
+    const valid=i>=0&&(row.countable||row.defaults61?.includes(chosen))&&(!row.confirm61||confirmed?.[key])
+    for(const ref of row.refs){
+      set(ref,!valid?'待核':(pair?ref===chosen:i===0)?'计入':'留空')
+      for(const port of parts.get(ref)?.ports60||[]){
+        const name=port.split(' ')[0]
+        if(!valid||chosen!==ref)set(name,'待核')
+      }
+    }
+  }
+  const seen=new Set(),groups=[], totals={'计入':0,'留空':0,'待核':0}
+  function append(group){
+    const items=[]
+    for(const ref of group.refs){
+      if(seen.has(ref))continue
+      seen.add(ref)
+      const p=parts.get(ref)
+      let status=states.get(ref)||'计入'
+      if(!p||!group.valid||!p.linked||p.issue||!p.label||group.label==='规格待补')status='待核'
+      if(p?.linked&&/^(NC|DNI|DNP)$/i.test(p.value60)&&states.get(ref)!=='待核')status='留空'
+      totals[status]++
+      items.push({ref,status,side:p?.side||'板面未知',reason:p?.issue||(!group.valid?'核对原表':status==='待核'?'核实选择与配套关系':'')})
+    }
+    groups.push({...group,items,count:items.filter(v=>v.status==='计入').length})
+  }
+  for(const group of ev.groups61||[])append(group)
+  const missing=[...parts.keys()].filter(r=>!seen.has(r))
+  if(missing.length)append({label:'表内未找到 · 先查同版 BOM',refs:missing,valid:false})
+  return {groups,totals}
+}
+
+function plan61(groups,totals,head,extras){
+  const lines=[head||'单板选配', '仅供核对 · 未核实具体型号、库存或起购量。待核项未计入。']
+  for(const g of groups){
+    const n=g.items.filter(v=>v.status==='待核').length
+    lines.push('#'+(g.group||'补查')+' '+g.label+' · 原表 '+(g.qty??'?')+' · 计入 '+g.count+' · 待核 '+n+' · '+(g.status||'核对原表'))
+    if(!g.items.length)lines.push('位号缺失或重复，回查原表')
+  }
+  const items=groups.flatMap(g=>g.items), stages=[]
+  for(const status of ['待核','留空','计入']){
+    const subset=items.filter(v=>v.status===status)
+    for(const side of new Set(subset.map(v=>v.side))){
+      const list=subset.filter(v=>v.side===side)
+      stages.push(side+' · '+status+' '+list.length+' 位 · '+list.map(v=>v.ref+(v.reason?'（'+v.reason+'）':'')).join('、'))
+    }
+  }
+  const sum=Object.entries(totals).map(([k,n])=>k+' '+n+' 位').join('　')
+  const text=[...lines,sum,'装配核对 · 先排除留空和待核位，再对照丝印逐一确认封装、极性和空间。',...stages]
+  if(extras?.length)text.push('表外线索 · 不自动加购',...extras.map(v=>v.name+' · '+v.key))
+  return {sum,stages,text:text.join('\n')}
+}
+
+function sheet61(host,ev,rows,cart,extras,card){
+  if(ev?.links57?.length){
+    const {groups,totals}=ledger61(ev,rows,cart.decisions60,cart.confirm61)
+    const sheet=el('section','','sheet61')
+    const plan=plan61(groups,totals,ev.head,extras)
+    const assembly=el('details',''),copy=el('button','复制整表和装配核对单')
+    assembly.append(el('summary','按板面核对焊接位置 · 含留空与待核'))
+    for(const line of plan.stages)assembly.append(el('p',line))
+    assembly.append(el('small','计入仅表示预估用量。先核对型号、极性和引脚，再检查连接器及外壳空间。'))
+    copy.type='button'
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(plan.text);copy.textContent='已复制本次配置'}
+      catch{
+        if(sheet.querySelector('textarea'))return
+        const txt=el('textarea','');txt.value=plan.text;txt.readOnly=true
+        sheet.append(txt);txt.select();copy.textContent='请在下方按 Ctrl+C'
+      }
+    }
+    sheet.append(el('strong','单板用量 · 按原表分组'),el('p',plan.sum,'count60'),
+      el('small','计入表示按 BOM 试算，未核实型号、库存或起购量。未入表和冲突项单列，表外件另查。'))
+    const list=el('div','','list61')
+    function draw(filter){
+      list.replaceChildren()
+      for(const g of groups){
+        if(filter&&!g.items.some(v=>v.status===filter)&&!(filter==='待核'&&!g.items.length))continue
+        const d=el('details',''),n=g.items.filter(v=>v.status==='待核').length
+        d.append(el('summary',(g.group?'#'+g.group+' · ':'')+g.label+'　'+(g.qty??'?')+' → '+g.count+' 件'+(n?'　待核 '+n:'')+(!g.items.length?' · 位号缺失或重复':'')))
+        d.append(el('small',g.status||'核对原始表格'))
+        for(const v of g.items){
+          const s=v.ref+' · '+v.side+' · '+v.status+(v.reason?' · '+v.reason:'')
+          const a=el(card.locate59?'button':'p',s)
+          if(card.locate59){a.type='button';a.onclick=()=>{card.locate59(v.ref);card.querySelector('.mount59 svg')?.scrollIntoView({block:'center'})}}
+          d.append(a)
+        }
+        list.append(d)
+      }
+      if(!list.childElementCount)list.append(el('p','这类位置暂无记录。'))
+    }
+    const filters=el('div','','actions59')
+    for(const label of ['全部','计入','留空','待核']){
+      const btn=el('button',label);btn.type='button'
+      btn.onclick=()=>{for(const b of filters.children)b.setAttribute('aria-pressed',String(b===btn));draw(label==='全部'?'':label)}
+      filters.append(btn)
+    }
+    sheet.append(copy,assembly,filters,list);host.append(sheet);filters.firstChild.click()
+  }
+  if(extras?.length){
+    const area=el('section','')
+    area.append(el('strong','作者提到的实物 · 单独核对'),el('small','可能已经随板或套件提供。展开原句，确认是否另购和所需数量，不重复计入。'))
+    for(const x of extras){
+      const d=el('details','')
+      d.append(el('summary',x.name+' · '+x.key),el('p',x.quote));area.append(d)
+    }
+    host.append(area)
+  }
+}

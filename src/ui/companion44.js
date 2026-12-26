@@ -776,7 +776,7 @@
       if(owner!==cart||id!==liveId||pending||loading45)return
       const updated={note:note.value.trim(),vision:vision.value.trim(),evidence}
       if(JSON.stringify(updated)!==JSON.stringify(old)){
-        if(old.evidence?.fingerprint57&&old.evidence.fingerprint57!==evidence?.fingerprint57)delete cart.decisions60
+        if(old.evidence?.fingerprint57&&old.evidence.fingerprint57!==evidence?.fingerprint57){delete cart.decisions60;delete cart.confirm61}
         delete cart.choice59;cart.material46=updated;cart.rev46=(cart.rev46||0)+1;delete cart.lesson45
         spaceChanged();wizard()
       }
@@ -966,7 +966,7 @@
       }
       display59()
     }
-    if([3,4].includes(pos))configure60(card,row?.choices60,cart.material46?.evidence,cart,spaceChanged)
+    if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,spaceChanged,row?.extras61)
   }
   function apply45(steps){
     const p=plan45()

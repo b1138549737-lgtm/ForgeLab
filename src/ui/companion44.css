@@ -60,3 +60,12 @@
 .config60 [aria-pressed=true]{background:#09695f;color:white}
 .config60 small,.config60 details{display:block;margin-top:6px;line-height:1.6}
 .config60 .count60{font-weight:650;color:#075b55}
+
+.sheet61 .list61{max-height:360px;overflow:auto;scrollbar-gutter:stable}
+.sheet61 details{border-top:1px solid #dae7ea;padding:8px 4px;font-size:14px}
+.sheet61 summary{cursor:pointer;color:#194b55}
+.sheet61 details button{display:block;margin:5px 0;white-space:normal;text-align:left}
+
+.rows61{border-radius:10px;padding:8px 12px;background:#12343e;color:#d4f6ef}
+.rows61 p{color:#e2f9f3;font-weight:600;letter-spacing:.05em;margin:6px 0}
+.rows61 small{color:#b7dcd9}
