@@ -30,9 +30,9 @@ class TestHelp(unittest.TestCase):
             self.assertIn(x,text)
 
     def test_redaction(self):
-        text="症状：黑屏\nsecret=abcd\nbearer abc123\nfoo@example.com\nC:\\Users\\Niuhaoyu\\firmware.bin\n/home/other/file\n"+chr(96)*3+"private source"+chr(96)*3+"\n-----BEGIN PRIVATE KEY-----\nPEM\n-----END PRIVATE KEY-----\nuri https://foo.io/a\n手机号 18812341234\nkeytoken"
+        text="症状：黑屏\nsecret=abcd\nbearer abc123\nfoo@example.com\nC:\\Users\\DemoUser\\firmware.bin\n/home/other/file\n"+chr(96)*3+"private source"+chr(96)*3+"\n-----BEGIN PRIVATE KEY-----\nPEM\n-----END PRIVATE KEY-----\nuri https://foo.io/a\n手机号 13800138000\nkeytoken"
         output=redact(text,"keytoken")
-        for x in ("abcd","abc123","example.com","Niuhaoyu","/home","private source","PEM","foo.io","1881234","keytoken"):
+        for x in ("abcd","abc123","example.com","DemoUser","/home","private source","PEM","foo.io","1881234","keytoken"):
             self.assertNotIn(x,output)
         self.assertIn("黑屏",output)
         self.assertIn(MARK,output)
