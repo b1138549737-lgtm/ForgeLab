@@ -738,6 +738,7 @@
         live.dataset.busy='1';pick.disabled=save.disabled=true
         choices.replaceChildren(el('p',op==='read'?'正在本机核对原理图、PCB 与 BOM…':'正在检查专业版窗口…'))
         try{
+          if(op==='read')choices.replaceChildren(el('p','正在读取工程、物料、真实焊盘与丝印，请保持 PCB 页打开…'))
           const r=await api.eda57(id,op,key)
           if(!current())return
           choices.replaceChildren()
@@ -770,7 +771,7 @@
       if(owner!==cart||id!==liveId||pending||loading45)return
       const updated={note:note.value.trim(),vision:vision.value.trim(),evidence}
       if(JSON.stringify(updated)!==JSON.stringify(old)){
-        cart.material46=updated;cart.rev46=(cart.rev46||0)+1;delete cart.lesson45
+        delete cart.choice59;cart.material46=updated;cart.rev46=(cart.rev46||0)+1;delete cart.lesson45
         spaceChanged();wizard()
       }
       $('make45')?.click()
@@ -839,6 +840,7 @@
             line.append(el('summary',r.label),el('p','PCB 原点坐标 '+r.xy.join(' / ')+' · 同名同脚网络 '+r.matched+' 条，未检查全部导通。'),
               el('p',r.issue||'在对应板面查找 '+r.ref+'，对照原理图和封装图核对一脚、极性及安装方向。',r.issue?'gap46':''))
             line.ontoggle=()=>{
+              if(line.open&&card.locate59){card.locate59(r.ref);return}
               if(!line.open||line.querySelector('canvas'))return
               const c=el('canvas','');c.width=480;c.height=300;c.style.cssText='max-width:100%;background:#102a37;border-radius:12px'
               const g=c.getContext('2d')
@@ -855,9 +857,12 @@
           }
         }
         find.oninput=draw;draw();card.append(box)
+        if(ev.view59?.circuit&&!row?.mount59&&[3,4].includes(pos)){
+          card.append(el('p','检测到两组共用电源网络的 0 Ω 跳线。不可全部装上，可能短接电源。请核对作者的板位说明并重新生成教程。','gap46'))
+        }
         if(pos===3){
           const byGroup=el('details','')
-          byGroup.append(el('summary','按组查看采购清单 · 单板 BOM 原表数量'))
+          byGroup.append(el('summary','查看原始单板 BOM · 未扣除选装和留空项，不能直接下单'))
           for(const line of ev.lines)byGroup.append(el('p',line))
           card.append(byGroup)
         }
@@ -897,6 +902,7 @@
         if(note.uncertain)notice.append(el('small','部分位号有疑点，先查原图。'))
         for(const ref of note.refs||[]){
           notice.append(control('定位 '+ref,()=>{
+            if(card.locate59){card.locate59(ref);card.querySelector('.mount59 svg').scrollIntoView({block:'center'});return}
             const find=card.querySelector('input[data-locate]')
             if(!find)return
             find.closest('details').open=true;find.value=ref;find.oninput()
@@ -941,6 +947,19 @@
     },p?'':'primary')
     make.id='make45';make.disabled=loading45;card.append(make)
     host.append(card)
+    if([3,4].includes(pos)&&cart.material46?.evidence?.view59){
+      const ev=cart.material46.evidence,plan=row?.mount59
+      function display59(){
+        card.querySelector('.mount59')?.remove()
+        const locate=mount59(card,ev,plan,cart.choice59,side=>{
+          if(cart!==owner||id!==liveId)return
+          cart.choice59={side,digest:ev.fingerprint57}
+          spaceChanged();display59()
+        },pos)
+        card.locate59=locate
+      }
+      display59()
+    }
   }
   function apply45(steps){
     const p=plan45()

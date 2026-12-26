@@ -46,3 +46,10 @@
 #qaout .mapcopy44 small{font-size:12px;margin:3px 0;color:#814608}
 #qaout .bounds44{display:flex;align-items:center;gap:3px;margin-top:6px}
 #qaout .bounds44 select{width:auto;min-width:0;max-width:50px;padding:4px 1px;color:#124b46;font:13px system-ui;background:#fff;border-radius:5px;border:1px solid #a4cbc3}
+
+.mount59{background:#f4f9fa;border:1px solid #c4dcdf;padding:16px;border-radius:16px;margin:12px 0;color:#18333d}
+.mount59 svg{display:block;background:#081e28;width:100%;height:clamp(300px,48vh,570px);border-radius:12px}
+.mount59 .actions59{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.mount59 button[aria-pressed=true]{background:#09695f;color:white}
+.mount59 .gap46{padding:10px;border-radius:8px;background:#ffede6;color:#9b301d}
+.mount59 p{line-height:1.6;margin:8px 0}
