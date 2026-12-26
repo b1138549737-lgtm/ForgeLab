@@ -1,0 +1,11 @@
+pydantic-ai-slim[openai]==2.83.0
+openai==3.74.1
+httpx2==2.18.1
+pydantic==2.14.4
+playwright==1.66.1
+openpyxl==3.1.5
+defusedxml==0.7.1
+pywebview==6.2.1
+Pillow==13.0.0
+rarfile==4.5
+pypdf==7.4.2

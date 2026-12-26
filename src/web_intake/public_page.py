@@ -14,6 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 from . import PET, PET_PACK, _VERSION, _snapshot
 from .fetch import FetchError, _remaining, _stop_socket
 from .materials import _SAFE_CLOUD, _lines, analyze_sources, sanitize_ai_materials
+from .references import classify_reference, named_files, named_reference
 
 _MAX_HTML=2*1024*1024
 _TIMEOUT=7.0
@@ -140,6 +141,20 @@ class _PinnedHTTPS(http.client.HTTPSConnection):
 def _fetch_public(source):
     if source!=canonicalize_public_url(source):
         raise ValueError("应先规范化公开网址。")
+    return _resource(source)
+
+
+def public_bom_bytes(url,project):
+    # Only an explicit first-party link already seen in the page; no redirects or account.
+    link=classify_reference(url,project,"物料表")
+    if (not link or link.get("access_kind")!="direct_artifact" or link["url"]!=url
+        or urlsplit(project).hostname!="oshwhub.com" or urlsplit(url).hostname!="oshwhub.com"
+        or not re.search(r"(?i)\.(csv|xlsx|zip)$",urlsplit(url).path)):
+        raise ValueError("仅自动读取站内公开的表格和 BOM 压缩包直链。")
+    return _resource(url,attachment=True)
+
+
+def _resource(source,attachment=False):
     if not _FETCH_BUSY.acquire(blocking=False):
         raise FetchError("已有一次公开页面读取，请稍后再试。")
     deadline=time.monotonic()+_TIMEOUT
@@ -154,20 +169,24 @@ def _fetch_public(source):
         timer=threading.Timer(_remaining(deadline),_stop_socket,args=(sock,))
         timer.daemon=True
         timer.start()
-        connection.request("GET",p.path,headers={"Accept":"text/html, application/xhtml+xml, text/plain",
+        connection.request("GET",p.path,headers={"Accept":"*/*" if attachment else "text/html, application/xhtml+xml, text/plain",
             "Accept-Encoding":"identity","User-Agent":"ForgeLab (public article reader)"})
         response=connection.getresponse()
         if response.status!=200:
             raise FetchError(f"原站返回 HTTP {response.status}。没有使用账号、绕过限制或跟随跳转。")
         media=response.headers.get_content_type()
-        if media not in _FORMATS or (media=="text/plain" and
+        if attachment:
+            if media not in {"text/csv","text/plain","application/zip","application/octet-stream","application/x-zip-compressed",
+                             "application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}:
+                raise FetchError("不是可读取的表格类型。")
+        elif media not in _FORMATS or (media=="text/plain" and
                not re.search(r"(?i)(?:/(?:readme|license)(?:\.[a-z]{2,6})?$|\.(?:md|markdown|txt)$)",p.path)):
             raise FetchError("此网址没有返回说明页面；未读取附件正文。")
         encoding=response.headers.get("Content-Encoding","identity").strip().casefold()
         if encoding not in ("identity","gzip"):
             raise FetchError("原站返回了不支持的编码。")
         inflater=zlib.decompressobj(16+zlib.MAX_WBITS) if encoding=="gzip" else None
-        if response.headers.get_content_disposition()=="attachment" and media!="text/plain":
+        if not attachment and response.headers.get_content_disposition()=="attachment" and media!="text/plain":
             raise FetchError("原站将响应标为附件；没有读取其正文。")
         size=response.headers.get("Content-Length")
         if size and (not size.isdecimal() or len(size)>10 or int(size)>_MAX_HTML):
@@ -195,6 +214,8 @@ def _fetch_public(source):
         if inflater is not None and not inflater.eof:
             raise FetchError("压缩正文不完整。")
         _remaining(deadline)
+        if attachment:
+            return bytes(buf)
         enc=(response.headers.get_content_charset() or "utf-8").casefold()
         if enc not in ("utf-8","utf8","gb18030","gbk","gb2312","ascii"):
             raise FetchError("不支持这个网页的文字编码。")
@@ -221,7 +242,7 @@ _HIDE={"script","style","head","template","noscript","iframe","textarea","pre","
 _BREAK={"p","div","section","h1","h2","h3","h4","li","tr","ul","ol","br","article","main","table","dd","dt"}
 _HIDDEN_ROLE={"navigation","complementary","contentinfo","dialog","search"}
 _CONTEXT_SKIP=re.compile(r"comment|repl(?:y|ies)|discussion|giscus|disqus|related|recommend|footer|sidebar|user-card|toolbar|login",re.I)
-_BLOCKED=re.compile(r"请先登录|登录后查看|验证后继续|访问被拒绝|人机验证|安全验证|开启\s*JavaScript|需要启用\s*JavaScript|"
+_BLOCKED=re.compile(r"访问被拦截|请先登录|登录后查看|验证后继续|访问被拒绝|人机验证|安全验证|开启\s*JavaScript|需要启用\s*JavaScript|"
                     r"verify you are human|access denied|just a moment|enable javascript|sign in to (?:view|continue)|"
                     r"log in to (?:view|continue)",re.I)
 _HREF=re.compile(r"https://[A-Za-z0-9:/?&=%._~#+@-]{1,850}\Z",re.I)
@@ -229,8 +250,9 @@ _HREF=re.compile(r"https://[A-Za-z0-9:/?&=%._~#+@-]{1,850}\Z",re.I)
 
 class _Article(HTMLParser):
     """Capture only visible DOM text in positive scopes. No generic body scan."""
-    def __init__(self):
+    def __init__(self,*,oshw=False):
         super().__init__(convert_charrefs=True)
+        self.oshw=oshw
         self.frames=[]
         self.text={1:[],2:[],3:[]}
         self.counts={1:0,2:0,3:0}
@@ -238,6 +260,12 @@ class _Article(HTMLParser):
         self.meta={}
         self.head_title=[]
         self.events=0
+        self.anchors={1:[],2:[],3:[]}
+        self.anchor=None
+        self.tables={1:[],2:[],3:[]}
+        self.table=self.row=self.cell=None
+        self.spans=[]
+        self.tab_chars=0
 
     def _event(self):
         self.events+=1
@@ -266,13 +294,30 @@ class _Article(HTMLParser):
         own=(3 if (set(itemprops)&{"articlebody","description"} or
                    re.search(r"(?:project|article)[-_ ]description|markdown-body|readme",tokens,re.I)) else
              2 if tag=="article" else 1 if tag=="main" or a.get("role")=="main" else 0)
+        if self.oshw:
+            if re.search(r"(?:^|\s)(?:detail_(?:description-content|attachments|tinymce-content)__[A-Za-z0-9_-]+|"
+                         r"appendixTable_table__[A-Za-z0-9_-]+|tinymce-content)(?:\s|$)",tokens):
+                own=3
+            elif re.search(r"(?:^|\s)detail_intro__[A-Za-z0-9_-]+(?:\s|$)",tokens):
+                own=max(own,2)
         scope=max(own,parent)
         if scope and not hidden:
+            if tag=="table" and len(self.tables[scope])<16:
+                self.table=[]
+                self.tables[scope].append(self.table)
+                self.spans=[]
+            elif tag=="tr" and self.table is not None and len(self.table)<820:
+                self.row=[]
+                self.table.append(self.row)
+            elif tag in ("th","td") and self.row is not None and len(self.row)<55:
+                self.cell=[]
+                self.span=int(a["colspan"]) if re.fullmatch(r"[1-9]\d?",a.get("colspan","")) else 1
+                if a.get("rowspan","1")!="1":
+                    self.spans.append(self.table)
             if tag in _BREAK:
                 self._add(scope,"\n")
-            if tag=="a" and _HREF.fullmatch(a.get("href","")):
-                # Hand off as a caption clue only; materials.py still has an outlink allowlist.
-                self._add(scope," "+a["href"]+" ")
+            if tag=="a" and a.get("href") and len(a["href"])<=1600 and len(self.anchors[scope])<40:
+                self.anchor=(scope,a["href"],[])
         if tag not in _VOID:
             self.frames.append((tag,scope,hidden,in_h1 or tag=="h1"))
 
@@ -281,6 +326,19 @@ class _Article(HTMLParser):
         for i in range(len(self.frames)-1,-1,-1):
             t,scope,hidden,_=self.frames[i]
             if t==tag:
+                if not hidden and tag in ("th","td") and self.cell is not None and self.row is not None:
+                    self.row.extend([" ".join(self.cell).strip()]+[""]*(min(55,self.span)-1))
+                    self.cell=None
+                elif not hidden and tag=="tr":
+                    self.row=self.cell=None
+                elif not hidden and tag=="table":
+                    if self.spans and self.table is not None:
+                        self.table.clear()
+                    self.table=self.cell=self.row=None
+                if tag=="a" and self.anchor:
+                    a_scope,href,labels=self.anchor
+                    self.anchors[a_scope].append((href," ".join(labels)))
+                    self.anchor=None
                 if not hidden and tag in _BREAK:
                     self._add(scope,"\n")
                 del self.frames[i:]
@@ -297,6 +355,11 @@ class _Article(HTMLParser):
         if self.frames and self.frames[-1][0]=="title" and len(self.head_title)<3:
             self.head_title.append(data[:220])
         if scope and not hidden:
+            if self.cell is not None and self.tab_chars<48000 and data.strip():
+                self.cell.append(data[:1700])
+                self.tab_chars+=len(data)
+            if self.anchor is not None and len(self.anchor[2])<8:
+                self.anchor[2].append(data[:130])
             if in_h1 and len(self.title)<3:
                 self.title.append(data[:220])
             if data.strip():
@@ -336,11 +399,12 @@ def analyze_public_url(url,*,fetcher=None):
         html,media=(fetcher or _fetch_public)(source)
         if not isinstance(html,str) or len(html)>_MAX_HTML or media not in _FORMATS:
             raise FetchError("响应不是可识别的公开正文。")
+        anchors=()
         if media=="text/plain" and host not in _BILI:
             title=head_title=""
             body=html if len(html)<=_READ_BUDGET else html[:_READ_BUDGET].rpartition("\n")[0]
         elif media in ("text/html","application/xhtml+xml"):
-            page=_Article()
+            page=_Article(oshw=host=="oshwhub.com")
             page.feed(html)
             page.close()
             head_title=" ".join(page.head_title)
@@ -349,27 +413,131 @@ def analyze_public_url(url,*,fetcher=None):
                 # Official public HTML metadata only; never treat recommendation/comments as author text.
                 body=page.meta.get("og:description") or page.meta.get("description","")
             else:
-                body=next(("".join(page.text[n]) for n in (3,2,1)
-                           if "".join(page.text[n]).strip()),"")
+                scope=next((n for n in (3,2,1) if "".join(page.text[n]).strip() or page.anchors[n]),0)
+                body="".join(page.text[scope]) if scope else ""
+                anchors=page.anchors[scope] if scope else ()
         else:
             raise FetchError("B 站未返回公开视频元数据。")
         if _BLOCKED.search(head_title or title) or _BLOCKED.search(body.strip()[:190]):
             raise FetchError("页面显示登录、验证或动态加载提示，未读取受限内容。")
         structured=(analyze_sources(video_text=body) if host in _BILI else analyze_sources(project_text=body))
         items=structured["items"]
+        found=[]
+        seen=set()
+        if host in _BILI and body.strip():
+            video=classify_reference(source,source,title,authorship="source_page")
+            if video:
+                video["title"]=title or video["title"]
+                found.append(video)
+                seen.add(video["url"])
+        plain=[]
+        for line in _lines(body):
+            for match in re.finditer(r"https://[A-Za-z0-9:/?&=%._~#+@-]{1,850}",line):
+                plain.append((match.group().rstrip("."),line))
+            if len(plain)>=40:
+                break
+        for href,caption in tuple(anchors)+tuple(plain[:40]):
+            clue=classify_reference(href,source,_short(caption,150))
+            if clue and clue["url"] not in seen and len(found)<14:
+                cap=_short(caption,120)
+                if cap:
+                    clue["note"]+=" 引文：「"+cap+"」。"
+                found.append(clue)
+                seen.add(clue["url"])
+        known={x.get("filename") for x in found if x.get("filename")}
+        if host not in _BILI:
+            for line in (x for s in _lines(body) for x in re.split(r"[。；;]",s)):
+                visible=re.sub(r"https://[A-Za-z0-9:/?&=%._~#+@-]{1,850}","",line)
+                if not re.search(r"不提供|未提供|未上传|没有上传|未发布|首刷未单独发布|删除|下架|没有释放",visible):
+                    for name in named_files(visible):
+                        if name not in known and len(found)<20:
+                            claim=named_reference(name,source,visible)
+                            if claim:
+                                found.append(claim)
+                                known.add(name)
+        for item in items:
+            link=item.get("url")
+            enriched=classify_reference(link,source,item.get("title","")) if link else None
+            if enriched and enriched["url"] not in seen and len(found)<18:
+                item.update({k:enriched[k] for k in ("access_kind","provider","filename","action_url","authorship","url")})
+                found.append(item)
+                seen.add(item["url"])
+            elif not link and len(found)<24:
+                names=set(named_files(item.get("title","")+" "+item.get("note","")))
+                if not (names and names<=known):
+                    item.update(access_kind="unavailable",filename="",action_url=None,provider="",authorship="unknown")
+                    found.append(item)
+        items=found
         excerpt="\n".join(x for x in (_short(line,230) for line in list(_lines(body))[:36]) if x)[:1650]
+        if host=="oshwhub.com" and source.rstrip("/")!=PET:
+            # Keep late hardware hints even when an introductory essay fills the excerpt.
+            seen_lines=[]
+            for line in _lines(body):
+                if not re.search(r"物料|舵机|电机|清单|模块|主控|焊接|组装|下载|烧录|固件|显示屏|BOM|PCB",line,re.I):
+                    continue
+                short=_short(line,200)
+                if short and short not in seen_lines:
+                    seen_lines.append(short)
+                if len(seen_lines)>=10:
+                    break
+            if seen_lines:
+                excerpt="\n".join(seen_lines+[excerpt])[:1650]
         if source.rstrip("/")==PET:
-            versioned=[i for i in items if {v.lower().lstrip("v") for v in _VERSION.findall(i["note"])}=={"1.2.1"}]
-            if not (any(i["url"]==PET_PACK for i in versioned) and any("图纸" in i["title"] for i in versioned)):
-                raise FetchError("本次未能独立识别 V1.2.1 资料包与分开领取的图纸。")
-            items=versioned
-        if not excerpt or (len(excerpt)<18 and not items):
+            # An anchor's label can be the bare URL. Bind it to its own version line,
+            # never an adjacent release, and do not require a separate, dynamic PCB viewer.
+            relevant = []
+            lines = [" ".join(line.split()) for line in body.splitlines() if line.strip()]
+            for href, _caption in anchors:
+                ref = classify_reference(href, source, "版本资料")
+                if not ref or any(r["url"] == ref["url"] for r in relevant):
+                    continue
+                for line in lines:
+                    if ref["url"] not in line or len(line) > 420 or line.count("https://") > 1:
+                        continue
+                    if re.search(r"失效|作废|已取消|下架|已删除|不适用|错误链接", line):
+                        continue
+                    versions = {v.lower().lstrip("v") for v in _VERSION.findall(line)}
+                    if versions != {"1.2.1"}:
+                        continue
+                    if ref["url"] == PET_PACK and "资料汇总" in line:
+                        name = "V1.2.1 资料包 · 夸克网盘"
+                    elif ref["access_kind"] == "tutorial" and "教程" in line:
+                        name = "V1.2.1 适用教程 · 核对视频版本"
+                    else:
+                        continue
+                    ref.update(title=name, version="1.2.1", note="作者正文在同一行标注 V1.2.1。未打开外部内容。")
+                    relevant.append(ref)
+                    break
+            if not any(r["url"] == PET_PACK for r in relevant):
+                raise FetchError("未核对到作者正文中同一行的 V1.2.1 资料包。")
+            items = relevant
+            title = "STM32 智能桌面宠物"
+            # Avoid cross-revision wiring advice when the author describes several PCBs.
+            excerpt = "\n".join(_short(l, 230) for l in lines
+                if "https://" not in l and any(x in l for x in ("本项目是基于", "断电复位", "组装时", "烧录单片机与语音程序")))[:1200]
+        if (not excerpt or len(excerpt)<18) and not items:
             raise FetchError("没有找到可读取的公开正文；可能需要客户端渲染、登录或原页资料已变更。")
         mode="B 站视频公开元数据" if host in _BILI else "本次公开网页的静态正文"
         for item in items:
             item["source"]=mode
+            item["evidence_url"]=source
             item["note"]=re.sub(r"^来自粘贴的[^：]+：",f"来自{mode}：",item["note"])
-        return _available(source,title,excerpt,items,
+        result=_available(source,title,excerpt,items,
                f"只读取{mode}；线索和版本仍需核实。没有读取视频、评论、网盘或附件，也没有访问出站链接。")
+        if source.rstrip("/")!=PET:
+            from .discovery import passages, version_alert
+            study=body
+            if host=="oshwhub.com" and media!="text/plain" and scope==3:
+                intro=" ".join("".join(page.text[2]).split())
+                if intro.startswith(("简介：","简介:")) and len(intro)<=800:
+                    study=intro+"\n"+body
+            result["stage_passages"]=passages(study)
+            result["revision_clues"]=version_alert(study)
+            from .bom import sources
+            tables=page.tables[scope] if media!="text/plain" and host not in _BILI and scope else []
+            result["bom_sources"]=sources(study,tables)
+            result["bom_files"]=[rec["filename"] for rec in items if rec.get("filename") and
+                   re.search(r"(?i)[.](?:csv|xlsx|xls|tsv|zip|pdf)$",rec["filename"])]
+        return result
     except FetchError as err:
         return _unavailable(source,str(err))

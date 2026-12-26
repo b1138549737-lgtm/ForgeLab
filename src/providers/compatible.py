@@ -4,13 +4,18 @@ import ipaddress
 import json
 import re
 import socket
+from uuid import uuid4, uuid5
 import ssl
 from threading import Event
 from urllib.parse import urlsplit
 
 from src.help.summary import redact
 
-PRESETS = {"DeepSeek":"https://api.deepseek.com", "阿里云百炼（北京）":"https://dashscope.aliyuncs.com/compatible-mode/v1"}
+GO_NAME = "OpenCode Go"
+GO_BASE = "https://opencode.ai/inference/go/openai/v1"
+GO_MODEL = "deepseek-v4.1-flash"
+GO_SESSION = uuid4()
+PRESETS = {GO_NAME:GO_BASE, "DeepSeek":"https://api.deepseek.com", "阿里云百炼（北京）":"https://dashscope.aliyuncs.com/compatible-mode/v1"}
 MAX_RESPONSE = 96 * 1024
 TIMEOUT = 15
 SYSTEM = "你是 ForgeLab 求助助手。只解释用户预览的文字，明确区分证据和推测；不要执行操作。"
@@ -74,7 +79,14 @@ def _request(url,key,body,timeout,cancel):
         conn.connect()
         if cancel.is_set():
             raise ProviderError("已取消。")
-        conn.request("POST",p.path,body=body,headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"})
+        headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"}
+        if url==GO_BASE+"/chat/completions":
+            message=json.loads(body)["messages"][-1]["content"]
+            if isinstance(message,list): message=""
+            project=re.search(r'"id"\s*:\s*"([a-f0-9]{12})"',message)
+            session=uuid5(GO_SESSION,project[1]) if project else GO_SESSION
+            headers.update({"User-Agent":"ForgeLab/0.2.2","x-opencode-session":str(session)})
+        conn.request("POST",p.path,body=body,headers=headers)
         response=conn.getresponse()
         if response.status!=200:
             return response.status,b""  # never display a provider error echo/redirect URL
@@ -87,8 +99,12 @@ def prepare(base,model,text,key):
     url=endpoint(base)
     if not isinstance(key,str) or not re.fullmatch(r"[\x21-\x7e]{1,512}",key):
         raise ProviderError("请在本次会话中输入有效密钥（无空格）。")
+    if key.lower().startswith("oc_sk_") and url!=GO_BASE+"/chat/completions":
+        raise ProviderError("请只在 OpenCode Go 官方预设中使用此密钥。")
     if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./:-]{0,119}",model):
         raise ProviderError("请输入服务商控制台显示的模型 ID 或版本。")
+    if url==GO_BASE+"/chat/completions" and "/" in model:
+        raise ProviderError("Go 接口只填模型 ID，例如 deepseek-v4.1-flash。")
     if not isinstance(text,str) or not text.strip():
         raise ProviderError("请先生成或填写待发送正文。")
     try:
@@ -100,7 +116,7 @@ def prepare(base,model,text,key):
     return url
 
 
-def complete(base,model,text,key,*,confirmed=False,cancel=None,transport=None):
+def complete(base,model,text,key,*,confirmed=False,cancel=None,transport=None,guide=False):
     if confirmed is not True:
         raise ProviderError("未确认，本次未发送。")
     url=prepare(base,model,text,key)
@@ -108,9 +124,13 @@ def complete(base,model,text,key,*,confirmed=False,cancel=None,transport=None):
     if stop.is_set():
         raise ProviderError("已取消。")
     data={"model":model,"messages":[{"role":"system","content":SYSTEM},{"role":"user","content":text}],
-          "stream":False,"max_tokens":512}
+          "stream":False,"max_tokens":1050 if guide else 512}
+    if url==PRESETS["DeepSeek"]+"/chat/completions" and model=="deepseek-flash":
+        data.update(thinking={"type":"disabled"})
+    if url==GO_BASE+"/chat/completions" and model==GO_MODEL:
+        data.update(thinking={"type":"disabled"},max_tokens=1800 if guide else 850)
     try:
-        status,raw=(transport or _request)(url,key,json.dumps(data,ensure_ascii=False).encode("utf-8"),TIMEOUT,stop)
+        status,raw=(transport or _request)(url,key,json.dumps(data,ensure_ascii=False).encode("utf-8"),40 if guide else TIMEOUT,stop)
         if stop.is_set():
             raise ProviderError("已取消。")
         if status!=200:
