@@ -1,5 +1,7 @@
 # F11 · 嘉立创 EDA 工具生态赛道交付清单（本地）
 
+> 2026-12-26 更新见 [Studio 55](Studio55.md)。下方为 12 月 19 日历史基线。当前已有 DeepSeek 官方五例实测与独立离线复现包，尚未发布。
+
 规则查对日期：2026-12-19。最终以[赛事活动页](https://oshwhub.com/activities/ai-hardware-tool-ecosystem)和[官方 FAQ](https://oshwhub.com/article/article_lmhssouw)为准。本清单不是提交动作。
 
 ## 官方要求与项目对应
