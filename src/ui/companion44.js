@@ -731,6 +731,36 @@
         }catch{hint.textContent='文件读取未完成，原记录保留。'}
         finally{pick.disabled=save.disabled=false}
       })
+      const live=el('div',''),choices=el('div','')
+      const current=()=>owner===cart&&id===liveId&&area.isConnected
+      async function connect(op,key=''){
+        if(!current()||live.dataset.busy||loading45||pending)return
+        live.dataset.busy='1';pick.disabled=save.disabled=true
+        choices.replaceChildren(el('p',op==='read'?'正在本机核对原理图、PCB 与 BOM…':'正在检查专业版窗口…'))
+        try{
+          const r=await api.eda57(id,op,key)
+          if(!current())return
+          choices.replaceChildren()
+          if(r.error){choices.append(el('p',r.error));return}
+          if(op==='list'){
+            if(!r.items.length)choices.append(el('p','请在桌面专业版打开工程，双击 PCB 看到铜线后重新检测。'))
+            for(const s of r.items)choices.append(control(s.title,()=>connect('identify',s.key)))
+          }else if(op==='identify'){
+            choices.append(el('p','当前网页 · '+data.title),el('b',r.title+' / '+r.board),
+              el('p','请核对是否为同一版本。只读取当前板，保存后替换旧摘要。'),
+              control('确认这块板，读取并预览教程',()=>connect('read',r.key),'primary'))
+          }else{
+            if(pending||loading45){choices.append(el('p','有其他任务进行中，请稍后重新检测。'));return}
+            evidence=r;display()
+            hint.textContent='已更新本机摘要。确认预览后才发给模型。'
+            save.disabled=false;save.click()
+          }
+        }catch{choices.replaceChildren(el('p','未能读取，原摘要保留。请重新检测或手动选文件。'))}
+        finally{delete live.dataset.busy;pick.disabled=save.disabled=false}
+      }
+      live.append(control('从已打开的嘉立创 EDA 读取',()=>connect('list'),'primary'),
+        el('small','打开专业版 PCB 页 → 选择窗口 → 核对板名。原工程仅在内存中解析。'),choices)
+      area.append(live)
       pick.id='pick47'
       area.append(el('b','工程与物料'),output,pick,control('移除本次工程摘要',()=>{evidence=null;display()}))
       display();d.append(area)
@@ -789,6 +819,48 @@
     if(window.fl47&&cart.material46?.evidence){
       const ev=cart.material46.evidence
       card.append(el('p',ev.head))
+      if(ev.links57?.length&&[1,3,4].includes(pos)){
+        const box=el('details','','board47'),list=el('div',''),find=el('input','')
+        box.open=pos>=3
+        find.placeholder='搜索位号、型号或封装'
+        box.append(el('summary','从物料追到焊点 · '+ev.links57.length+' 个位置'),find,list)
+        const draw=()=>{
+          list.replaceChildren()
+          const hits=ev.links57.filter(r=>r.label.toLowerCase().includes(find.value.trim().toLowerCase()))
+          list.append(el('small',hits.length+' 个位置 · 同组数量只计一次。坐标为工程原值，非毫米。'))
+          const points=ev.links57.map(r=>r.xy)
+          const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+          const [x0,x1,y0,y1]=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]
+          const scale=Math.min(420/(x1-x0||1),240/(y1-y0||1))
+          for(const r of hits){
+            const line=el('details','')
+            line.append(el('summary',r.label),el('p','PCB 原点坐标 '+r.xy.join(' / ')+' · 同名同脚网络 '+r.matched+' 条，未检查全部导通。'),
+              el('p',r.issue||'在对应板面查找 '+r.ref+'，对照原理图和封装图核对一脚、极性及安装方向。',r.issue?'gap46':''))
+            line.ontoggle=()=>{
+              if(!line.open||line.querySelector('canvas'))return
+              const c=el('canvas','');c.width=480;c.height=300;c.style.cssText='max-width:100%;background:#102a37;border-radius:12px'
+              const g=c.getContext('2d')
+              const back=r.side==='底面'
+              for(const part of [...ev.links57,r]){
+                const x=240+(back?-1:1)*(part.xy[0]-(x0+x1)/2)*scale,y=150-(part.xy[1]-(y0+y1)/2)*scale
+                g.fillStyle=part===r?'#ffc85b':part.side===r.side?'#7eddd3':'#365665'
+                g.beginPath();g.arc(x,y,part===r?7:3,0,2*Math.PI);g.fill()
+                if(part===r){g.font='bold 15px sans-serif';g.textAlign=x>240?'right':'left';g.fillText(r.ref,x+(x>240?-10:10),y-9)}
+              }
+              line.append(c,el('small','器件原点示意 · '+r.side+(back?'水平翻转':'')+' · 黄点为选中器件，非焊盘或一脚位置。'))
+            }
+            list.append(line)
+          }
+        }
+        find.oninput=draw;draw();card.append(box)
+        if(pos===3){
+          const byGroup=el('details','')
+          byGroup.append(el('summary','按组查看采购清单 · 单板 BOM 原表数量'))
+          for(const line of ev.lines)byGroup.append(el('p',line))
+          card.append(byGroup)
+        }
+      }
+
       if(ev.issues.length){
         const issues=el('details','')
         issues.append(el('summary','核对异常 · '+ev.issues.length+' 项，暂缓相关采购与装配'))
