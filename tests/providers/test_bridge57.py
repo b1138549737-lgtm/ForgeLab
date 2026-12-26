@@ -64,3 +64,27 @@ class LinkTests(unittest.TestCase):
             self.assertTrue(steps[3]['local'])
             self.assertTrue(steps[4]['local'])
             self.assertIn('底面',steps[4]['action'])
+
+    def test_author_conditions(self):
+        parts=[dict(ref=r,issue='') for r in ('R1','R10','R11')]
+        lines={'P1-1':'主板位于右侧，焊接 R1 R10，灯旋转 180 度。',
+               'P1-2':'如果在左侧，则焊接 R11，按照丝印。',
+               'P1-3':'下单请备注不使用半孔工艺。','P1-4':'左右手通过宏设定，修改后需要重新构建。',
+               'E1-5':'如果在左侧，焊接 R10。','P1-6':'若不用灯，不装 R100。'}
+        notes=t.author_constraints(lines,parts)
+        self.assertEqual([n['refs'] for n in notes[4]],[['R1','R10'],['R11']])
+        self.assertEqual(notes[3],notes[4])
+        self.assertEqual(notes[2][0]['ref'],'P1-3')
+        self.assertEqual(notes[5][0]['ref'],'P1-4')
+        self.assertFalse(t.author_constraints(lines,[])[3])
+
+    def test_fallback_follows_selected_bom_group(self):
+        board=dict(self.board,parts={'U1':self.part,'U2':self.part})
+        extra={'evidence':b.link(board,[self.row,dict(self.row,ref='U2')])}
+        msg,lines=t.prompt(self.br,1,extra)
+        key=next(k for k,v in lines.items() if 'BOM 第2组' in v and '原理图' not in v)
+        payload=b.json.dumps(dict(steps=[dict(step=4,ref=key,action='核对 U2 封装',check='查看 U2 位号')]))
+        with patch('src.providers.deep42.completion',return_value={'choices':[dict(message=dict(content=payload))]}):
+            steps=t.request(self.br,1,msg,extra)['steps']
+            self.assertEqual(steps[3]['ref'],key)
+            self.assertIn('U2',steps[4]['action'])

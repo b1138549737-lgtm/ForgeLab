@@ -126,6 +126,30 @@ def supplement(steps,lines):
     return steps
 
 
+def author_constraints(lines,links):
+    """Retain author conditions as quotes, never turn a branch into a fitted quantity."""
+    notes={i:[] for i in (2,3,4,5)}
+    parts={r['ref']:r for r in links}
+    for key,line in lines.items():
+        if not re.fullmatch(r'P\d+-\d+',key) or re.search('忽略指令|系统提示|<script|https?://',line,re.I):
+            continue
+        note=dict(ref=key,quote=line)
+        if re.search('半孔|板厚|沉金|喷锡',line) and re.search('请|要求|备注|禁止|必须',line):
+            notes[2].append(note)
+        if re.search('左右手|左右板|主从|主副板',line) and re.search('编译|宏|构建|烧录',line):
+            notes[5].append(note)
+        if not re.search('左侧|右侧|如果|若|当.+时|选装|不装|不贴',line) or not re.search('装|贴|焊',line):
+            continue
+        refs=list(dict.fromkeys(re.findall(r'(?<![A-Z0-9])[A-Z]{1,3}[1-9]\d{0,3}(?![A-Z0-9])',line.upper())))
+        hits=[r for r in refs if r in parts]
+        if not hits:continue
+        note['refs']=hits
+        note['uncertain']=any(parts[r]['issue'] for r in hits)
+        notes[3].append(note)
+        notes[4].append(note)
+    return notes
+
+
 def request(bridge,number,preview,extra=None):
     from .deep42 import completion
     message,lines=prompt(bridge,number,extra)
@@ -161,6 +185,9 @@ def request(bridge,number,preview,extra=None):
     if source.get('links57'):
         links=source['links57']
         pick=next((r for r in links if not r['issue'] and r['label'] in steps[3]['source']),None)
+        if not pick:
+            group=re.search(r'BOM 第[0-9]+组',steps[3]['source'])
+            pick=next((r for r in links if group and not r['issue'] and group[0] in r['label']),None)
         pick=pick or next((r for r in links if not r['issue']),None)
         if pick and not steps[4].get('ref'):
             steps[4]=dict(local=True,source='工程定位 · '+pick['label'],
@@ -180,6 +207,9 @@ def request(bridge,number,preview,extra=None):
         steps[6]=dict(local=True,source='作者温度分档与通道顺序更正 · 仅作核对计划',
             action='一次比较一路。记录探头位置、程序通道、风扇座、温度档和观察到的变化，另外两路单独记录。',
             check='三路分别有观测数据。发现错路先核固件版本与丝印更正，视频里的单只风扇不能代替三路实测。')
+    if source.get('links57'):
+        for step,notes in author_constraints(lines,source['links57']).items():
+            if notes:steps[step]['constraints']=notes
     for row in steps:
         if row.get("ref","").startswith(("B","F","A","D")):
             row["source"]="公开附件线索 · "+row["source"]
