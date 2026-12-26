@@ -1,0 +1,123 @@
+"""Read one user-selected visible Pro PCB. Never open, switch or save documents."""
+import base64, json, shutil, subprocess
+from pathlib import Path
+from .live import INFO, CHECK
+from src.providers import fusion52, board47
+
+def cli(*args, code=None):
+    exe=Path('D:/lceda-pro/lceda-pro.exe')
+    if not exe.is_file():
+        exe=shutil.which('lceda-pro.exe')
+    if not exe: raise ValueError('请先安装并打开嘉立创专业版。')
+    p=subprocess.run([exe,*args],input=code.encode() if code else None,
+        capture_output=True,timeout=90,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    r=json.loads(p.stdout)
+    if p.returncode or not r.get('ok'):raise ValueError('请检查专业版连接、下载工程权限与 PCB 标签。')
+    return r['value']
+
+def sessions():
+    return [{'id':s['sessionId'],'title':s.get('title') or '专业版'} for s in cli('session','list')
+            if s['status']=='alive' and not s.get('headless')]
+
+def invoke(sid,body):
+    return cli('invoke','--session',str(sid),'--timeout','75000','--code-file','-',code=INFO+body)
+
+def identify(sid):
+    target=invoke(sid,'return await info();')
+    if not target:raise ValueError('请双击目标 PCB，看到铜线后重新检测。')
+    return target
+
+def capture(sid,target):
+    body='const target='+json.dumps(target)+';'+CHECK+"""
+    await check();
+    const encode=async f=>{
+      if(!f?.size||f.size>8388608)throw Error('size');
+      const a=new Uint8Array(await f.arrayBuffer());let s='';
+      for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));
+      return btoa(s);
+    };
+    const project=await encode(await eda.sys_FileManager.getProjectFile('ForgeLab',undefined,'epro2'));
+    await check();
+    const bom=await encode(await eda.pcb_ManufactureData.getBomFile('BOM','csv'));
+    await check();return [project,bom];
+    """
+    return tuple(base64.b64decode(v,validate=True) for v in invoke(sid,body))
+
+def link(board,rows):
+    """Join only unique BOM references, preserving the supplier's group quantity."""
+    from collections import defaultdict
+    from src.web_intake.bom import designators
+    entries=defaultdict(list)
+    issues=[]
+    lines=[]
+    for i,row in enumerate(rows,1):
+        refs=designators(row['ref']) or []
+        label=' '.join(dict.fromkeys(filter(None,(board47.field(row.get(k)) for k in ('name','model','spec','package','code')))))
+        qty=row.get('qty')
+        ok=bool(refs and qty==len(set(refs))==len(refs) and '不装' not in row.get('status',''))
+        if not ok:issues.append(f'第 {i} 组装配状态或数量待核')
+        desc=f"BOM 第{i}组 · {label or '规格待补'} · 表列 {qty or '待核'} · {board47.field(row.get('status'))}".rstrip(' ·')
+        lines.append(desc+' · '+','.join(refs))
+        for ref in refs:entries[ref].append((desc,ok))
+    parts=board['parts']
+    if not parts or not rows:raise ValueError('请确认当前板有器件和可读 BOM。')
+    missing=entries.keys()-parts.keys()
+    if missing:issues.append('仅 BOM · '+','.join(sorted(missing)))
+    links=[]
+    for ref,d in sorted(parts.items()):
+        sch=d.get('sch') or {}
+        group=entries.get(ref,[])
+        side={1:'顶面',2:'底面'}.get(d['layer'],'板面待核')
+        risks=[]
+        if len(group)!=1:risks.append('BOM 重复' if group else '表内未找到，核对是否选装')
+        elif not group[0][1]:risks.append('核实数量与装配状态')
+        if not sch:risks.append('原理图未唯一对应')
+        if d.get('conflicts'):risks.append('网络名差异，核对别名和版本')
+        if side=='板面待核':risks.append(side)
+        if risks:issues.append(ref+' · '+'，'.join(risks))
+        page=board47.field(sch.get('page')) or '页名待核'
+        model=board47.field(sch.get('model'))
+        desc=group[0][0] if len(group)==1 else '物料待核'
+        label=f"{ref} · 原理图 {page} {model} · PCB {side} · {desc}"
+        if not risks:label+=' · 装配核对板面与方向'
+        links.append(dict(ref=ref,label=label,xy=d['xy'],side=side,matched=len(d.get('matched',{})),
+                          issue='，'.join(risks),linked=bool(sch and len(group)==1)))
+    name=board47.field(board['pcb']) or '当前板'
+    head=f"PCB 识别 {len(parts)} 个位号 · BOM {len(rows)} 组 · 原理图与物料关联 {sum(r['linked'] for r in links)} 个 · {name}"
+    good=[r['label'] for r in links if not r['issue']]
+    text='\n'.join([head,*issues,*good,*lines])
+    if len(text)>50000 or len(links)>1500:raise ValueError('单板摘要过大，请分开补充。')
+    return dict(head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
+
+def evidence(target,project,bom):
+    import hashlib
+    boards=fusion52.read(project)['boards']
+    found=[b for b in boards if b['pcb']==target['board']]
+    if len(found)!=1:raise ValueError('工程中不能唯一匹配当前 PCB，请核对名称或改用文件。')
+    _,rows,_=board47.load_files([('bom.csv',bom)])
+    result=link(found[0],rows)
+    result['fingerprint57']=hashlib.sha256(project+bom).hexdigest()
+    return result
+
+def request(bridge,number,op,key):
+    import secrets,time
+    def valid():
+        return bridge.state.get('id')==number and not bridge.state.get('busy')
+    if not valid():return dict(error='请重新打开当前项目。')
+    if op=='list':
+        choices=sessions()
+        bridge._targets57={secrets.token_hex(12):(number,time.monotonic(),s,None) for s in choices}
+        return dict(items=[dict(key=k,title=v[2]['title']) for k,v in bridge._targets57.items()])
+    record=getattr(bridge,'_targets57',{}).pop(key,None)
+    if not record or number!=record[0] or time.monotonic()-record[1]>180:
+        return dict(error='窗口选择已过期，请重新检测。')
+    _,_,s,t=record
+    if op=='identify' and t is None:
+        t=identify(s['id'])
+        ticket=secrets.token_hex(12)
+        bridge._targets57[ticket]=(number,time.monotonic(),s,t)
+        return dict(key=ticket,title=t['title'],board=t['board'])
+    if op=='read' and t and identify(s['id'])==t and valid():
+        r=evidence(t,*capture(s['id'],t))
+        if valid():return r
+    return dict(error='选定工程或 PCB 已切换，请重新检测。')
