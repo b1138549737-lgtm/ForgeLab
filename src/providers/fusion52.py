@@ -103,6 +103,8 @@ def read_board(docs,doc):
         if t=='POLY' and b.get('layerId')==11 and 'ARC' not in b['path']:
             path=[n for n in b['path'] if type(n) in (int,float)]
             edges.append([point(x,y) for x,y in zip(path[::2],path[1::2])])
+    from .silk61 import directions
+    directions(doc,loc)
     for text,x,y,layer in marks:
         if text.strip() not in ('FEL','PWR'):continue
         near=[r for r,d in loc.items() if r.startswith(('SW','KEY')) and math.dist(d['xy'],(x,y))<100]

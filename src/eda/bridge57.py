@@ -48,6 +48,7 @@ def link(board,rows):
     from collections import defaultdict
     from src.web_intake.bom import designators
     entries=defaultdict(list)
+    groups=[]
     issues=[]
     lines=[]
     for i,row in enumerate(rows,1):
@@ -57,6 +58,7 @@ def link(board,rows):
         ok=bool(refs and qty==len(set(refs))==len(refs) and '不装' not in row.get('status',''))
         if not ok:issues.append(f'第 {i} 组装配状态或数量待核')
         desc=f"BOM 第{i}组 · {label or '规格待补'} · 表列 {qty or '待核'} · {board47.field(row.get('status'))}".rstrip(' ·')
+        groups.append(dict(group=i,label=label or '规格待补',refs=refs,qty=qty,status=board47.field(row.get('status')),valid=ok))
         lines.append(desc+' · '+','.join(refs))
         for ref in refs:entries[ref].append((desc,ok))
     parts=board['parts']
@@ -87,7 +89,7 @@ def link(board,rows):
     good=[r['label'] for r in links if not r['issue']]
     text='\n'.join([head,*issues,*good,*lines])
     if len(text)>50000 or len(links)>1500:raise ValueError('单板摘要过大，请分开补充。')
-    return dict(head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
+    return dict(groups61=groups,head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
 
 def evidence(target,project,bom,pins=None):
     import hashlib

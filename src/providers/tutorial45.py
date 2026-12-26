@@ -223,7 +223,9 @@ def request(bridge,number,preview,extra=None):
         if plan:
             for idx in (3,4):steps[idx]['mount59']=plan
     if not steps[3].get('mount59'):
-        from .choices60 import extract
+        from .choices60 import extract,extras
+        outside=extras(lines,result["choices"][0]["message"]["content"])
+        for i in (3,4):steps[i]['extras61']=outside
         choices=extract(lines,result["choices"][0]["message"]["content"],source)
         if choices:
             for i in (3,4):steps[i]['choices60']=choices
