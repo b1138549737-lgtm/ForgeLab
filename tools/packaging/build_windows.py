@@ -54,9 +54,20 @@ def win_path(path, expected=None):
 
 def dist_text(version, demo):
     extra = "内置公开练习材料只有模拟文本，不是可烧录固件。\n" if demo else ""
+    quickstart = ""
+    if tuple(map(int, version.split("."))) >= (0, 1, 7):
+        quickstart = (
+            "\n新手四步：\n"
+            "1. 在首页粘贴项目链接或试用 STM32 桌宠。也可从更多工具进入「项目向导」粘贴公开网址，按回车或点「读取项目」。没有网址可粘贴作者说明；已下载用「本地资料」。\n"
+            "2. 下载后点「清点解压目录」。选择项目文件夹并确认关联，按步骤核对清单。选型变化需重新核对。\n"
+            "3. 点「AI 分析本项目」。无密钥可复制给网页 AI 并贴回完整回复，或在「AI 设置」填写本次使用的密钥。\n"
+            "4. 对陌生项目，核查五步的原文和未采纳项。资料不足时通过「问作者」可复制问题，不会自动发送。\n"
+            "若使用「软件内 AI（自填密钥）」，核对本次发送内容和目标后才确认；服务商可能计费。\n\n"
+        )
     return (f"ForgeLab {version}｜Windows x64 本地验证版\n\n"
             "请解压整份文件夹再双击 ForgeLab.exe。_internal 与 exe 必须一起保留。\n"
             "运行不需要安装 Python、EDA 或 ESP-IDF。不要从不可信位置运行本程序。\n"
+            + quickstart +
             "ForgeLab-MCP.exe 供 AI 客户端通过标准输入输出启动；不监听端口。\n" + extra +
             "未包含私人资料、真实构建产物或 API 密钥。没有签名；这是本地交付，不是已公开发布。\n")
 
@@ -70,6 +81,11 @@ def add_notices(product):
                       (base / "tcl/tcl8.6/license.terms", "Tcl-license.terms")):
         if src.is_file():
             shutil.copyfile(win_path(src, stat.S_ISREG), notices / name)
+    for lib in ("openpyxl", "et_xmlfile", "defusedxml"):
+        dep=importlib.metadata.distribution(lib)
+        for item in dep.files:
+            if item.name.lower().startswith(("license","licence")):
+                shutil.copyfile(win_path(dep.locate_file(item), stat.S_ISREG), notices / (lib+"-"+item.name))
     pyi = importlib.metadata.distribution("pyinstaller")
     key = next(p for p in pyi.files if p.name == "COPYING.txt" and ".dist-info" in str(p))
     shutil.copyfile(win_path(pyi.locate_file(key), stat.S_ISREG), notices / "PyInstaller-COPYING.txt")
@@ -153,14 +169,17 @@ def arch(argv=None):
     version_file = str(pe_version)
     datas = [(str(win_path(ROOT / rel, stat.S_ISREG)), Path(rel).parent.as_posix())
              for rel in EVIDENCE_FILES]
+    datas.append((str(ROOT/"src/ui/workshop.html"),"src/ui"))
     datas.append((str(demo), "examples/public/demo"))
     sources = [str(win_path(ROOT / "tools/packaging" / file, stat.S_ISREG))
                for file in ("entry.py", "mcp_entry.py")]
     # Use distinct PYZ archives for the two entry points but one runtime folder.
     # The console bootloader preserves MCP pipe handles when the GUI one does not.
     spec.write_text(
-        f"g=Analysis({sources[:1]!r}, pathex={roots!r}, datas={datas!r})\n"
-        f"m=Analysis({sources[1:]!r}, pathex={roots!r})\n"
+        "from PyInstaller.utils.hooks import copy_metadata,collect_data_files\n"
+        "extra=copy_metadata('pydantic-ai-slim',recursive=True)+collect_data_files('pydantic_ai')\n"
+        f"g=Analysis({sources[:1]!r}, pathex={roots!r}, excludes=['numpy','pandas','lxml','PIL','matplotlib','scipy','IPython','pytest'], datas={datas!r}+extra)\n"
+        f"m=Analysis({sources[1:]!r}, pathex={roots!r}, excludes=['numpy','pandas','lxml','PIL','matplotlib','scipy','IPython','pytest'])\n"
         f"gui=EXE(PYZ(g.pure), g.scripts, [], exclude_binaries=True, name='ForgeLab', "
         f"console=False, upx=False, version={version_file!r})\n"
         f"mcp=EXE(PYZ(m.pure), m.scripts, [], exclude_binaries=True, name='ForgeLab-MCP', "
@@ -174,7 +193,7 @@ def arch(argv=None):
         log.write(f"Windows x64; CPython {sys.version.split()[0]}; PyInstaller {pyi}; ForgeLab {ver}\n")
         log.flush()
         subprocess.run(command, cwd=ROOT, env=build_env, stdout=log, stderr=subprocess.STDOUT,
-                       check=True, timeout=180)
+                       check=True, timeout=420)
     product = run / "dist" / "ForgeLab"
     (product / "README-请先读.txt").write_text(dist_text(ver, bool(demo)), encoding="utf-8-sig")
     add_notices(product)
@@ -190,7 +209,7 @@ def arch(argv=None):
     mcp_exe = product / "ForgeLab-MCP.exe"
     mcp_proof = smoke_mcp(mcp_exe, run / "empty-cwd", smoke_env, expected_version=ver)
     (run / "mcp-smoke.log").write_text(mcp_proof, encoding="utf-8")
-    expected_smoke = ["smoke PASS"]
+    expected_smoke = ["smoke PASS","Studio desktop pet PASS"]
     if release_tuple >= (0, 1, 1, 0):
         expected_smoke.extend(["URL pane=offline snapshot/render/reset",
                                "URL backend=offline pasted public links"])
@@ -203,6 +222,18 @@ def arch(argv=None):
                                "public excerpt=editable/redacted/reset"])
     if release_tuple >= (0, 1, 4, 0):
         expected_smoke.append("public gzip=offline fixture, bounded decoder")
+    if release_tuple >= (0, 1, 5, 0):
+        expected_smoke.extend(["guide core=offline BOM/tutorial separated, source and version retained, flash gated",
+                               "five-step=BOM action/fallback/no flash",
+                               "guide noun-first=offline negation respected"])
+    if release_tuple >= (0, 1, 6, 0):
+        expected_smoke.extend(["AI workflow core=offline source clues/redacted evidence/mock review/unknown ID rejected",
+                               "actionable-links=attachment/tutorial", "in-app AI=staged/validated/visible",
+                               "public absence=raw unavailable candidate excluded"])
+    if release_tuple >= (0, 1, 7, 0):
+        expected_smoke.extend(["startup=studio/link/five stages/coach/black screen/AI draft/project URL/no URL jobs", "navigation=visible AI/back/advanced",
+                               "AI paths=web/in-app/MCP", "progressive=one action/details on demand",
+                               "AI client config=frozen sibling stdio path, no config writes"])
     if any(marker not in text for marker in expected_smoke) or any((run / "empty-cwd").iterdir()):
         raise RuntimeError(f"packaged smoke did not prove all expected workflows: {smoke_log}")
     print(text.rstrip())
