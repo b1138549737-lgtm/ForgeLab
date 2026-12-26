@@ -1,5 +1,5 @@
 // Recalculate from the immutable source every time. One physical reference, one state.
-function ledger61(ev,rows,decisions,confirmed){
+function ledger61(ev,rows,decisions,confirmed,hold=false,review=new Set()){
   const parts=new Map(ev.links57.map(p=>[p.ref,p])), states=new Map(), owners=new Set()
   const set=(ref,status)=>{
     if(!parts.has(ref))return
@@ -30,8 +30,9 @@ function ledger61(ev,rows,decisions,confirmed){
       let status=states.get(ref)||'计入'
       if(!p||!group.valid||!p.linked||p.issue||!p.label||group.label==='规格待补')status='待核'
       if(p?.linked&&/^(NC|DNI|DNP)$/i.test(p.value60)&&states.get(ref)!=='待核')status='留空'
+      if(hold||review.has(ref))status='待核'
       totals[status]++
-      items.push({ref,status,side:p?.side||'板面未知',reason:p?.issue||(!group.valid?'核对原表':status==='待核'?'核实选择与配套关系':'')})
+      items.push({ref,status,side:p?.side||'板面未知',reason:hold?'作者提醒原表存疑':review.has(ref)?'正文与表内规格需对照':p?.issue||(!group.valid?'核对原表':status==='待核'?'核实选择与配套关系':'')})
     }
     groups.push({...group,items,count:items.filter(v=>v.status==='计入').length})
   }
@@ -62,11 +63,16 @@ function plan61(groups,totals,head,extras){
   return {sum,stages,text:text.join('\n')}
 }
 
-function sheet61(host,ev,rows,cart,extras,card){
+function sheet61(host,ev,rows,cart,extras,card,intent){
   if(ev?.links57?.length){
-    const {groups,totals}=ledger61(ev,rows,cart.decisions60,cart.confirm61)
+    const {groups,totals}=ledger61(ev,rows,cart.decisions60,cart.confirm61,!!intent?.warnings.length,new Set(intent?.notes.flatMap(n=>n.refs||[])))
     const sheet=el('section','','sheet61')
     const plan=plan61(groups,totals,ev.head,extras)
+    if(intent){
+      const add=[...intent.warnings,...intent.notes].map(n=>n.key+' · '+(n.label||'暂停计数')+' · '+n.text)
+      if(intent.rows.length)add.push('作者表 · 不叠加',...intent.rows.map(r=>r.key+' · '+r.name+' × '+r.qty+' · '+r.notes.join(' / ')+' · 候选编号 '+r.codes.join('、')))
+      plan.text+=[ '',...add].join('\n')
+    }
     const assembly=el('details',''),copy=el('button','复制整表和装配核对单')
     assembly.append(el('summary','按板面核对焊接位置 · 含留空与待核'))
     for(const line of plan.stages)assembly.append(el('p',line))
@@ -105,6 +111,11 @@ function sheet61(host,ev,rows,cart,extras,card){
       const btn=el('button',label);btn.type='button'
       btn.onclick=()=>{for(const b of filters.children)b.setAttribute('aria-pressed',String(b===btn));draw(label==='全部'?'':label)}
       filters.append(btn)
+    }
+    for(const [r,n] of Object.entries(ev.duplicates62||{})){
+      const warn=r+' 重号 · '+n+' 个位置未计入合计，需逐个找作者确认。'
+      sheet.append(el('p',warn,'gap46'))
+      plan.text+='\n'+warn
     }
     sheet.append(copy,assembly,filters,list);host.append(sheet);filters.firstChild.click()
   }
