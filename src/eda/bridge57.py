@@ -89,15 +89,48 @@ def link(board,rows):
     if len(text)>50000 or len(links)>1500:raise ValueError('单板摘要过大，请分开补充。')
     return dict(head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
 
-def evidence(target,project,bom):
+def evidence(target,project,bom,pins=None):
     import hashlib
     boards=fusion52.read(project)['boards']
     found=[b for b in boards if b['pcb']==target['board']]
     if len(found)!=1:raise ValueError('工程中不能唯一匹配当前 PCB，请核对名称或改用文件。')
     _,rows,_=board47.load_files([('bom.csv',bom)])
     result=link(found[0],rows)
+    if pins is not None:pins.update({r:d['pins'] for r,d in found[0]['parts'].items()})
     result['fingerprint57']=hashlib.sha256(project+bom).hexdigest()
     return result
+
+def geometry(sid,target,bom,links,pins=None):
+    from .interactive import native,capture_pads,convert
+    from .live import table,placement
+    code='const target='+json.dumps(target)+';'+CHECK+"""
+    await check();
+    const file=await eda.pcb_ManufactureData.getPickAndPlaceFile('Positions.tsv','csv','mm');
+    if(!file?.size||file.size>2097152)throw Error('position');
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    await check();return btoa(s);
+    """
+    pos=base64.b64decode(invoke(sid,code),validate=True)
+    points=placement(table(pos))
+    def run(session,code):
+        return cli('invoke','--session',str(session),'--timeout','75000','--code-file','-',code=code)
+    files=native(sid,target,run)['files']
+    pads=capture_pads(sid,target,run)
+    if pins is not None:
+        expected={(r,str(n),net) for r,values in pins.items() for n,net in values.items() if net}
+        actual={(r,str(n),values[-1]) for r,n,*values in pads if values[-1]}
+        if not expected or actual!=expected:raise ValueError('pad networks changed')
+    board=convert(files,pads,pos,points,table(bom),target['board'])
+    sides={'T':'顶面','B':'底面'}
+    if {r['ref']:r['side'] for r in links}!={r['ref']:sides[r['side']] for r in points}:
+        raise ValueError('side')
+    from .options59 import circuit
+    view=dict(circuit=circuit(pads,links),border=board['border'],layers=board['layers'],warning=board['outlineWarning'],
+              pads={r['ref']:[pad[:8] for pad in r['pads']] for r in board['points']})
+    if len(json.dumps(view))>1600000:raise ValueError('large')
+    return view
+
 
 def request(bridge,number,op,key):
     import secrets,time
@@ -118,6 +151,13 @@ def request(bridge,number,op,key):
         bridge._targets57[ticket]=(number,time.monotonic(),s,t)
         return dict(key=ticket,title=t['title'],board=t['board'])
     if op=='read' and t and identify(s['id'])==t and valid():
-        r=evidence(t,*capture(s['id'],t))
+        project,bom=capture(s['id'],t)
+        pins={}
+        r=evidence(t,project,bom,pins)
+        try:
+            r['view59']=geometry(s['id'],t,bom,r['links57'],pins)
+        except Exception:
+            r['checks'].append('真实板图未对齐或接口不可用，保留位号示意。请检查当前板后重读。')
+        if identify(s['id'])!=t:return dict(error='窗口已变化，请重新检测。')
         if valid():return r
     return dict(error='选定工程或 PCB 已切换，请重新检测。')

@@ -1,7 +1,7 @@
 """Render validated public geometry fields only; never execute the exported HTML."""
 import json, csv, statistics, math, re
 from .live import INFO,invoke,table
-def native(sid,t):
+def native(sid,t,runner=None):
     code=INFO+'const expected='+json.dumps(t)+';'+"""
     const verify=async()=>{const p=await info();if(!p||p.project!==expected.project||p.uuid!==expected.uuid||p.tab!==expected.tab)throw Error('focus')};
     await verify();
@@ -14,8 +14,8 @@ def native(sid,t):
     await verify();
     return {size:f.size,files};
     """
-    return invoke(sid,code)
-def capture_pads(sid,t):
+    return (runner or invoke)(sid,code)
+def capture_pads(sid,t,runner=None):
     code=INFO+'const expected='+json.dumps(t)+';'+"""
     const verify=async()=>{const p=await info();if(!p||p.project!==expected.project||p.uuid!==expected.uuid||p.tab!==expected.tab)throw Error('focus')};
     await verify();
@@ -26,7 +26,7 @@ for(const c of comps){
  for(const p of list)pads.push([ref,p.getState_PadNumber(),p.getState_Layer(),p.getState_X(),p.getState_Y(),p.getState_Pad(),p.getState_Rotation(),p.getState_Hole(),p.getState_Net?.()||""]);
 }
     await verify();return pads;"""
-    return invoke(sid,code)
+    return (runner or invoke)(sid,code)
 
 def shape(a):
     if a[0]=='CIRCLE':
