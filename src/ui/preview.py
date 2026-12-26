@@ -7,12 +7,14 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from src.ui.checklist_view import ChecklistPane, default_materials
+from src.ui.coach import Coach
+from src.ui.studio import Studio
+from src.ui.checklist_view import ChecklistPane
 from src.ui.compatibility_view import CompatibilityPane, builtins
 from src.ui.environment_view import EnvironmentPane
 from src.ui.model import diagram_preview, package_preview
 from src.ui.url_intake_view import UrlIntakePane
-from src.ui.workbench import GuidePane, recommend
+from src.ui.workbench import GuidePane, recommend, window_fit
 
 try:
     from src.ui.help_view import HelpPane
@@ -65,8 +67,10 @@ class Workbench:
                                if self.use_public else local_ready)
         packages = (self.public_packages if self.use_public else trusted_packages).values()
         self.names = {p.name: p for p in packages} if self.demo_available else {}
-        self.context_kind = "materials"
+        self.context_kind = "coach"
         self.help = None
+        self._last_tab = None
+        self._help_return_tab = None
         self._help_signature = None
         self.package = tk.StringVar()
         self.board = tk.StringVar(value="A")
@@ -76,12 +80,14 @@ class Workbench:
         self.more = tk.StringVar(value="")
         self.notice = tk.StringVar(value="尚未选择发布包。")
         self.make()
+        self.studio = Studio(window, self)
+        self.show_studio()
         self.show_diagram()
         if self.names:
             self.package.set(next(iter(self.names)))
             self.choose_demo()
         self.window.after(STAMP_MS, self.tick)
-        self.window.protocol("WM_DELETE_WINDOW", self.close)
+        self.window.protocol("WM_DELETE_WINDOW", self.request_close)
         for tracked in (self.checklist.summary, self.checklist.project_note, self.compatibility.input_label,
                         self.compatibility.headline, self.compatibility.origin, self.environment.head, self.url_intake.head):
             tracked.trace_add("write", self._state_changed)
@@ -89,9 +95,10 @@ class Workbench:
 
     def make(self):
         win = self.window
-        win.title("ForgeLab · 复刻证据工作台")
-        win.geometry("1020x720")
-        win.minsize(850, 650)
+        win.title("ForgeLab · 开源硬件复刻助手")
+        size,minimum=window_fit(win.winfo_screenwidth(),win.winfo_screenheight())
+        win.geometry(f"{size[0]}x{size[1]}")
+        win.minsize(*minimum)
         win.configure(background=PALETTE["bg"])
         style = ttk.Style(win)
         style.theme_use("clam")
@@ -100,7 +107,7 @@ class Workbench:
         style.configure("Card.TFrame", background=PALETTE["card"])
         style.configure("Page.TLabel", background=PALETTE["bg"], foreground=PALETTE["ink"])
         style.configure("Title.TLabel", background=PALETTE["bg"], foreground=PALETTE["ink"],
-                        font=("Microsoft YaHei UI", 23, "bold"))
+                        font=("Microsoft YaHei UI", 20, "bold"))
         style.configure("Card.TLabel", background=PALETTE["card"], foreground=PALETTE["ink"])
         style.configure("Hero.TLabel", background=PALETTE["card"], foreground=PALETTE["ink"],
                         font=("Microsoft YaHei UI", 19, "bold"))
@@ -114,39 +121,70 @@ class Workbench:
         style.configure("TButton", padding=(10, 5))
         style.configure("Treeview", rowheight=29, fieldbackground=PALETTE["card"], foreground=PALETTE["ink"])
         style.configure("Treeview.Heading", background=PALETTE["tint"], foreground=PALETTE["ink"])
-        body = ttk.Frame(win, padding=(24, 17), style="Page.TFrame")
+        body = ttk.Frame(win, padding=(16, 12), style="Page.TFrame")
+        self.body = body
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="ForgeLab  复刻证据工作台", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(body, text="本地核对 · 不执行、不烧录 · 公开链接只在你点生成时读取",
-                  style="Page.TLabel").pack(anchor="w", pady=(1, 14))
+        toolbar=ttk.Frame(body,style="Page.TFrame")
+        toolbar.pack(fill="x",pady=(0,6))
+        ttk.Label(toolbar,text="ForgeLab",style="Title.TLabel").pack(side="left")
+        ttk.Button(toolbar, text="← 项目计划", command=self.show_studio, style="Accent.TButton").pack(side="left", padx=12)
+        self.advanced_button=ttk.Menubutton(toolbar,text="高级工具")
+        self.advanced_menu=tk.Menu(self.advanced_button,tearoff=False)
+        self.advanced_button.configure(menu=self.advanced_menu)
+        self.advanced_button.pack(side="right")
+        self.parts_button = ttk.Button(toolbar, text="整理回答中的物料…", command=self.answer_to_parts)
+        self.resume_button = ttk.Button(toolbar, text="← 回到复刻陪练", command=lambda:self.go("coach"))
+        self.back_button=ttk.Button(toolbar,text="返回项目向导",command=self.return_from_help)
+        self.top_hint=tk.StringVar(value="从一个项目链接开始；已有文件则打开本地资料。")
+        hint=ttk.Label(body,textvariable=self.top_hint,style="Page.TLabel",wraplength=700)
+        hint.pack(anchor="w",pady=(0,8))
+        body.bind("<Configure>",lambda e:hint.configure(wraplength=max(160,e.width-42)))
         style.configure("TNotebook", background=PALETTE["bg"], borderwidth=0)
-        style.configure("TNotebook.Tab", background=PALETTE["tint"], padding=(14, 7))
+        style.configure("TNotebook.Tab", background=PALETTE["tint"], padding=(12, 6))
         style.map("TNotebook.Tab", background=[("selected", PALETTE["card"])])
         self.tabs = ttk.Notebook(body)
         self.tabs.pack(fill="both", expand=True)
+        self.tabs.enable_traversal()
+        self.coach = Coach(self.tabs, self.go, self.coach_ask, self.coach_inputs, self._state_changed)
+        self.tabs.add(self.coach, text="复刻陪练", underline=0)
         self.guide = GuidePane(self.tabs, self.go, simulated_demo=self.use_public, demo_available=self.demo_available)
-        self.tabs.add(self.guide, text="开始复刻")
-        self.url_intake = UrlIntakePane(self.tabs, lambda: self.go("choose"), on_handoff=self.receive_url_draft)
-        self.tabs.add(self.url_intake, text="链接下载清单")
-        self.checklist = ChecklistPane(self.tabs, None if self.use_public else default_materials(REPO))
-        self.tabs.add(self.checklist, text="开源资料清单")
+        self.url_intake = UrlIntakePane(self.tabs, lambda: self.go("choose"), on_handoff=self.receive_url_draft,
+                                        on_ai_review=self.receive_url_review)
+        self.tabs.add(self.url_intake, text="项目向导",underline=0)
+        self.checklist = ChecklistPane(self.tabs)
+        self.tabs.add(self.checklist, text="本地资料",underline=0)
         self.compatibility = CompatibilityPane(self.tabs, (self.public_diagrams["A"].parent if self.use_public else REPO))
         if self.use_public:
             self.compatibility.diagrams = self.public_diagrams
             self.compatibility.packages = self.public_packages
             self.compatibility.refresh(True)
-        self.tabs.add(self.compatibility, text="配套核对")
         self.environment = EnvironmentPane(
             self.tabs, get_untrusted_roots=lambda: ((self.checklist.folder,) if self.checklist.folder else ())
         )
-        self.tabs.add(self.environment, text="开发环境")
         if HelpPane is not None:
             self.help = HelpPane(self.tabs, context_provider=self.help_context)
-            self.tabs.add(self.help, text="求助")
-        self.tabs.select(self.guide)
-        self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
-        evidence = ttk.Frame(self.tabs, padding=(10, 10), style="Page.TFrame")
-        self.tabs.add(evidence, text="固件和图纸证据预览")
+            self.tabs.add(self.help,text="AI 助手",underline=0)
+        evidence = self.evidence = ttk.Frame(self.tabs, padding=(10, 10), style="Page.TFrame")
+        advanced=(
+            ("工具总览","overview",self.guide),
+            ("配套核对","comparison",self.compatibility),
+            ("开发环境","environment",self.environment),
+            ("固件和图纸证据预览","evidence",self.evidence),
+        )
+        self.advanced_tabs=tuple(pane for _,_,pane in advanced)
+        for label,route,pane in advanced:
+            self.tabs.add(pane,text=label)
+            self.tabs.hide(pane)
+            self.advanced_menu.add_command(label=label,command=lambda key=route:self.go(key))
+        self.advanced_menu.add_separator()
+        self.advanced_menu.add_command(label="运行 A/B 错包样例",command=lambda:self.go("demo"))
+        self.tabs.select(self.coach)
+        self._last_tab=self.coach
+        self.top_hint.set("从你现在的位置开始。进度可保存，项目检查和实物观察分开记录。")
+        self.tabs.bind("<<NotebookTabChanged>>",self.tab_changed)
+        win.bind("<Control-l>",self.jump_to_url)
+        win.bind("<Map>",lambda e:win.after_idle(self._focus_url_if_active) if e.widget is win else None,add="+")
+        win.after_idle(self._focus_url_if_active)
 
         fw = ttk.Frame(evidence, padding=(16, 12), style="Card.TFrame")
         fw.pack(fill="x", pady=(0, 9))
@@ -186,9 +224,72 @@ class Workbench:
         ttk.Button(foot, text="复制补件问题", command=self.copy_question).pack(side="right")
         ttk.Label(foot, textvariable=self.notice, style="Hint.TLabel", wraplength=580).pack(side="left")
 
+    def coach_inputs(self):
+        # Never include a local file path or project name in an automatic handoff.
+        result = {}
+        web = getattr(self, "url_intake", None)
+        local = getattr(self, "checklist", None)
+        if web and web.current and not web.pending:
+            from src.web_intake import sanitize_ai_materials
+            clues = []
+            parts = []
+            for card in ("material", "download", "tutorial"):
+                for row in web.wizard.cards.get(card, {}).get("items", [])[:3]:
+                    note = str(row.get("note", ""))[:230]
+                    if card == "material" and note:
+                        parts.append(sanitize_ai_materials(note))
+                    clues.append(str(row.get("title", ""))[:55] + " " + note)
+            if clues:
+                result["web"] = (web.generation, web.head.get()[:90],
+                    sanitize_ai_materials(web.source_badge.get() + " · " + " / ".join(clues))[:1200],
+                    "\n".join(parts))
+        if local and local.rows and local.project_note.get() != "请先选择":
+            # Use only allowlisted categories, never names supplied by an imported project.
+            from src.ui.coach import inventory_summary
+            result["local"] = (local.generation, "本地目录 · " + local.summary.get()[:70],
+                               inventory_summary(local.rows))
+        return result
+
+    def refresh_coach_sources(self):
+        if not self.retired and self.tabs.select() == str(self.coach):
+            self.coach.paint()
+
+    def coach_ask(self, text):
+        if self.help is None or not self.help.adopt_local_draft(text):
+            self.coach.status.set("AI 助手有未清空的草稿或正在工作。请先处理原草稿。")
+            return
+        self.show_tab(self.help)
+
+    def show_studio(self):
+        self.body.pack_forget()
+        self.studio.pack(fill="both",expand=True)
+        if self.studio.field.winfo_exists():
+            self.studio.field.focus_set()
+
+    def leave_studio(self,route):
+        self.studio.pack_forget()
+        self.body.pack(fill="both",expand=True)
+        self.go(route)
+
+    def request_close(self):
+        if not self.studio.confirm_loss():
+            return
+        if self.coach.dirty:
+            answer = messagebox.askyesnocancel("保存这次复刻？",
+                "要将进度和手填笔记存到本地吗？选“否”会丢弃未保存的修改。", parent=self.window)
+            if answer is None or (answer and not self.coach.save()):
+                return
+        self.close()
+
     def _state_changed(self, *_args):
         if self.retired:
             return
+        if self.coach.attached:
+            self.coach.check_inputs()
+        if self.context_kind == "coach" and _args and self.tabs.select() == str(self.coach):
+            # A scan may have completed after the user returned to this tab.
+            if _args[0] in (str(self.checklist.summary), str(self.url_intake.head)):
+                self.window.after_idle(self.refresh_coach_sources)
         summary = self.checklist.summary.get()
         selection = self.checklist.project_note.get()
         state = ("running" if summary.startswith("正在扫描") else
@@ -210,8 +311,10 @@ class Workbench:
                 self.help.invalidate_context()
 
     def go(self, route):
-        if route in ("demo", "comparison"):
-            if not self.demo_available:
+        if route == "coach":
+            self.show_tab(self.coach)
+        elif route in ("demo", "comparison"):
+            if route=="demo" and not self.demo_available:
                 messagebox.showinfo(
                     "样例证据未就绪",
                     "当前副本没有完整的 A/B 实测输入或可核对的公开演示包。"
@@ -225,37 +328,136 @@ class Workbench:
                 self.compatibility.board.set("B")
                 self.compatibility.firmware.set("A")
                 self.compatibility.refresh(True)
-            self.tabs.select(self.compatibility)
+            self.show_tab(self.compatibility)
         elif route == "url":
             self.context_kind = "url"
-            self.tabs.select(self.url_intake)
-            self.url_intake.entry.focus_set()
+            self.show_tab(self.url_intake)
+            self.window.after_idle(self._focus_url_if_active)
         elif route == "environment":
             self.context_kind = "environment"
-            self.tabs.select(self.environment)
+            self.show_tab(self.environment)
+        elif route == "overview":
+            self.show_tab(self.guide)
+        elif route == "evidence":
+            self.context_kind="evidence"
+            self.show_tab(self.evidence)
+        elif route == "help":
+            if self.help is not None:
+                self.show_tab(self.help)
         else:
             self.context_kind = "materials"
-            self.tabs.select(self.checklist)
+            self.show_tab(self.checklist)
             if route == "choose":
                 self.checklist.choose()
         self._state_changed()
 
+    def show_tab(self,pane):
+        if self.tabs.tab(pane,"state")=="hidden":
+            self.tabs.add(pane)
+        self.tabs.select(pane)
+        self.tab_changed()
+
+    def visible_tabs(self):
+        return tuple(self.tabs.tab(tab,"text") for tab in self.tabs.tabs()
+                     if self.tabs.tab(tab,"state")!="hidden")
+
+    def _focus_url_if_active(self):
+        if self.retired or self.tabs.select()!=str(self.url_intake):
+            return
+        focus=getattr(self.url_intake,"focus_url",None)
+        if focus is not None:
+            focus()
+        else:
+            self.url_intake.entry.focus_set()
+
+    def jump_to_url(self,_event=None):
+        if self.studio.winfo_manager():
+            if not self.studio.job:
+                if not self.studio.field.winfo_exists():
+                    self.studio.home()
+                self.studio.field.focus_set()
+                self.studio.field.selection_range(0,"end")
+        else:
+            self.go("url")
+        return "break"
+
+    def answer_to_parts(self):
+        if self._help_return_tab is self.coach and self.coach.book.key == "parts":
+            answer = self.help.answer.get("1.0", "end-1c").strip()
+            self.return_from_help()
+            self.coach.paste_list(answer)
+
+    def return_from_help(self):
+        target=self._help_return_tab or self.url_intake
+        if target is self.url_intake:
+            self.go("url")
+        else:
+            self.show_tab(target)
+
     def tab_changed(self, _event=None):
-        selected = self.tabs.select()
-        if selected == str(self.checklist):
-            self.context_kind = "materials"
-        elif selected == str(self.compatibility):
-            self.context_kind = "demo"
-        elif selected == str(self.url_intake):
-            self.context_kind = "url"
-        elif selected == str(self.environment):
-            self.context_kind = "environment"
+        selected=self.tabs.select()
+        if not selected or self.retired:
+            return
+        current=self.tabs.nametowidget(selected)
+        self.parts_button.pack_forget()
+        self.resume_button.pack_forget()
+        if current is not self.coach and current is not self.help:
+            self.resume_button.pack(side="right", padx=9)
+        previous=self._last_tab
+        self._last_tab=current
+        # Advanced panels stay mounted, preserving work, but appear only while in use.
+        for pane in self.advanced_tabs:
+            if pane is not current and self.tabs.tab(pane,"state")!="hidden":
+                self.tabs.hide(pane)
+        if self.help is not None and current is self.help:
+            if previous is not None and previous is not self.help:
+                self._help_return_tab=previous
+            target=self._help_return_tab
+            if target is self.coach and self.coach.book.key == "parts":
+                self.parts_button.pack(side="right", padx=5)
+            self.back_button.configure(text=("返回复刻陪练" if target is self.coach else
+                "返回本地资料" if target is self.checklist else
+                "返回项目向导" if target in (None,self.url_intake) else "返回上一步"))
+            self.back_button.pack(side="right",padx=(0,8))
+            self.top_hint.set("网页 AI 可直接复制；在 ForgeLab 里问 AI 需自备密钥，每次发送都要确认。")
+        else:
+            self.back_button.pack_forget()
+            if current is self.coach:
+                self.context_kind = "coach"
+                self.top_hint.set("从你现在的位置开始。进度可保存，项目检查和实物观察分开记录。")
+                if previous is not current:
+                    self.coach.paint()
+            elif current is self.checklist:
+                self.context_kind="materials"
+                self.top_hint.set("只清点文件，不运行程序。确认项目后，回到复刻陪练添加资料摘要。")
+            elif current is self.compatibility:
+                self.context_kind="demo"
+                self.top_hint.set("高级工具：核对固件与图纸；显示的是证据，不代表硬件实测。")
+            elif current is self.url_intake:
+                self.context_kind="url"
+                self.top_hint.set("读取公开说明后，回到复刻陪练关联资料。实际文件请在本地资料里查看。")
+                if previous is not current:
+                    self.window.after_idle(self._focus_url_if_active)
+            elif current is self.environment:
+                self.context_kind="environment"
+                self.top_hint.set("高级工具：需要自己编译时，再检查开发环境。")
+            elif current is self.evidence:
+                self.context_kind="evidence"
+                self.top_hint.set("高级工具：查看选定固件包或样例图纸的证据。")
+            else:
+                self.top_hint.set("高级工具：可回项目向导继续复刻，或查看样例学习证据核对。")
         self._state_changed()
 
     def receive_url_draft(self, text):
         if self.context_kind != "url" or self.help is None or not self.help.adopt_local_draft(text):
             return False
-        self.tabs.select(self.help)
+        self.show_tab(self.help)
+        return True
+
+    def receive_url_review(self, review):
+        if self.context_kind != "url" or self.help is None or not self.help.adopt_evidence_review(review):
+            return False
+        self.show_tab(self.help)
         return True
 
     def help_context(self):
@@ -303,7 +505,8 @@ class Workbench:
             if rows:
                 environment = {"profile": self.environment.profile_id, "intent": "rebuild", "tools": rows}
         return dict(report=report, intake=intake, environment=environment,
-                    source_revision=self.url_intake.generation if self.context_kind == "url" else None)
+                    source_revision=(self.url_intake.generation if self.context_kind == "url" else
+                                     ("coach", self.coach.revision) if self.context_kind == "coach" else None))
 
     @staticmethod
     def status(parent, title, variable):
@@ -422,6 +625,7 @@ class Workbench:
 
     def close(self):
         self.retired = True
+        self.studio.stop()
         self.checklist.close()
         self.compatibility.close()
         self.environment.close()
@@ -441,7 +645,7 @@ def main():
     parser.add_argument("--public-demo", action="store_true", help="Use synthetic public inputs; never load private imports")
     parser.add_argument("--demo-root", type=Path, help="Path to generated public synthetic inputs")
     parser.add_argument("--start-tab", choices=("home", "demo"), default="home",
-                        help="Open home or begin the A/B comparison")
+                        help="Open replication coach (home) or begin the A/B comparison")
     args = parser.parse_args()
     win = tk.Tk()
     if args.smoke:
@@ -449,7 +653,7 @@ def main():
     ui = Workbench(win, public_demo=args.public_demo, demo_root=args.demo_root)
     if not args.smoke:
         if args.start_tab == "demo":
-            ui.go("demo")
+            ui.leave_studio("demo")
         win.mainloop()
         return
     try:
@@ -460,8 +664,88 @@ def main():
                or ui.compatibility.pending) and time.monotonic() < cutoff:
             win.update()
             time.sleep(.025)
-        assert ui.tabs.select() == str(ui.guide), "beginner guide was not the first view"
-        assert ui.guide.active.route in {"choose", "materials"}
+        assert ui.studio.winfo_manager() and not ui.studio.job and not ui.studio.url.get()
+        from src.ui.url_intake_view import run_intake
+        ui.studio.load(run_intake("", "桌面时钟 材料清单：开发板和 OLED 屏。固件：clock.bin"))
+        assert len(ui.studio.plan["groups"]) == 5
+        from src.ui.procurement import Procurement
+        from src.ui.question import Question
+        from src.intake.bom_file import decode_file
+        ui.studio.imported=decode_file("demo.csv",b"Model,Qty\nABC123,2")
+        inventory=Procurement(ui.studio)
+        assert inventory.rows[0]["qty"]==2
+        inventory.close()
+        ui.studio.imported=[]
+        Question(ui.studio).close()
+        from openpyxl.xml import DEFUSEDXML
+        assert DEFUSEDXML
+        from src.web_intake.plan import PHASES
+        p=ui.studio.plan
+        ui.studio.apply(json.dumps({"id":p["id"], "steps":{
+            name:{"依据":prefix+"1","先做":"先看原文","达标":"找到同版说明","待问":"有资料吗？"}
+            for prefix,name in zip("ABCDE",PHASES)}}))
+        assert ui.studio.ai[0][0].startswith("1.1") and not ui.studio.checked
+        assert ui.studio.ai[2][0]=="缺资料"
+        for phase in range(5):
+            ui.studio.select(phase)
+        print("Generic plan PASS (simulated reply, missing evidence remains local)")
+        ui.studio.select(2)
+        assert ui.studio.index == 2
+        from src.web_intake import _snapshot
+        from src.ui.analysis_dialog import AnalysisDialog
+        ui.studio.load(_snapshot("离线窗口验证"))
+        assert len(ui.studio.plan["facts"]) == 27
+        assert ui.studio.data["source_status"] == "snapshot"
+        ui.studio.configure_project("CI-03T",True)
+        assert "jx_ci_03t_firmware.bin" in ui.studio.plan["prompt"]
+        ui.studio.configure_project("SU-03T1",False)
+        assert "jx_ci_03t_firmware.bin" not in ui.studio.plan["prompt"]
+        ai_window=AnalysisDialog(ui.studio)
+        ai_window.preview(web=True)
+        ai_window.close()
+        ui.studio.apply(json.dumps(dict(id=ui.studio.plan["id"],
+                        steps=[[f"{i}.1","模拟回复"] for i in range(1,6)],parts=["SG90"])))
+        assert len(ui.studio.ai)==5 and not ui.studio.checked
+        from src.ui.files_dialog import LocalInventory, FilesDialog, MAIN
+        ui.studio.inventory=LocalInventory.from_scan(Path("synthetic"),dict(items=[
+            dict(title=MAIN,status="candidate",evidence=["sample/Project.hex"])]))
+        dialog=FilesDialog(ui.studio)
+        dialog.close()
+        assert "Project.hex" in ui.studio.local_clue("4.2")
+        ui.studio.inventory=None
+        print("Studio inventory PASS (synthetic names only)")
+        print("Studio desktop pet PASS; offline snapshot; voice variants; web AI preview; simulated advice")
+        ui.studio.leave("coach")
+        assert ui.tabs.select() == str(ui.coach), "coach navigation failed"
+        assert ui.context_kind == "coach" and not ui.url_intake.pending
+        ui.coach.advance(3)
+        ui.coach.advance(0)
+        assert ui.coach.book.key == "black"
+        ui.coach.ask_here()
+        assert ui.tabs.select() == str(ui.help) and ui.help.run is None
+        assert "写入工具" in ui.help.draft.get("1.0", "end-1c")
+        ui.return_from_help()
+        assert ui.tabs.select() == str(ui.coach)
+        ui.coach.back()
+        ui.coach.back()
+        assert ui.coach.book.key == "start"
+        ui.go("url")
+        assert ui.tabs.select() == str(ui.url_intake)
+        assert ui.visible_tabs() == ("复刻陪练","项目向导","本地资料","AI 助手"), ui.visible_tabs()
+        assert ui.context_kind=="url" and ui.url_intake.job is None and not ui.url_intake.pending
+        assert ui.guide.active.route=="url"
+        assert ui.url_intake.primary_mode=="read" and "网址" in ui.url_intake.intro_hint.get()
+        assert ui.url_intake.read["text"]=="读取项目" and not ui.url_intake.advanced
+        ui.go("environment")
+        assert ui.tabs.select()==str(ui.environment) and "开发环境" in ui.visible_tabs()
+        ui.go("help")
+        assert tuple(ui.help.tabs.tab(t,"text") for t in ui.help.tabs.tabs()) == (
+            "网页 AI（无需密钥）","软件内 AI（自填密钥）","Codex / OpenCode（MCP）")
+        assert ui.back_button["text"]=="返回上一步"
+        ui.return_from_help()
+        assert ui.tabs.select()==str(ui.environment)
+        assert ui.jump_to_url()=="break"
+        assert ui.visible_tabs()==("复刻陪练","项目向导","本地资料","AI 助手")
         if ui.use_public:
             assert ui.checklist.folder is None, "public demo loaded private materials"
         if ui.demo_available:
@@ -500,9 +784,20 @@ def main():
         assert ui.tabs.select() == str(url) and url.job is None
         url.analyzer = lambda link, *, pasted_text=None: {
             "title": "合成网页条目（界面测试，不联网）", "source_status": "snapshot",
+            "source_url": "https://github.com/example/board",
             "public_excerpt": "作者说明：V2.0 必须下载对应原理图、PCB工程。提取码：x123",
-            "items": [{"title": "可复刻资料", "priority": "required",
-                       "url": "https://example.com/material", "note": "只测展示"}],
+            "items": [
+                {"title": "同版物料清单 BOM", "priority": "required", "url": "https://example.com/material",
+                 "note": "实际下单前先核对板版。"},
+                {"title": "同版固件资料", "priority": "required",
+                 "url": "https://github.com/example/board/releases/download/v2.0/app.bin",
+                 "action_url": "https://github.com/example/board/releases/download/v2.0/app.bin",
+                 "access_kind": "direct_artifact", "authorship": "linked_by_source"},
+                {"title": "视频教程", "priority": "optional",
+                 "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                 "action_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                 "access_kind": "tutorial", "authorship": "linked_by_source"}
+            ],
             "next_action": "自行确认项目版本后下载。",
         }
         url.url.set("https://example.com/project")
@@ -512,7 +807,45 @@ def main():
         while url.pending and time.monotonic() < cutoff:
             win.update()
             time.sleep(.025)
-        assert len(url.table.get_children()) == 1 and "本地版本快照" in url.head.get()
+        assert len(url.table.get_children()) == 3 and "本地版本快照" in url.head.get()
+        assert not url.advanced and 1<=len(url.visible_result_actions)<=3
+        assert {"tutorial","direct_artifact"}<={x.action.kind for x in url.visible_result_actions}
+        url.toggle_advanced()
+        assert url.advanced
+        guide = url.wizard
+        assert url.results.select() == str(guide)
+        assert tuple(guide.nav.get_children()) == ("material", "download", "tutorial", "verify", "flash")
+        assert guide.selected == "material" and guide.current_action[0] == "copy_checklist"
+        copied = []
+        guide.copy_into = copied.append
+        guide.perform()
+        assert copied and "物料清单" in copied[-1]
+        guide.nav.selection_set("flash")
+        guide.pick()
+        assert "资料不足" in guide.head.get() and guide.current_action[0] == "flash_preflight"
+        guide.nav.selection_set("tutorial")
+        guide.pick()
+        assert guide.selected_link and guide.selected_link.kind == "tutorial"
+        assert guide.current_action[0] == "open_selected"
+        assert url.rows[1].action.kind == "direct_artifact"
+        assert url.begin_ai_review(), "cannot open in-app evidence preview"
+        assert ui.tabs.select() == str(ui.help) and ui.help.run is None
+        from queue import SimpleQueue
+        staged = ui.help.evidence_review
+        chosen = next(item["id"] for item in staged["evidence"] if item["category"] == "download")
+        queue = SimpleQueue()
+        queue.put((True, {"model": "mock", "text": json.dumps({
+            "materials": [], "downloads": [{"evidence_id": chosen, "priority": "first"}],
+            "tutorials": [], "next_actions": [{"action": "locate_release", "evidence_ids": [chosen]}],
+        })}))
+        delivery = {"stamp": ui.help.stamp, "evidence_review": staged, "queue": queue, "start": time.monotonic()}
+        ui.help.run = delivery
+        ui.help._poll(delivery)
+        assert ui.help.review_result["downloads"][0]["evidence_id"] == chosen
+        assert "来源核验" in ui.help.answer.get("1.0", "end-1c")
+        assert ui.back_button["text"]=="返回项目向导"
+        ui.return_from_help()
+        assert ui.tabs.select()==str(url)
         assert url.link.get() == "https://example.com/material"
         assert not url.preview_ai.instate(["disabled"])
         review = url.open_excerpt_draft()
@@ -524,6 +857,11 @@ def main():
         url.url.set("https://example.com/another")
         assert not url.table.get_children() and not url.link.get()
         assert url.preview_ai.instate(["disabled"])
+        assert guide.selected == "material" and guide.current_action[0] == "sources"
+        opened = []
+        guide.on_sources = lambda: opened.append("author")
+        guide.perform()
+        assert opened == ["author"]
         url.url.set("")
         assert not url.paste.instate(["disabled"]) and url.read.instate(["disabled"])
         dialog = url.paste_dialog()
@@ -540,8 +878,12 @@ def main():
             time.sleep(.025)
         assert url.current and url.current["source_status"] == "pasted", url.head.get()
         assert len(url.rows) >= 2 and any(row.source for row in url.rows), url.rows
-        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; URL pane=offline snapshot/render/reset; "
-              "multi-source=offline/no URL/editable draft; public excerpt=editable/redacted/reset; simulated rows=2; "
+        print(f"Tk {win.tk.call('info','patchlevel')} smoke PASS; startup=studio/link/five stages/coach/black screen/AI draft/project URL/no URL jobs; "
+              "navigation=visible AI/back/advanced; AI paths=web/in-app/MCP; "
+              "progressive=one action/details on demand; URL pane=offline snapshot/render/reset; "
+              "multi-source=offline/no URL/editable draft; public excerpt=editable/redacted/reset; "
+              "five-step=BOM action/fallback/no flash; actionable-links=attachment/tutorial; "
+              "in-app AI=staged/validated/visible; simulated rows=2; "
               f"packages={len(ui.names)}; material rows={len(ui.checklist.rows)}; F04={f04}")
     finally:
         ui.close()
