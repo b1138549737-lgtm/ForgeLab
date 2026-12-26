@@ -367,7 +367,12 @@ class Bridge:
             paths=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=True)
             if not paths:return dict(cancel=True)
             if len(paths)>4:return dict(error='一次最多选择四个文件')
-            r=review([(Path(p).name,read_local_bytes(p)) for p in paths],self.state.get('url',''))
+            files=[(Path(p).name,read_local_bytes(p)) for p in paths]
+            if any(Path(name).suffix.lower()=='.json' for name,_ in files):
+                from src.eda.standard63 import combine
+                r=combine(files)
+            else:
+                r=review(files,self.state.get('url',''))
             if self.state.get('id')!=number:return dict(error='项目已切换')
             return r
         except ValueError as e:
@@ -1364,11 +1369,11 @@ def launch(proof=None):
         page=page.replace(at49,(here/'flow55.js').read_text('utf8')+'\n'+at49,1)
         page=page.replace('REPLICA   /   54','FORGELAB   /   55')
     if __import__('os').environ.get('FL56')=='1':
-        page=page.replace('</style>',(here/'workspace56.css').read_text('utf8')+'</style>',1)
-        page=page.replace('FORGELAB   /   55','开源硬件复刻助手')
-        page=page.replace("window.mount55?.(body,btn,open,tools39)","window.mount55?.(body,btn,open,tools39);window.panel56?.(body,btn)")
+        page=page.replace('</style>',(here/'workspace56.css').read_text('utf8')+(here/'guide63.css').read_text('utf8')+'</style>',1)
+        page=page.replace('FORGELAB   /   55','复刻向导 · 0.3.0 预览')
+        page=page.replace("window.mount55?.(body,btn,open,tools39)","window.mount55?.(body,btn,open,tools39);window.panel56?.(body,btn);window.guide63?.mount(body,rail,btn,tools39,open,details,connect,board,foot)")
         page=page.replace('async function home46(){','async function home46(){return library56()} async function legacyHome46(){',1)
-        page=page.replace(at49,(here/'workspace56.js').read_text('utf8')+'\n'+at49+'setup56();',1)
+        page=page.replace(at49,(here/'guide63.js').read_text('utf8')+'\n'+(here/'workspace56.js').read_text('utf8')+'\n'+at49+'setup56();',1)
     win=webview.create_window("ForgeLab   /   开源硬件复刻助手" if __import__('os').environ.get('FL55')=='1' else "ForgeLab   /   复刻向导 54" if __import__("os").environ.get("FL54")=="1" else "ForgeLab   /   复刻向导 53" if __import__('os').environ.get('FL53')=='1' else "ForgeLab   /   复刻向导 52" if __import__('os').environ.get('FL52')=='1' else "ForgeLab   /   复刻向导 51" if __import__('os').environ.get('FL51')=='1' else "ForgeLab   /   复刻向导 50" if __import__('os').environ.get('FL50')=='1' else "ForgeLab   /   复刻向导 49" if __import__('os').environ.get('FL49')=='1' else (("ForgeLab   /   复刻向导 48" if __import__('os').environ.get('FL48')=='1' else "ForgeLab   /   复刻向导 47") if __import__('os').environ.get('FL47')=='1' else "ForgeLab   /   复刻向导 46") if studio46 else "ForgeLab   /   硬件复刻工作室",html=page,js_api=api,width=1190,height=790,
         min_size=(880,610),background_color="#f5f6fa",text_select=True)
     api._main=win

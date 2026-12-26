@@ -29,7 +29,7 @@ SCRIPT = r"""(()=>{
   if(row)add(row);
   for(const a of root.querySelectorAll('a[href]')){
    if(!a.getClientRects().length||a.closest(skip))continue;
-   if(['www.bilibili.com','m.bilibili.com','bilibili.com'].includes(a.hostname)&&/^\/video\/(BV[A-Za-z0-9]{10}|av\d+)\/?$/.test(a.pathname))bili.add('https://www.bilibili.com'+a.pathname+'?p='+(Number(a.searchParams.get('p'))||1))
+   if(['www.bilibili.com','m.bilibili.com','bilibili.com'].includes(a.hostname)&&/^\/video\/(BV[A-Za-z0-9]{10}|av\d+)\/?$/.test(a.pathname))bili.add('https://www.bilibili.com'+a.pathname+'?p='+(Number(new URL(a.href).searchParams.get('p'))||1))
    const m=a.href.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)(?:[/?#]|$)/);
    if(m)links.add('https://github.com/'+m[1])
    else if(/^https?:$/.test(a.protocol))external.add(a.hostname+' · '+a.innerText.trim().slice(0,70))
