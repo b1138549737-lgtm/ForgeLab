@@ -4,6 +4,15 @@ import tkinter as tk
 from tkinter import ttk
 
 
+def window_fit(screen_width, screen_height):
+    """Fit the client to Tk's logical screen extent, leaving room for chrome/taskbar."""
+    available_w=max(1,screen_width-24)
+    available_h=max(1,screen_height-100)
+    width=min(1080,available_w)
+    height=min(760,available_h)
+    return (width,height),(min(710,width),min(520,height))
+
+
 @dataclass(frozen=True)
 class Guidance:
     button: str
@@ -16,8 +25,9 @@ class Guidance:
 def recommend(*, context="materials", has_folder=False, scan_state="idle", report=None):
     """One recommendation, no synthesis of a new evidence verdict."""
     if context == "url":
-        return Guidance("打开链接清单", "url", "先确定要下载哪些资料",
-                        "粘贴任意公开 HTTPS 项目页链接，再点生成。登录区或附件不自动读取；也可粘贴可见说明。", "链接清单")
+        return Guidance("返回项目向导","url","先从公开项目网址开始",
+                        "读取后按采购、下载、教程、AI 核验、烧录准备逐步走。"
+                        "网址受限时可手动粘贴作者说明。","项目向导")
     if context == "demo":
         report = report or {}
         overall = report.get("overall")

@@ -1,0 +1,61 @@
+#settings{max-width:min(510px,85vw);padding:26px}
+#settings select,#settings input{width:100%;border-radius:9px;padding:10px;border:1px solid #bed1db;margin:7px 0;box-sizing:border-box}
+#settings button{margin:4px}
+body{background:#f3f6f9;color:#152938;font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}
+header{background:#fff;border-bottom:1px solid #dde6e9;box-shadow:none}
+header #classic,header #espEntry,header #edaEntry{display:none!important}
+main{max-width:1280px;margin:auto}
+main .hero{background:linear-gradient(112deg,#102431,#123f47);color:white;border:0;border-radius:18px;box-shadow:none}
+.hero .eyebrow{color:#8cebd5;letter-spacing:2px}
+.hero svg{filter:hue-rotate(-65deg)}
+#introSteps article,.evidenceCard,#wizard{box-shadow:none}
+button.primary,#go{background:#087566;color:#fff;border-color:#087566}
+button.primary:hover,#go:hover{background:#05584f}
+.kit46{border:1px solid #bddbd7;background:#f5fbf9;border-radius:12px;padding:13px;margin:12px 0}
+.kit46 summary{color:#09665e;cursor:pointer;font-weight:600}
+.kit46 textarea{box-sizing:border-box;border-radius:9px;border:1px solid #bddbd7;background:white;width:100%;min-height:88px;padding:10px;display:block;margin:9px 0;font:inherit}
+.kit46 input{max-width:100%;margin:6px;width:auto}
+.kit46 input[type=checkbox]{width:18px;height:18px;accent-color:#087566}
+.kit46 button{white-space:normal;margin:3px}
+.kit46 img{object-fit:contain}
+dialog{border-radius:16px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.map46{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:5px;margin:14px 0}
+.map46 button{background:white;border:1px solid #dbe4e7;color:#21374a;line-height:1.5;padding:8px 2px;border-radius:9px;font-size:13px}
+.map46 small{display:block;color:#14786c;font-size:12px}
+.map46 [data-kind="待补"] small,.gap46{color:#925d1a}
+.map46 button[aria-current]{background:#e1f5f1;border-color:#087566}
+.gap46{border-left:3px solid #d59642;background:#fff8e9;padding:10px 14px}
+#wizard .rail{align-self:start;position:sticky;top:12px;border:1px solid #e0e7ed}
+#wizard .lessonCard{border:1px solid #dce5ec;box-shadow:0 4px 18px #14233d06}
+@media(max-width:960px){#wizard .rail{position:static}}
+
+body:not(.home) #recent46,#recent46:empty{display:none}
+#recent46{margin:24px 0}
+.recentGrid46{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:12px 0}
+.recentItem46{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:white;text-align:left;padding:18px;color:#153349;border:1px solid #dae5e9;border-radius:14px;white-space:normal;min-width:0}
+.recentItem46:hover{border-color:#148978;background:#f7fffc}
+.recentItem46 strong{line-height:1.45;min-height:46px;font-size:16px;overflow-wrap:anywhere}
+.recentItem46 progress{height:5px;width:100%;accent-color:#0c8575}
+.recentItem46 .row{color:#107667;letter-spacing:1.6px}
+.home main>.hero{min-height:214px;padding:30px 4%}
+.home main>.hero>svg{height:185px}
+.home #introSteps article{font-size:13px;padding:14px 18px;border:0;border-left:3px solid #b3d8d4;background:#eaf1f4;border-radius:0 10px 10px 0}
+.home #introSteps strong{font-size:14px}
+.home #save,.home #restore{display:none!important}
+
+.board47{background:white;padding:14px;border-radius:12px;margin:10px 0}.board47 small{display:block}.board47 details{max-height:270px;overflow:auto;overflow-wrap:anywhere}
+
+.media48 select,.media48 input:not([type=number]){display:block;width:98%;font:inherit;padding:9px;margin:10px 0;border-radius:8px;border:1px solid #c9d9de}
+.media48 img{display:block;max-height:290px;max-width:100%;border-radius:8px;margin:8px auto}
+.media48 img[hidden]{display:none}
+.media48[aria-busy=true]{opacity:.75;pointer-events:none}
+
+.watch48{width:min(880px,90vw);height:88vh;overflow:auto;padding:18px;background:#f5faf9}
+.watch48>button{float:right}
+.watch48 textarea{width:100%;height:110px;font:inherit}
+.media48{min-width:0;overflow-wrap:anywhere}
+.media48 button{margin:5px}
+.media48 small{display:block}
+.media48 select{max-width:100%}

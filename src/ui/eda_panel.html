@@ -1,0 +1,85 @@
+<dialog id=edaDlg style="width:min(1170px,96vw);max-height:92vh;overflow:auto"><div class=row><h2 class=grow>嘉立创专业版 · 工程直读</h2><button onclick="document.getElementById('edaDlg').close()">返回工作台</button></div>
+<p>请从原页打开设计图，另存到本地，用桌面专业版打开副本，选中目标 PCB。看到铜线和焊盘后再识别当前板。核对工程名与板名，再点读取。读取期间请保持标签页不变。</p>
+<div class=row><select id=edaSession style="max-width:360px"></select><button id=edaProbe>识别当前板</button><button id=edaRun class=primary disabled>读取 BOM、坐标与制板包</button></div>
+<p id=edaInfo></p><div id=edaResults hidden><div class=row><button class=primary id=edaReal>读取焊盘并打开教练</button><button id=getbom>保存 BOM</button><button id=getpositions>保存贴片坐标</button><button id=getgerber>保存 Gerber</button></div><p id=edaLayers></p><section id=edaTrue hidden>__REAL_PCB__</section><section id=edaHost>__EDA_MAP__</section></div></dialog>
+<script>
+(()=>{
+let token='',target=null
+const e=id=>document.getElementById(id),msg=t=>e('edaInfo').textContent=t
+const reset=()=>{token='';target=null;e('edaRun').disabled=true;e('edaResults').hidden=true}
+window.resetEDA=reset
+window.bindPublicBoard=r=>{
+ token=r.token;target=r.target
+ for(const k of ['bom','positions','gerber'])e('get'+k).disabled=!r.available.includes(k)
+ e('edaSession').replaceChildren();e('edaRun').disabled=true;e('edaResults').hidden=false
+ e('edaReal').disabled=true
+ e('edaTrue').hidden=!r.board;e('edaHost').hidden=!!r.board
+ e('edaLayers').textContent=r.label
+ msg([r.board?.outlineWarning,r.gap||'已从公开工程直接导出，未核对制造参数。'].filter(Boolean).join(' '))
+ if(r.board){forgePCB([r.board]);window.linkPCB(target.title+' / '+target.board,r.board)}
+ else if(r.points.length)loadBoards([{name:target.board,points:r.points}]);else e('edaHost').hidden=true
+}
+window.resumeEDA=()=>{if(token&&target&&!e('edaResults').hidden)e('edaDlg').showModal();else e('edaEntry').click()}
+e('edaEntry').onclick=async()=>{
+ if(typeof linkedBoard!=='undefined'&&linkedBoard){
+  if(!confirm('重新选择工程会清空本次焊接进度。继续？'))return
+  clearBoard();journey()
+ }
+ reset();e('edaDlg').showModal();msg('检测专业版会话…')
+ let r=await pywebview.api.eda_scan()
+ e('edaSession').replaceChildren(...(r.items||[]).map(i=>new Option(i.title+' · '+i.version,i.id)))
+ msg(r.error||(r.items?.length?'请选中对应窗口并识别当前板。':'未检测到会话，请在专业版打开 PCB。'))
+}
+e('edaSession').onchange=reset
+e('edaProbe').onclick=async()=>{
+ reset();const sid=e('edaSession').value;if(!sid)return
+ msg('核对当前工程…');let r=await pywebview.api.eda_identify(sid)
+ if(r.choice&&sid===e('edaSession').value){
+  if(!confirm('没有活动 PCB。打开 '+r.choice.title+' 中唯一的板 '+r.choice.board+' 吗？')){msg('未打开，请手动选中 PCB。');return}
+  r=await pywebview.api.eda_identify(sid,true)
+ }
+ if(sid!==e('edaSession').value)return
+ if(r.error){msg(r.error);return}
+ target=r.target;msg(target.title+' / '+target.board+' · 工程含 '+target.boards.join('、')+' · 原理图页 '+target.pages.join('、'))
+ e('edaRun').disabled=false
+}
+e('edaRun').onclick=async()=>{
+ if(!target)return
+ const selected=target;e('edaRun').disabled=true;e('edaResults').hidden=true;msg('正在导出 '+selected.board+'，请保持 PCB 选中…')
+ let r=await pywebview.api.eda_export(e('edaSession').value,selected.uuid)
+ if(target!==selected)return
+ e('edaRun').disabled=false
+ if(r.error){msg(r.error);return}
+ for(const k of ['bom','positions','gerber'])e('get'+k).disabled=false
+ e('edaReal').disabled=false;e('edaTrue').hidden=true;token=r.token;e('edaResults').hidden=false
+ msg(target.title+' / '+target.board+' · BOM '+(r.bom.length-1)+' 组 · 坐标 '+r.points.length+' 项 · 原理图唯一命中 '+r.points.filter(p=>p.sheet?.includes(' / ')).length+' 项')
+ e('edaLayers').textContent='层名线索 · '+r.layers.map(x=>x[1].join('、')).join(' / ')+'。未核实制造参数。'
+ e('edaHost').hidden=!r.points.length
+ if(r.points.length)loadBoards([{name:target.board,points:r.points}])
+ else msg('坐标表头未识别，请保存后核查。')
+}
+window.saveArtifact=k=>pywebview.api.eda_save(token,k)
+for(const k of ['bom','positions','gerber'])e('get'+k).onclick=async()=>msg(await window.saveArtifact(k))
+e('edaReal').onclick=async()=>{
+ if(data.groups&&!confirm('当前项目 · '+data.title+'\n本地工程 · '+target.title+' / '+target.board+'\n请人工核对版本。确认这是该项目的板，并重新开始单板复核？'))return
+ const requested=token
+ e('edaReal').disabled=true
+ msg('正在从专业版读取图层和器件焊盘，请不要切换标签…')
+ try{
+ const r=await pywebview.api.eda_geometry(token)
+ if(requested!==token)return
+ if(r.error){msg(r.error);return}
+ try{
+  const pics=await pywebview.api.part_pictures(r.board.lines.map(l=>l.code).filter(c=>c&&!Object.hasOwn(partSources,c)))
+  if(requested!==token)return
+  Object.assign(partSources,pics)
+ }catch{if(requested!==token)return}
+ e('edaTrue').hidden=false;e('edaHost').hidden=true
+ forgePCB([r.board])
+ window.linkPCB(target.title+' / '+r.board.name,r.board)
+ msg(r.board.outlineWarning||target.title+' / '+r.board.name+' · 官方图层与器件焊盘已对齐。')
+ }finally{e('edaReal').disabled=false}
+}
+window.edaAsk=i=>pywebview.api.eda_hint(token,i,secret)
+})()
+</script>

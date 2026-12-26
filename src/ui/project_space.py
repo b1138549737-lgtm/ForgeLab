@@ -1,0 +1,146 @@
+"""Encrypted local project snapshots. Never serialize the live bridge or hardware sessions."""
+import base64
+import json
+import os
+import secrets
+import sqlite3
+import threading
+import time
+import zlib
+from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+from src.agent_lab.app_snapshot import protect
+
+FIELDS=('context45','source_calls','schematic_nets','relay_pads','purchase_nets','packages','fw_blobs','fw_plan','board_index','board_rows','selection_notes','blocks','conditions','pics')
+LIMIT=180*1024*1024
+
+def encode(value):
+    def binary(item):
+        if isinstance(item,bytes):return {'$fl_bytes':base64.b64encode(item).decode('ascii')}
+        raise TypeError(type(item).__name__)
+    raw=json.dumps(value,default=binary,ensure_ascii=False,allow_nan=False).encode()
+    if len(raw)>LIMIT:raise ValueError('size')
+    return protect(zlib.compress(raw,2))
+
+def decode(blob):
+    def binary(obj):
+        if list(obj)==['$fl_bytes']:return base64.b64decode(obj['$fl_bytes'],validate=True)
+        return obj
+    d=zlib.decompressobj()
+    raw=d.decompress(protect(blob,True),LIMIT+1)
+    if not d.eof or len(raw)>LIMIT:raise ValueError('data')
+    return json.loads(raw,object_hook=binary)
+
+def local_path():
+    return Path(os.environ['LOCALAPPDATA'])/'ForgeLab'/'workspaces-v1.sqlite3'
+
+def partial_rows(batch):
+    from src.eda.public_board import bom_rows
+    result={}
+    for tag,(_,files,points,_,summary,_,_) in (batch[1] if batch else {}).items():
+        if 'bom' in files and ('gerber' not in files or not points):
+            try:result[tag]=bom_rows(summary)
+            except (KeyError,ValueError,TypeError):continue
+    return result
+
+def capture(bridge):
+    state=bridge.state
+    source=getattr(bridge,'_snapshot',None)
+    lib=source[1] if source else None
+    assets={k:getattr(lib,k) for k in FIELDS if hasattr(lib,k)}
+    batch=getattr(bridge,'_active_export',None)
+    # Drop old session tokens. They are regenerated when the local snapshot opens.
+    boards={k:v[1:] for k,v in batch[1].items()} if batch else {}
+    return dict(state=state,assets=assets,boards=boards,decision=getattr(bridge,'_decision',{}))
+
+def hydrate(bridge,record,ui):
+    item=record['state']
+    state=dict(item,id=bridge.state['id']+1,busy=False)
+    if 'kit' in ui:state['kit']=ui['kit']
+    lib=SimpleNamespace(**record['assets'])
+    if state.get('kit'):
+        from src.agent_lab.keypad import layout
+        state['kit']=dict(state['kit'],keyboard=layout(lib))
+    boards={k:(secrets.token_hex(12),*v) for k,v in record['boards'].items()}
+    batch=(secrets.token_hex(12),boards) if boards else None
+    lib.partial_bom_rows=partial_rows(batch)
+    state['partialMaterials']=lib.partial_bom_rows
+    bridge._active_export=batch
+    bridge._decision=record['decision']
+    bridge._offline_project=True
+    bridge._packs=getattr(lib,'packages',{})
+    bridge._study=lib if getattr(lib,'blocks',None) else None
+    bridge._allowed_pics=set()
+    bridge._snapshot=(state['title'],lib,'','') if record['assets'] else None
+    bridge._eda_data=bridge._export_identity=bridge._photo=None
+    bridge.stopper=threading.Event()
+    bridge.state=state
+    return dict(data=state,pictures=getattr(lib,'pics',{}),ui=ui)
+
+def validate(ui):
+    if not isinstance(ui,dict) or any(type(ui.get(k))!=int or not 0<=ui[k]<=n for k,n in [('pos',6),('verified',7),('stage',5)]):
+        raise ValueError('step')
+    if not isinstance(ui.get('notes'),list) or len(ui['notes'])>7:raise ValueError('notes')
+    if not isinstance(ui.get('done'),list) or not isinstance(ui.get('seq'),int):raise ValueError('done')
+    if len(json.dumps(ui,ensure_ascii=False))>4000000:raise ValueError('large')
+
+class Projects:
+    def __init__(self,path=None):
+        self.path=path
+        self.lock=threading.RLock()
+        self.current=None
+
+    def connect(self):
+        path=self.path or local_path()
+        path.parent.mkdir(parents=True,exist_ok=True)
+        db=sqlite3.connect(path,timeout=6)
+        db.execute('CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY,stamp INTEGER,seq INTEGER,summary BLOB,ui BLOB,assets BLOB)')
+        return db
+
+    def listing(self):
+        with self.lock,closing(self.connect()) as db:
+            rows=[]
+            for key,stamp,meta in db.execute('SELECT id,stamp,summary FROM projects ORDER BY stamp DESC'):
+                try:
+                    rows.append(dict(decode(meta),key=key,date=time.strftime('%m-%d %H:%M',time.localtime(stamp/1e9))))
+                except Exception:rows.append(dict(key=key,title='本机无法解密的项目',date='',pos=0,verified=0))
+            return rows
+
+    def save(self,bridge,number,key,ui):
+        with self.lock:
+            state=bridge.state
+            if state['busy'] or not state.get('groups') or state['id']!=number:raise ValueError('stale')
+            validate(ui)
+            ui=dict(ui,kit=state.get('kit'))
+            variant=(ui.get('cart') or {}).get('variant40')
+            meta=encode(dict(title=state['title'],url=state['url'],pos=ui['pos'],verified=ui['verified'],
+                             hasBoard=bool(state.get('hasBoard')),hasEvidence=bool(((ui.get('cart') or {}).get('material46') or {}).get('evidence')),variant=variant if variant in ('M412','F421') else ''))
+            small=encode(ui)
+            stamp=time.time_ns()
+            with closing(self.connect()) as db,db:
+                if not key:
+                    key=secrets.token_hex(16)
+                    assets=encode(capture(bridge))
+                    if bridge.state is not state:raise ValueError('changed')
+                    db.execute('INSERT INTO projects VALUES(?,?,?,?,?,?)',(key,stamp,ui['seq'],meta,small,assets))
+                    self.current=(key,number)
+                else:
+                    if self.current!=(key,number):raise ValueError('wrong')
+                    cur=db.execute('UPDATE projects SET stamp=?,seq=?,summary=?,ui=? WHERE id=? AND seq<?',
+                                   (stamp,ui['seq'],meta,small,key,ui['seq']))
+                    if cur.rowcount!=1:raise ValueError('stale')
+            return key
+
+    def open(self,bridge,key):
+        with self.lock,closing(self.connect()) as db:
+            if bridge.state.get('busy'):raise ValueError('busy')
+            row=db.execute('SELECT assets,ui FROM projects WHERE id=?',(key,)).fetchone()
+            if not row:raise ValueError('missing')
+            ui=decode(row[1])
+            validate(ui)
+            result=hydrate(bridge,decode(row[0]),ui)
+            self.current=(key,result['data']['id'])
+            db.execute('UPDATE projects SET stamp=? WHERE id=?',(time.time_ns(),key))
+            db.commit()
+            return result

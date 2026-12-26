@@ -3,10 +3,19 @@ import tkinter as tk
 from tkinter import ttk
 import unittest
 
-from src.ui.workbench import GuidePane, recommend
+from src.ui.workbench import GuidePane, recommend, window_fit
 
 
 class WorkbenchGuideTests(unittest.TestCase):
+    def test_window_fit_keeps_chrome_room_in_compact_desktop(self):
+        for display in ((800,600),(1366,768),(1920,1080),(2560,1440)):
+            size,minimum=window_fit(*display)
+            with self.subTest(display=display):
+                for current,limit,lo,margin in zip(size,display,minimum,(24,100)):
+                    self.assertLessEqual(current+margin,limit)
+                    self.assertLessEqual(lo,current)
+        self.assertEqual(window_fit(1920,1080),((1080,760),(710,520)))
+
     def test_latest_import_state_controls_only_primary_recommendation(self):
         self.assertEqual(recommend().route, "choose")
         waiting = recommend(has_folder=True, scan_state="selection")

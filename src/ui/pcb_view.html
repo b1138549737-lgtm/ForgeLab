@@ -1,0 +1,331 @@
+<style>
+#forgepcb{font:14px/1.55 "Microsoft YaHei UI",sans-serif;color:#17314a;background:#eff3f6;padding:18px;border-radius:18px;max-width:1560px;margin:auto}
+#forgepcb *{box-sizing:border-box}#forgepcb button,#forgepcb input,#forgepcb select{font:inherit;color:inherit;background:white;border:1px solid #dbe3eb;border-radius:9px;padding:7px 12px;cursor:pointer;width:auto}
+#forgepcb button:hover,#forgepcb .sel{background:#125856!important;color:white!important}#forgepcb h2,#forgepcb h3{margin:0}#forgepcb h2{font-size:21px}#forgepcb .line{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0}
+#forgepcb .tag{font-size:12px;letter-spacing:1px;color:#60768c}#forgepcb .work{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:12px}
+#forgepcb .paper{padding:15px;background:#fff;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+#forgepcb .art{position:relative;border-radius:14px;overflow:hidden;background-color:#0b1d2a;background-image:radial-gradient(#203646 1px,transparent 1px);background-size:18px 18px}
+#forgepcb svg{width:100%;height:clamp(395px,52vh,600px);display:block;touch-action:none;cursor:grab}
+#forgepcb #flabel{position:absolute;left:13px;top:11px;color:#ffdd7a;background:#071822dd;padding:4px 10px;border-radius:7px;pointer-events:none;font:600 14px Consolas}
+#forgepcb .legend{position:absolute;bottom:6px;left:15px;color:#ccdde8;font-size:12px;pointer-events:none}
+#forgepcb .pad{cursor:pointer}#forgepcb .pad:hover{fill:white!important}
+#forgepcb .list{max-height:210px;overflow:auto;display:flex;flex-wrap:wrap;gap:6px}
+#forgepcb .list button{padding:6px 10px;font-size:13px}
+#forgepcb .note{background:#ebf7f4;border-radius:10px;padding:11px;color:#185b52;margin:10px 0}
+#forgepcb .warn{color:#845313;background:#fff5de;border-radius:8px;padding:9px;font-size:13px}
+#forgepcb table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+#forgepcb th,#forgepcb td{padding:7px;border-bottom:1px solid #edf0f3}#forgepcb th{position:sticky;top:0;background:#f4f7fa}
+#forgepcb .tab{max-height:380px;overflow:auto}#forgepcb tr.active{background:#fff3d3}
+#forgepcb .strong{font-size:25px;font-weight:bold}#forgepcb .spread{margin-left:auto}
+@media(max-width:850px){#forgepcb .work{grid-template-columns:1fr}#forgepcb{padding:9px}}
+#forgepcb #freviewbox{width:min(830px,92vw);max-height:90vh;overflow:auto;background:white;color:#193249;border:0;padding:22px;border-radius:17px}
+#freviewbox::backdrop{background:#081d32b8}#freviewbox img{width:100%;min-width:0;height:225px;background:#edf2f7;object-fit:contain;border-radius:10px}
+#freviewbox #foutcome{white-space:pre-line}#forgepcb #freview{background:#115b65;color:white}#forgepcb #fsendpic:disabled{opacity:.45;cursor:not-allowed}
+#forgepcb #flesson{padding-left:22px}#flesson li{padding:3px 0}#flesson li::marker{color:#128679;font-weight:bold}
+#forgepcb .work{grid-template-columns:minmax(0,1fr) minmax(305px,32%)}#forgepcb .work>.paper{max-height:760px;overflow:auto}
+@media(max-width:850px){#forgepcb .work{grid-template-columns:1fr}}
+</style>
+<section id=forgepcb>
+<div class=line><h2>焊盘导航</h2><span class=tag>工程直读 · 断电核对</span><select id=fboard class=spread aria-label="板件"></select><span id=fcount></span></div>
+<div class=line><button id=ftop>正面 T</button><button id=fbot>背面 B</button><button id=fmirror>水平镜像</button><button id=fzoom>放大所选</button><button id=ffit>整板</button><button id=fsilk>丝印</button><button id=ftrace>铜层</button><button id=fparts class=spread>整机用量 ↓</button></div>
+<div class=warn>开始前断电并断开电池，固定板件，使用排烟和护目措施。先在废板练习；方向、选装范围或工艺不确定时暂停。</div>
+<dialog id=freviewbox><h3>焊点外观复核</h3><p id=fcaption></p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div>目标焊盘示意<img id=fdesign alt="局部设计图"></div><div>待检照片<img id=factual alt="请选择照片"></div></div>
+<p>冷却后拍摄。让位号和周边元件同框，光线均匀，焦点落在焊脚上。侧面可补拍。遮挡、底部焊点和电气连接无法仅靠照片判定。</p>
+<input id=ffilepic type=file accept="image/jpeg,image/png"><p>确认后发送上面两张预览、板名、位号、板面和焊盘数给 OpenCode Go · DeepSeek V4.1 Flash。不会自动标为已复核。</p>
+<div class=line><button id=fcancelpic>关闭并清除预览</button><button id=fsendpic class=sel disabled>确认发送两图</button></div>
+<div id=foutcome class=note></div></dialog>
+<div class=work>
+<div><div id=fgroup21></div><div id=fpathStatus></div><div class=art><svg id=fsvg xmlns="http://www.w3.org/2000/svg" aria-label="PCB 焊盘分布"></svg><span id=flabel></span><div class=legend>黄色高亮所选焊盘　·　滚轮缩放　·　拖动平移</div></div>
+<div class=paper style="margin-top:12px"><div class=line><b>位号索引</b><input id=ffind placeholder="搜索位号、封装或型号" style="max-width:225px"><span id=fmatch class=tag></span></div><div id=flist class=list></div></div></div>
+<div class=paper><div class=tag id=fstage></div><div class=strong id=fref></div><div id=fside></div><p id=fmaterial></p><div id=fextra class=warn></div><h3 style="margin-top:10px">这一步怎么做</h3><ol id=flesson></ol><button id=freview>选择照片 · 检查焊点</button><div class=note id=fadvice></div><small id=fai></small><div class=line><button id=fcheck class=sel>本项已复核</button><button id=fnext>下一项 →</button><button id=fask>问 AI</button></div><div id=fguide class=tag>按建议顺序核对，先确认选装项。未核对实物与原理图前不要上电。</div></div>
+</div>
+<div class=paper style="margin-top:12px" id=fbom><div class=line><h3>整机物料试算</h3><span class=tag>每台板数 × 单板数量 · 点位号回到板图</span></div><div id=fqty class=line></div>
+<p id=fdesc class=warn></p><div class=tab><table><thead><tr><th>板件 / 位号</th><th>规格 / 型号</th><th>封装</th><th>单板</th><th>本批</th><th>待定 / 选装</th></tr></thead><tbody id=frows></tbody></table></div><p id=ftotal></p></div>
+</section>
+<script>
+(()=>{
+const $=id=>document.getElementById('f'+id),el=(tag,s)=>{let e=document.createElement(tag);e.textContent=s;return e}
+const svg=(tag,obj,parent)=>{let e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(let [k,v] of Object.entries(obj))e.setAttribute(k,v);parent.append(e);return e}
+const names=['选配与测试点','低矮阻容','芯片','接口','机械件']
+let boards=[],b,idx=0,part,layer=1,mirror=false,silk=true,copper=true,marked=new Set(),qty=[],machines=1,scope,fit,panning=null,skips=new Set()
+const key=p=>idx+'-'+p.ref
+const order=()=>[...b.points].sort((a,b)=>a.stage-b.stage||a.ref.localeCompare(b.ref,'en',{numeric:true}))
+function viewport(v){scope=v;$('svg').setAttribute('viewBox',v.join(' '))}
+function center(){
+ let x=part.pads.map(p=>p[2]*(mirror?-1:1)),y=part.pads.map(p=>-p[3])
+ let w=Math.max(...x)-Math.min(...x)+20,h=Math.max(...y)-Math.min(...y)+20
+ viewport([(Math.min(...x)+Math.max(...x)-w)/2,(Math.min(...y)+Math.max(...y)-h)/2,w,h])
+}
+function draw(reset=true){
+ let root=$('svg');root.replaceChildren()
+ let g=svg('g',{transform:'scale('+(mirror?-1:1)+' -1)'},root)
+ let edge=svg('path',{d:b.border,fill:b.outlineWarning?'none':'#105145',stroke:'#91c7ad','stroke-width':.55},g)
+ let {x,y,width:w,height:h}=edge.getBBox()
+ fit=[(mirror?-x-w:x)-8,-y-h-8,w+16,h+16]
+ if(reset)viewport(fit)
+ function paint(n,col){
+  const paths=new Map()
+  for(const [size,d] of b.layers[n]||[]){
+   if(size<0)svg('path',{d,fill:col,'fill-rule':'evenodd'},g)
+   else paths.set(size,(paths.get(size)||'')+d)
+  }
+  for(let [size,d] of paths)svg('path',{d,fill:'none',stroke:col,'stroke-width':Math.max(.1,size),'stroke-linecap':'round','stroke-linejoin':'round'},g)
+ }
+ if(copper)paint(layer,'#19705a')
+ if(silk)paint(layer+2,'#d5e9d9')
+ paint(12,'#091c26')
+ for(const p of [...b.points].sort((u,v)=>Number(u===part)-Number(v===part))){
+  for(const [pin,l,x,y,type,w,h,a,hole] of p.pads){
+   if(l!==12&&l!==layer)continue
+   let selected=p===part,group=svg('g',{transform:'translate('+x+' '+y+') rotate('+a+')'},g)
+   const inPath=pathEnds.some(([r,n])=>r===p.ref&&String(pin)===n)
+   if(pathEnds.length?inPath:functionRefs.has(p.ref))svg('rect',{x:-w/2-.6,y:-h/2-.6,width:w+1.2,height:h+1.2,stroke:'#00ffff',fill:'none','stroke-width':.32,'pointer-events':'none','data-function':p.ref},group)
+   if(selected)svg('rect',{x:-w/2-1,y:-h/2-1,width:w+2,height:h+2,rx:.65,fill:'#ffca4955',stroke:'#ffe779','stroke-width':.38,'pointer-events':'none'},group)
+   let pad=svg('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:type==='RECT'?0:Math.min(w,h)/2,fill:pathEnds.length?(inPath?'#ffdf55':'#9a937e'):selected?'#ffdd37':functionRefs.has(p.ref)?'#00ffff':marked.has(key(p))?'#5bd3bf':'#dbab72',class:'pad','data-ref':p.ref},group)
+   svg('title',{},pad).textContent=p.ref+' · '+pin
+   pad.onclick=()=>pick(p,false)
+   if(hole){let a=hole[1]/10,b=(hole[2]||hole[1])/10;svg('rect',{x:-a/2,y:-b/2,width:a,height:b,rx:Math.min(a,b)/2,fill:'#071822','pointer-events':'none'},group)}
+  }
+ }
+ if(pathEnds.length){
+  const nodes=[]
+  for(const [ref,n] of pathEnds){
+   const p=b.points.find(p=>p.ref===ref)
+   const hit=p?.pads.find(x=>String(x[0])===n&&(x[1]===layer||x[1]===12))
+   if(hit)nodes.push([hit[2],hit[3],ref+'.'+n])
+  }
+  const attr={'pointer-events':'none','vector-effect':'non-scaling-stroke'}
+  if(nodes.length){
+   const [cx,cy]=nodes[0]
+   for(const [x,y,label] of nodes){
+    if(x!==cx||y!==cy)svg('line',{...attr,x1:cx,y1:cy,x2:x,y2:y,stroke:'#fff58c','stroke-width':2,'stroke-dasharray':'5 4'},g)
+    svg('circle',{...attr,cx:x,cy:y,r:1.25,fill:'none',stroke:'#00ffff','stroke-width':2,'data-node':label},g)
+   }
+  }
+  $('pathStatus').textContent='本面可见 '+nodes.length+' / '+pathEnds.length+' 个端点 · '+nodes.map(n=>n[2]).join('、')+'。缺失时切换板面或核对焊盘编号。'
+ }
+ for(const [id,active] of [['top',layer===1],['bot',layer===2],['mirror',mirror],['trace',copper],['silk',silk]])$(id).classList.toggle('sel',active)
+ const hot=part.pads.filter(p=>p[1]===layer||p[1]===12)
+ if(hot.length){
+ const xs=hot.map(p=>p[2]),ys=hot.map(p=>p[3]),r=Math.max(4,...hot.map(p=>Math.max(p[5],p[6])/2))+1.5
+ svg('rect',{x:Math.min(...xs)-r,y:Math.min(...ys)-r,width:Math.max(...xs)-Math.min(...xs)+2*r,height:Math.max(...ys)-Math.min(...ys)+2*r,rx:2,fill:'none',stroke:'#ffeb57','vector-effect':'non-scaling-stroke','stroke-width':2.2,'stroke-dasharray':'6 3','pointer-events':'none'},g)
+ }
+ let count=part.pads.filter(p=>p[1]===layer||p[1]===12).length
+ $('label').textContent=part.ref+'  /  '+(layer===1?'TOP':'BOTTOM')+(mirror?' · 镜像':'')+'  /  '+count+' 焊盘'+(count?'':' · 请切换板面')
+}
+function buttons(){
+ let term=$('find').value.trim().toLowerCase(),a=order().filter(p=>(p.ref+' '+p.bom).toLowerCase().includes(term))
+ $('list').replaceChildren();$('match').textContent=a.length+' 个'
+ for(const p of a){let btn=el('button',(marked.has(key(p))?'✓ ':'')+p.ref)
+ btn.title=p.bom;btn.className=p===part?'sel':'';btn.onclick=()=>pick(p);$('list').append(btn)}
+}
+function lesson(p){
+ const pair=['用镊子夹住两端以外的部位。先给一端焊盘上少量锡，加热该端并将元件平放对中。','撤开烙铁，待固定端冷却再松镊子。焊另一端，最后复查固定端。','两端居中、贴平；检查是否立碑、偏移或连到邻件。']
+ let tips
+ if(p.missingBom)tips=['坐标表有此位号，BOM 未列。先保留为空，不按邻件推断安装。','核对原理图、选配说明及作者版本。不要补买或补焊。','确认留空要求后再记录复核结果。']
+ else if(/^TP\d/.test(p.ref))tips=['先查原理图，确认是否只是测试焊盘。','没有明确安装要求就保留测试面，不要为了凑齐数量而加锡或装件。','核对相邻焊盘没有被锡遮盖。']
+ else if(/ESP32|WIFIM|QFN|BGA|LGA/i.test(p.bom+' '+p.detail)||p.pads.length>35)tips=['有底部或密集焊盘。先按封装资料确认一脚、底部焊盘和钢网方案。','自焊先用练习板验证工艺，缺少设备时请有经验的人协助。新手不要仅焊外缘后认定完成。','放大检查可见边缘的偏移和锡桥；底部焊点需专门检查，照片不能验收。']
+ else if(p.ref.startsWith('OLED'))tips=['先核对排线接点、屏幕位置和外壳间隙；确认是裸排线焊接还是插接。','如为裸排线，按屏厂工艺定位并固定，避免拉扯或让热量传到屏体。工艺不明请暂停。','沿排线拍摄整排触点，检查每根线与焊盘对齐，无折伤和可见跨接。']
+ else if(p.ref.startsWith('MX'))tips=['先干装核实轴体、热插拔座与键帽的关系，区分安装面和焊盘层。','确认需要焊的是座还是轴。若为贴片座，贴平后固定一端，核对插孔再焊另一端。不要焊死可插拔轴。','核对座体平贴、插孔无锡、两侧焊片均贴合。']
+ else if(/^(USB|FPC)/.test(p.ref)||/TYPE-?C/i.test(p.bom))tips=['核对接口朝向、排线触点面和开口位置。排线先取下，干装检查遮挡。','确认焊脚可达后固定一处定位脚，复查整排对齐再焊可见引脚和固定脚。不可达的底部焊端需按器件工艺贴装。','放大检查每对相邻焊脚，区分结构固定脚。补拍侧面检查翘起，勿让锡进入锁扣。']
+ else if(p.pads.some(a=>a[1]===12))tips=['从实物安装面试插，先确认脚距、垂直度及外壳高度。','固定器件后从焊接面焊一个定位脚，冷却复查是否歪斜，再逐脚完成。','检查焊锡同时润湿孔环与引脚，邻脚之间没有可见锡桥。']
+ else if(p.pads.length===2)tips=[(/^(LED|D)/.test(p.ref)?'先对照数据手册和丝印核对极性。':'核实料袋规格与封装。')+pair[0],...pair.slice(1)]
+ else if(p.pads.length>1)tips=['先对照器件资料核对一脚或定位标记，逐排对准。','若全部为可见贴片脚，先固定一脚，检查对边，再固定另一侧并逐脚完成。发现底部焊盘请核实回流方案。','放大检查引脚错位、翘起和连锡；不要只看顶面。']
+ else tips=['核实原图中的器件类型与贴装要求。','确认封装工艺后再操作。','资料不足，暂停并向作者核实。']
+ const nets=Object.values(p.netNames||{})
+ if(nets.includes('VDD')&&(nets.includes('VBUS')||nets.includes('3V3'))&&/0Ω/.test(p.detail)){
+  const others=b.points.filter(q=>q!==p&&/0Ω/.test(q.detail)&&Object.values(q.netNames||{}).includes('VDD')&&Object.values(q.netNames||{}).includes(nets.includes('VBUS')?'3V3':'VBUS'))
+  if(others.length)tips=['电源选择待核 · '+p.ref+' 连接 '+nets.join(' 与 '), '不要与 '+others.map(q=>q.ref).join('、')+' 同时安装，否则两路电源将相连。',p.missingBom?'本版 BOM 未列这个位置，先留空。':'本版 BOM 列出此位号，仍需核实供电方案及另一位置留空。']
+ }
+ const list=$('lesson');list.replaceChildren()
+ for(const s of tips)list.append(el('li',s))
+}
+function localImage(){
+ const c=document.createElement('canvas');c.width=920;c.height=610
+ const g=c.getContext('2d');g.fillStyle='#0b1d2a';g.fillRect(0,0,c.width,c.height)
+ const [x,y,w,h]=scope,s=Math.min(c.width/w,c.height/h)
+ g.translate(c.width/2-(x+w/2)*s,c.height/2-(y+h/2)*s);g.scale(s,s)
+ function paint(node){
+  g.save()
+  const transform=node.transform.baseVal.consolidate()?.matrix
+  if(transform)g.transform(transform.a,transform.b,transform.c,transform.d,transform.e,transform.f)
+  if(node.tagName==='g'){for(let n of node.children)paint(n)}
+  else if(node.tagName==='rect'||node.tagName==='path'){
+   let a=k=>node.getAttribute(k)
+   let path=new Path2D(a('d')||'')
+   if(node.tagName==='rect')path.roundRect(+a('x'),+a('y'),+a('width'),+a('height'),+a('rx'))
+   if(a('fill')&&a('fill')!=='none'){g.fillStyle=a('fill');g.fill(path,a('fill-rule')||'nonzero')}
+   if(a('stroke')){g.strokeStyle=a('stroke');g.lineWidth=a('vector-effect')?2/s:+a('stroke-width');g.stroke(path)}
+  }
+  g.restore()
+ }
+ paint($('svg').firstElementChild)
+ return c.toDataURL('image/jpeg',.91)
+}
+let generation=0
+function wipe(){generation++;$('filepic').value='';$('actual').removeAttribute('src');$('design').removeAttribute('src');$('sendpic').disabled=true;$('outcome').textContent=''}
+$('review').onclick=()=>{
+ wipe()
+ if(!part.pads.some(p=>p[1]===12||p[1]===layer))pick(part)
+ center()
+ $('caption').textContent=b.name+' / '+part.ref+' · '+(layer===1?'正面 T':'背面 B')+(mirror?' · 镜像':'')+' · '+part.pads.length+' 个设计焊盘'
+ $('design').src=localImage()
+ $('reviewbox').showModal()
+}
+$('cancelpic').onclick=()=>$('reviewbox').close()
+$('reviewbox').onclose=wipe
+$('filepic').onchange=async()=>{
+ const id=++generation,file=$('filepic').files[0]
+ $('actual').removeAttribute('src');$('sendpic').disabled=true;$('outcome').textContent=''
+ if(!file)return
+ try{
+  if(!['image/png','image/jpeg'].includes(file.type)||file.size>8388608)throw Error()
+  const pic=await createImageBitmap(file,{imageOrientation:'from-image'})
+  if(id!==generation){pic.close();return}
+  const c=document.createElement('canvas'),s=Math.min(1,1280/Math.max(pic.width,pic.height))
+  if(Math.min(pic.width,pic.height)<120||pic.width*pic.height>24000000){pic.close();throw Error()}
+  c.width=Math.round(pic.width*s);c.height=Math.round(pic.height*s)
+  const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(pic,0,0,c.width,c.height);pic.close()
+  const src=c.toDataURL('image/jpeg',.9)
+  if(src.length>1500000)throw Error()
+  $('actual').src=src
+  $('sendpic').disabled=!window.pywebview?.api?.inspect_joint
+  $('outcome').textContent=$('sendpic').disabled?'离线页面仅支持预览。请双击 3Plus-Coach.cmd 使用 Go。':'请确认图片未包含私人信息。'
+ }catch{$('outcome').textContent='请选择 8 MiB 以内、120 像素以上、不超过 2400 万像素的 JPG 或 PNG。'}
+}
+$('sendpic').onclick=async()=>{
+ const id=generation
+ $('sendpic').disabled=true;$('filepic').disabled=true;$('outcome').textContent='正在比对外观，请保持断电…'
+ try{
+ const reply=await pywebview.api.inspect_joint({board:b.name,ref:part.ref,side:part.side,layer,pads:part.pads.length},$('design').src,$('actual').src)
+ if(id!==generation)return
+ $('outcome').textContent=reply.error||[reply.status,'看到的细节　'+reply.seen,'无法判定　'+reply.unknown,'补拍建议　'+reply.retake].join('\n')
+ }catch{if(id===generation)$('outcome').textContent='请求失败，未判定焊点。'}
+ finally{$('filepic').disabled=false}
+}
+
+function pick(p,auto=true){
+ if(!p)return
+ part=p
+ const face=p.side==='T'?1:2,has=l=>p.pads.some(x=>x[1]===12||x[1]===l)
+ let last=layer
+ if(auto)layer=has(face)?face:p.pads[0][1]
+ if(last!==layer)mirror=false
+ draw(auto);center();buttons();lesson(p)
+ $('stage').textContent='阶段 '+(p.stage+1)+' / 5　'+(p.stage===2?'半导体器件':names[p.stage])
+ $('ref').textContent=p.ref
+ $('side').textContent='贴片表 '+p.side+'　·　'+(p.sheet||'图页待核')
+ $('material').textContent=p.bom
+ $('extra').textContent=!has(face)?'注意：器件标记面与焊盘层不同。干装确认后再决定顺序。':p.pads.some(a=>a[1]===12)?'含通孔焊盘。检查孔位、装入面和机械干涉。':p.stage===0?'先确认这是可装器件还是测试点。':'核对原理图和实物标记。不要据高亮推断极性。'
+ $('advice').textContent=(b.steps?.[p.ref.startsWith('OLED')?'芯片':names[p.stage]]?'AI · '+b.steps[p.ref.startsWith('OLED')?'芯片':names[p.stage]]:'')||'先核实选配、位号和封装，完成后目视复查是否错位、漏装或连锡。'
+ const guide = /^TP4054/.test(p.bom)?'请核对充电芯片具体型号和作者装配要求，不能仅凭型号判断可否省略。':/^FPC/.test(p.ref)?'先核对排线触点面与锁扣方向。安装屏幕前，检查连接器焊点是否仍可见。':/^OLED/.test(p.ref)?'显示板需重复核对每块实物。先干装检查排线、轴体与外壳空间，不凭屏幕外形猜排线方向。':/^MX/.test(p.ref)?'先核实按键轴与键帽、外壳的间隙。核对板面后再决定装配次序。':p.stage===0?'测试点通常不等于待购买的元器件。请查看原理图标记。':'建议次序以可操作空间为准。先对照原理图和实物标记，再检查是否遮挡其他焊盘。'
+ $('guide').textContent=guide
+ $('ai').textContent=p.note?'AI 待核 · '+p.note:''
+ $('ask').hidden=!window.edaAsk||p.bom.startsWith('物料行无法')
+ $('check').textContent=marked.has(key(p))?'撤销复核':'本项已复核'
+ $('count').textContent=b.points.filter(p=>marked.has(key(p))).length+' / '+b.points.length+' 单板复核'
+ for(let row of $('rows').children)row.classList.toggle('active',row.dataset.id===String(idx)&&row.refs.includes(p.ref))
+}
+function board(i,ref){
+ clearFunction();idx=i;b=boards[i];$('board').value=i;mirror=false;$('find').value=''
+ pick(b.points.find(p=>p.ref===ref)||order()[0])
+}
+function calc(){
+ let total=0,hold=0
+ for(let row of $('rows').children){
+  const n=row.num*qty[Number(row.dataset.id)]*machines
+  row.cells[4].textContent=n
+  if(skips.has(row.rowKey))hold+=n;else total+=n
+ }
+ $('total').textContent='按物料行计算 '+total+' 个 · 另有 '+hold+' 个待确认。未含损耗、外壳、线材和表外配件。各板独立列出，不能据此直接下单。'
+}
+function bom(){
+ $('qty').replaceChildren();$('rows').replaceChildren()
+ function counter(label,value,min,change){
+  let v=el('input','');v.type='number';v.min=min;v.max=99;v.value=value;v.style.width='78px'
+  v.onchange=()=>{v.value=Math.max(min,Math.min(99,Math.floor(+v.value||0)));change(+v.value);calc()}
+  $('qty').append(el('span',label),v)
+ }
+ counter('整机台数',machines,1,n=>machines=n)
+ boards.forEach((bb,i)=>{
+  counter(bb.name,qty[i],0,n=>qty[i]=n)
+  bb.lines.forEach((line,j)=>{
+   let tr=el('tr',''),cell=el('td','')
+   tr.dataset.id=i;tr.refs=line.refs;tr.num=line.qty;tr.rowKey=i+'-'+j
+   cell.append(el('small',bb.name+' '))
+   for(let ref of line.refs){let btn=el('button',ref);btn.disabled=!bb.points.some(p=>p.ref===ref)
+    btn.onclick=()=>{board(i,ref);center();$('svg').scrollIntoView({block:'center'})};cell.append(btn)}
+   let check=el('input','');check.type='checkbox';check.style.width='auto'
+   check.checked=line.refs.some(r=>/^TP\d/.test(r))||!line.model||line.refs.length!==line.qty
+   if(check.checked)skips.add(tr.rowKey)
+   check.onchange=()=>{if(check.checked)skips.add(tr.rowKey);else skips.delete(tr.rowKey);calc()}
+   let end=el('td','');end.append(check)
+   tr.append(cell,el('td',[line.spec,line.model,line.code].filter(Boolean).join(' · ')),el('td',line.pkg||'—'),el('td',line.qty),el('td',''),end)
+   $('rows').append(tr)
+  })
+ })
+ calc()
+}
+$('find').oninput=buttons
+$('board').onchange=()=>board(+$('board').value)
+for(let [id,l] of [['top',1],['bot',2]])$(id).onclick=()=>{layer=l;mirror=false;draw()}
+$('mirror').onclick=()=>{mirror=!mirror;draw()}
+$('trace').onclick=()=>{copper=!copper;draw(false)}
+$('silk').onclick=()=>{silk=!silk;draw(false)}
+$('zoom').onclick=()=>{if(!part.pads.some(p=>p[1]===12||p[1]===layer))pick(part);center()}
+$('fit').onclick=()=>viewport(fit)
+$('parts').onclick=()=>$('bom').scrollIntoView({behavior:'smooth'})
+$('check').onclick=()=>{if(marked.has(key(part)))marked.delete(key(part));else marked.add(key(part));pick(part,false);window.dispatchEvent(new Event('pcb-progress'))}
+$('next').onclick=()=>{let a=order(),i=a.indexOf(part),next=a.slice(i+1).concat(a.slice(0,i+1)).find(p=>!marked.has(key(p)));if(next){$('find').value='';pick(next)}else $('count').textContent='当前板件已复核，请核查其余实物板'}
+$('ask').onclick=async()=>{let p=part;if(confirm('向 Go 发送此位号的板面、封装、型号和规格？')){let reply=await window.edaAsk(p.index);if(part===p)$('ai').textContent=reply}}
+const root=$('svg'),point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(root.getScreenCTM().inverse())
+root.addEventListener('wheel',e=>{if(!scope)return;e.preventDefault();let {x,y}=point(e),s=e.deltaY>0?1.2:1/1.2
+ if(scope[2]*s<5||scope[2]*s>fit[2]*2)return
+ viewport([x+(scope[0]-x)*s,y+(scope[1]-y)*s,scope[2]*s,scope[3]*s])},{passive:false})
+root.onpointerdown=e=>{if(e.target.classList.contains('pad'))return;root.setPointerCapture(e.pointerId);panning=point(e)}
+root.onpointermove=e=>{if(panning){let p=point(e);viewport([scope[0]+panning.x-p.x,scope[1]+panning.y-p.y,scope[2],scope[3]])}}
+root.onlostpointercapture=root.onpointerup=()=>panning=null
+let pathEnds=[],functionRefs=new Set()
+document.getElementById('edaDlg').addEventListener('close',()=>{
+ if(functionRefs.size&&!document.getElementById('edaDlg').open){clearFunction();draw(false)}
+})
+function clearFunction(){
+ pathEnds=[];$('pathStatus').textContent='';functionRefs.clear();$('group21').replaceChildren()
+}
+window.focusFunction=(name,refs,lesson,ends=[])=>{
+ const pts=b?.points.filter(p=>refs.includes(p.ref)&&p.pads?.length)||[]
+ if(!pts.length)return
+ const dialog=document.getElementById('edaDlg')
+ if(!dialog.open)dialog.showModal()
+ clearFunction()
+ pathEnds=ends;functionRefs=new Set(pts.map(p=>p.ref))
+ const bar=$('group21')
+ bar.append(el('strong','AI 推测 · '+name+'　点击位号切换板面　'))
+ for(const p of pts){
+  const button=el('button',p.ref+' · '+(p.side==='T'?'正':'背'))
+  button.onclick=()=>pick(p,true);bar.append(button)
+ }
+ const close=el('button','清除分组')
+ close.onclick=()=>{clearFunction();draw(true)}
+ const back=el('button','返回功能讲解')
+ back.onclick=()=>dialog.close()
+ bar.append(close,back,el('p',lesson+(ends.length?'':' 青色轮廓为本组，黄色为当前器件。')))
+ pick(pts[0],true);viewport(fit)
+ $('svg').scrollIntoView({block:'center'})
+}
+window.focusPart=ref=>{clearFunction();const p=b.points.find(row=>row.ref===ref);if(p){pick(p,true);$('ref').scrollIntoView({block:'nearest'})}}
+window.clearPCBMarks=()=>{marked.clear();skips.clear()}
+window.pcbChecks=()=>Array.from(marked)
+window.setPCBChecks=items=>{
+ marked=new Set(b.points.map(key).filter(x=>items.includes(x)))
+ if(part)pick(part,false)
+}
+window.forgePCB=items=>{
+ boards=items;marked.clear();skips.clear();machines=1;qty=items.map(bb=>bb.qty||1)
+ $('board').replaceChildren(...boards.map((bb,i)=>new Option(bb.name,i)))
+ $('desc').textContent=items.length===2?'3Plus 试算默认 1 主板 + 3 显示板。作者提示显示板备三份。测试点、充电选配候选与缺型号项请逐项核实。':'当前只载入一块 PCB 设计，整机还需核对其他板件。测试点、选配及缺型号项请先核实。'
+ bom();board(0);viewport(fit)
+}
+})()
+</script>

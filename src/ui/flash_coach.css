@@ -1,0 +1,9 @@
+.fc{border:1px solid #c9dfdb;background:#f7fcfb;border-radius:16px;padding:18px;display:grid;gap:12px;min-width:0;color:#163e41;overflow-wrap:anywhere}
+.fc h3,.fc p{margin:0}.fc p{line-height:1.65}.fc small{color:#496575}
+.fc .fcTabs,.fc .fcBar{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.fc .fcTabs button{flex:1;white-space:nowrap}
+.fc .fcTabs .current{background:#125d61;color:white;border-color:#125d61}
+.fc .fcPane{display:grid;gap:10px}.fc .fcLine{background:white;border:1px solid #deebe9;border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fc .fcLine input[type=checkbox]{width:18px;height:18px;accent-color:#125d61}.fc .fcLine input[type=text]{width:130px;font-family:Consolas,monospace}
+.fc .fcAlert{background:#fff3d8;color:#79400c;padding:10px;border-radius:8px}
+.fc .fcResult{font-weight:600;color:#135456;white-space:pre-line}.fc textarea{width:100%;min-height:80px}.fc details{border-top:1px solid #d0e3df;padding-top:10px}
+.fc summary{cursor:pointer;font-weight:650}.fc .eimg{max-height:260px;max-width:100%;object-fit:contain}

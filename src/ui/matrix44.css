@@ -1,0 +1,40 @@
+.lamp44{width:min(944px,96vw);max-height:94vh;padding:20px 22px;color:#1d3743;border:none;border-radius:20px;overflow:auto;background:#f8fafb;box-shadow:0 20px 60px #002c4040}
+.lamp44::backdrop{background:rgba(10,32,43,.45)}
+.lamp44 header{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:0 0 8px}
+.lamp44 h2{margin:0;font-size:21px;line-height:1.35}
+.lamp44 p{font-size:14px;line-height:1.58;margin:6px 0}
+.lamp44 small{display:block;font-size:12px;line-height:1.65;color:#526778}
+.lamp44 .lampStatus{background:#e2f3ec;border-radius:10px;color:#0c6858;font-size:13px;padding:10px 12px;margin-bottom:14px}
+.lampGrid{display:grid;grid-template-columns:minmax(0,1.36fr) minmax(250px,1fr);gap:16px;align-items:start}
+.lampView,.lampSide{min-width:0}
+.lampDrawing{padding:4px 7px 5px;border-radius:16px;background:#102632}
+.lampDrawing svg{display:block;margin:auto;width:min(100%,55vh);height:auto}
+.lampDrawing text{font:600 11px system-ui;fill:#9dbdc9;pointer-events:none}
+.lampDrawing .ref44{font:600 11px "Segoe UI",sans-serif;fill:#f9fcfd}
+.lampDrawing .tile44{fill:#153a46;stroke:#27505b}
+.lampDrawing .pad44{fill:#75acb3}.lampDrawing .pinOne{fill:#e3cc93}
+.lampDrawing .shield44{fill:#112a38}
+.lampDrawing .recorded .tile44{fill:#6a452b;stroke:#e6a455}
+.lampDrawing .lit .tile44{fill:#127b6a;stroke:#8affdc;stroke-width:2}
+.lampDrawing .cell44[role=button]{cursor:pointer;outline:none}
+.lampDrawing .cell44[role=button]:hover .tile44,.lampDrawing .cell44[role=button]:focus-visible .tile44{stroke:white;stroke-width:2}
+.lampLegend{display:flex;gap:9px;flex-wrap:wrap;font-size:12px;color:#617681;padding:7px 2px}
+.lampLegend .amber{color:#8d4e12}.lampLegend .aqua{color:#126555}
+.lampControl,.lampInfo{border:1px solid #dce6eb;border-radius:14px;padding:13px 15px;background:white}
+.lampControl:not([hidden]){margin-bottom:12px}.lampControl b,.lampInfo b{font-size:15px}
+.lampFields,.lampButtons{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.lamp44 button{font-size:13px;margin:0;padding:8px 12px;min-height:34px}
+.lamp44 button:disabled{opacity:.58}
+.lampFields label{flex:1 1 56px;font-size:12px;color:#3f5b68}
+.lampFields select{display:block;width:100%;color:#143b42;border-radius:8px;border:1px solid #c5d6df;margin-top:4px;background:#fff;padding:7px 4px;font-size:14px}
+.lamp44 .lampNote{font-size:13px;color:#40616e;line-height:1.55}
+.lamp44 .lampNet{color:#0b6559;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.lampInfo p{overflow-wrap:anywhere;font-size:13px}
+@media(max-width:710px){.lamp44{padding:14px}.lampGrid{grid-template-columns:minmax(0,1fr)}.lampDrawing svg{width:min(100%,370px)}}
+.lamp44 button[aria-pressed=true]{background:#0c6858;color:#fff;border-color:#0c6858}
+.lamp44 .lampControl button[data-lamp-action=keep],.lamp44 .lampControl button[data-lamp-action=recall]{margin:6px 6px 0 0}
+.lamp44 button:focus-visible{outline:3px solid #3288a3;outline-offset:2px}
+.lampHow{margin-top:8px;font-size:13px;line-height:1.6}
+.lampHow summary{cursor:pointer;color:#096958;font-weight:600}
+.lampHow ol{padding-left:20px;margin:8px 0 0}
+.lampHow li+li{margin-top:4px}

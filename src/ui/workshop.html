@@ -1,0 +1,1037 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data:; base-uri 'none';form-action 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.65 "Microsoft YaHei UI",sans-serif;background:#f5f6fa;color:#19213d}button,input,textarea{font:inherit;color:inherit}button{border:0;background:transparent;cursor:pointer;border-radius:10px;padding:9px 14px;font-weight:600}button:hover{background:#e8ebf6}button:disabled{opacity:.45}header,.row{display:flex;align-items:center;gap:12px}header{height:68px;background:white;padding:0 4%;border-bottom:1px solid #e5e9f2}strong{font:750 22px "Segoe UI"}small,.muted{color:#646e87;font-size:13px}.grow{flex:1}main{max-width:1230px;margin:24px auto;padding:0 4%}.hero{border-radius:21px;padding:30px 34px;background:linear-gradient(115deg,#171e41,#293367 65%,#413982);color:white;position:relative;overflow:hidden}.hero svg{position:absolute;right:4%;top:0;height:100%}.eyebrow{font:700 11px Consolas;letter-spacing:2px;color:#9ef2dd}h1{font-size:28px;margin:8px 0;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hero p{color:#d5daff;margin:0 0 22px}.search{background:white;border-radius:13px;padding:6px;display:flex;width:77%;position:relative;gap:6px}.search input{border:none;outline:none;color:#151e43;padding:0 14px;flex:1;min-width:0}.primary{background:#5a50de;color:white;padding:11px 21px}.primary:hover{background:#4236c1}.panel{background:white;border:1px solid #e3e6f1;border-radius:17px;padding:22px}.cols{display:grid;grid-template-columns:234px minmax(0,1fr);gap:18px}.section{margin:14px 0}.nav button{display:flex;width:100%;align-items:center;gap:11px;text-align:left;margin:5px 0;padding:13px 10px}.nav button.active{background:#eeedff;color:#493ec5}.num{font:600 13px Consolas;border-radius:8px;background:#f1f3f8;padding:7px}.active .num{background:#5a50de;color:white}h2{margin:0;font-size:20px}progress{accent-color:#5145d5;width:100%;height:9px}article{padding:16px 0;border-top:1px solid #e8eaf2}article label{display:flex;align-items:flex-start;gap:12px;cursor:pointer;font-weight:600;overflow-wrap:anywhere}input[type=checkbox]{accent-color:#594bdc;width:18px;height:18px;flex:none}input:checked+span{text-decoration:line-through;color:#8991aa}details{margin:6px 0 0 34px;color:#67738c;font-size:13px;overflow-wrap:anywhere}summary{cursor:pointer}details p{white-space:pre-wrap}.chip{color:#086653;background:#e1f7ef;padding:3px 9px;border-radius:7px;font-size:12px;white-space:nowrap}dialog{border:0;border-radius:18px;padding:28px;color:#19213d;width:500px}dialog::backdrop{background:#13193770}dialog input,textarea{width:100%;border:1px solid #cad0e1;border-radius:9px;padding:11px;margin:12px 0}textarea{height:185px}#msg{overflow-wrap:anywhere;flex:1}#logs{white-space:pre-wrap;overflow-wrap:anywhere}.busy{color:#5145d5}.nav{align-self:start;padding:17px}.empty{padding:36px 0;color:#69708b}.link{color:#5145d5}#next{float:right}button:focus-visible,.search:focus-within{outline:2px solid #8d83fc}
+.bomwrap{overflow:auto;max-height:310px;border:1px solid #dde4ec;border-radius:10px}.bomwrap table{border-collapse:collapse;white-space:nowrap;font-size:13px;width:100%}.bomwrap td,.bomwrap th{padding:7px 11px;text-align:left;border-bottom:1px solid #edf1f7}.bomwrap th{position:sticky;top:0;background:#edf3fa;color:#345}.bomwrap tr:hover{background:#f1faf8}
+.matches{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}.matches button,.usage{color:#285495;background:#eff5ff;font-size:12px;padding:5px 10px}.pending{border-left:4px solid #dc932e}.located td{background:#fff1bd}
+.photos{display:flex;gap:9px;overflow:auto;padding:8px 0}.photos label{flex:none;padding:5px;border-radius:10px;background:#eff3fa}.photos img{width:116px;height:74px;object-fit:contain;display:block;cursor:zoom-in}.photos input{width:auto}.eimg{max-width:100%;max-height:170px;border-radius:10px;cursor:zoom-in;display:block;margin:8px 0}#photozoom{width:min(93vw,1160px)}#photozoom img{max-width:100%;max-height:75vh;display:block;margin:auto}#qaout{white-space:pre-wrap;overflow-wrap:anywhere}.focusstep{outline:2px solid #4677dc}
+[hidden]{display:none!important}
+.guided main>.cols,.guided #guide,.guided .hero svg,.guided .hero .search,.guided #sub,.guided .hero .eyebrow,.guided #quick,.guided #plus,.guided #readpage,.guided #portal{display:none}
+.guided main>.hero{min-height:0;height:auto;padding:13px 22px;background:#222d48;border-radius:14px}
+.guided .hero h1{font-size:18px;margin:0;max-width:100%;overflow-wrap:anywhere}
+#wizard{display:grid;grid-template-columns:205px minmax(0,1fr);gap:18px;align-items:start;scroll-margin-top:10px}
+#wizard>section,#wizard>aside{background:#fff;padding:22px;border:1px solid #e0e6ef;border-radius:18px;min-width:0}
+#wizard>aside{padding:16px;position:sticky;top:10px}
+#wizard small{color:#52628b;font-weight:600;display:block;margin:4px 0 10px}
+#wizard aside button{display:flex;width:100%;gap:12px;align-items:center;text-align:left;padding:12px 10px;margin:3px 0;color:#53617a}
+#wizard aside span{font:600 13px Consolas,monospace}
+#wizard aside .here{color:#423ac2;background:#eeecff}
+#wizard h2{margin:6px 0;font-size:23px}
+#wizard p{font-size:15px;margin:8px 0 14px;line-height:1.8}
+.evidenceCard{background:#edf7f4;border-left:3px solid #328471;color:#15463f;padding:13px 16px;border-radius:10px;overflow-wrap:anywhere}
+.evidenceCard .bomwrap{margin-top:10px;background:white;max-height:210px}
+.wActions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.wActions button:not(.primary){background:#f1f3f9}
+.wActions button:disabled{opacity:.4;cursor:not-allowed}
+.wStatus{color:#8d5113}
+#wizard textarea{margin:10px 0;height:58px;min-height:48px;width:100%;resize:vertical}
+#wizard summary{cursor:pointer;color:#5147c4;margin:10px 0}
+.guided #switchMode{background:#edeaff;color:#483ab4}
+.costGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px}.costGrid label{display:grid;gap:4px;font-size:13px}.costGrid input,.budgetWrap input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #c9dad7;border-radius:7px;padding:7px;background:white;color:#143936;font:14px system-ui}.budgetWrap input{width:67px}.budgetWrap td:nth-child(7) input{width:93px}.budgetWrap input:invalid,.costGrid input:invalid{background:#ffebdd}.costSummary{background:#153f43;color:#fff;padding:14px 16px;border-radius:10px;margin:12px 0;font-size:15px;line-height:1.9;font-weight:600}.bomwrap.budgetWrap{overflow:auto;max-height:380px}.budgetWrap th{position:sticky;top:0;background:#eff6f5;z-index:1}.budgetWrap td:first-child{position:sticky;left:0;background:white}.budgetWrap td,.budgetWrap th{padding:6px;text-align:left;white-space:nowrap}.budgetWrap td small{display:block;font-weight:400;color:#637376}.budgetWrap table{border-spacing:0;border-collapse:separate;background:white;font-size:13px}.budgetWrap td{border-bottom:1px solid #e3eceb}.spaceRow{display:grid;width:100%;gap:3px;text-align:left;padding:13px;margin:9px 0;background:#f1f6f8;white-space:normal;overflow-wrap:anywhere}.spaceRow small{color:#53677c}.spaceRow:hover{background:#dfeaf8}#spaceHistory{padding:10px 16px;background:#fff;border-radius:12px}#spaceStatus{color:#23695e;font-weight:600}
+body{background:#f1f5f6;color:#142d36}
+main>.hero{background:linear-gradient(110deg,#092e39,#12545a);border-radius:22px;padding:38px 36px}
+.hero .eyebrow{color:#a0ead9;letter-spacing:2px}.hero .search{border-radius:14px;box-shadow:0 8px 24px #01262d30}
+button.primary,#go{background:#08786b;color:white}button.primary:hover,#go:hover{background:#045e56}
+.guided main>.hero{background:#113942}.guided #autoPCB,.guided label:has(#autoPCB){display:none}
+#journey,.readiness{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+#journey article,.readiness>div{padding:16px;background:white;border:1px solid #dae5e6;border-radius:14px;overflow-wrap:anywhere}
+#journey strong,.readiness strong{display:block;color:#076b60;margin-bottom:5px}
+.guided #journey{display:none}
+#wizard .rail .here{background:#d8f4ea;color:#10564f}
+#wizard .rail progress{width:100%;accent-color:#08786b;height:9px}
+#wizard .lessonCard{border:1px solid #dbe6e7;box-shadow:0 6px 22px #153e4808}
+#wizard .readiness .hold{background:#fff6e5;border-color:#efdcb4}
+#wizard .readiness .hold strong{color:#8c4c09}
+#wizard .evidenceCard{background:#f2f7f7}
+#peek .retry{margin:8px 0;color:#075c55;background:#e3f4ef}
+@media(max-width:820px){#journey,.readiness{grid-template-columns:1fr;gap:6px}#journey article,.readiness>div{padding:9px}main>.hero{padding:22px}}
+.shopping .buyLine{display:grid;grid-template-columns:minmax(130px,1fr) 85px 62px 62px 65px;gap:9px;align-items:center;padding:12px 0;border-bottom:1px solid #d1e1df}
+.shopping small{display:block;overflow-wrap:anywhere}.shopping input,.shopping select{width:100%;padding:6px;border:1px solid #ccdcd9;background:white;border-radius:7px}
+.shopping .pending{color:#98550d}.shopping b{overflow-wrap:anywhere}.shopping strong{display:block;color:#06675e}
+@media(max-width:980px){.shopping .buyLine{grid-template-columns:repeat(4,minmax(0,1fr))}.shopping .buyLine>div{grid-column:1/-1}}
+.productSlot:not(:empty){margin-top:8px;background:white;border:1px solid #dce8e8;padding:10px;border-radius:10px;overflow:auto}.productSlot img{float:left;margin:0 12px 5px 0;object-fit:contain}.productSlot button{color:#08695d;font-size:12px;padding:4px 0}
+.fitReview details{border-top:1px solid #cddedb;padding:10px 0;overflow-wrap:anywhere}.fitReview summary{cursor:pointer;font-weight:600;color:#105c54}.fitReview .pending{color:#895014}
+.stepCoach{--accent:#12655d;--tint:#eff9f6;background:var(--tint);border-left:4px solid var(--accent);border-radius:12px;padding:16px 19px;margin:12px 0 16px;overflow-wrap:anywhere}
+.stepCoach[data-level="待核"]{--accent:#86510c;--tint:#fff8eb}
+.stepCoach[data-level="警告"]{--accent:#a33225;--tint:#fff3f0}
+.coachTitle{display:flex;align-items:center;gap:10px;color:var(--accent)}
+.coachTitle b{background:var(--accent);color:white;padding:3px 9px;border-radius:20px;font-size:12px}
+.stepCoach p,.stepCoach .coachAI{font-size:14px;line-height:1.65;margin:7px 0}
+.stepCoach summary{cursor:pointer;font-size:13px;color:#405569}
+.stepCoach details{margin:10px 0 0}
+.coachTask{font-size:16px;font-weight:600;margin:12px 0 4px}
+</style>
+<header><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#09685f"/><path d="M8 24V8H24M9 16H20" stroke="white" stroke-width="4" fill="none"/><circle cx="23" cy="23" r="3" fill="#86f6cf"/></svg><strong>ForgeLab</strong><small>硬件复刻工作室　/　0.2.2</small><div class=grow></div><button id=switchMode hidden>详细清单</button><button id=espEntry>ESP 烧录台</button><button id=edaEntry>EDA 工程</button><button id=classic>经典工具箱</button><button id=config>⚙　AI 设置</button></header>
+<main>
+<section class=hero>
+<svg viewBox="0 0 250 220" fill="none" stroke="#9daaff" stroke-width="1.5">
+<defs><pattern id="grid" patternUnits="userSpaceOnUse" width="16" height="16"><circle cx="3" cy="3" r="1" fill="#fff" stroke="none"/></pattern></defs>
+<rect width="250" height="220" fill="url(#grid)" opacity=".2"/>
+<g transform="translate(120 63) scale(1 .53) rotate(45)">
+<rect x="25" y="25" width="142" height="142" rx="12" fill="#4038aa"/><rect x="-10" y="-10" width="142" height="142" rx="12" fill="#6259da"/><rect x="-45" y="-45" width="142" height="142" rx="12" fill="#263562" stroke="#96f2dd" stroke-width="3"/>
+<path d="M-43 8H90M-43 22H90M-43 38H90M-43 52H90M0 -39V87M14 -39V87M32 -39V87M46 -39V87" stroke="#81e9d1" stroke-width="4"/><rect x="-14" y="-12" width="79" height="76" rx="6" fill="#191f46"/><rect x="0" y="1" width="51" height="50" rx="7" fill="#7366ec"/><circle cx="-30" cy="-30" r="6" fill="#8afcdd"/><circle cx="80" cy="80" r="6" fill="#8afcdd"/></g></svg>
+<div class=eyebrow>FORGELAB　 /　 开源硬件工作区</div><h1 id=title>从一个项目链接开始</h1><p id=sub>贴入立创开源硬件项目链接，按步骤准备你的第一台设备。</p>
+<div class=search><input id=url aria-label="公开项目链接" placeholder="https://oshwhub.com/作者/项目" spellcheck=false><button class=primary id=go disabled>开始分析　→</button></div><small style="display:block;margin:8px 0;font-size:13px;color:inherit">先读图文与附件。工程由你打开，点击确认后才读取 PCB。</small>
+</section>
+<section id="introSteps"><article><strong>01　导入作品</strong>粘贴立创项目网址。先看摘录，再决定是否交给 AI。</article><article><strong>02　备齐资料</strong>先区分标准版与专业版。检查板号、制板包和物料表。</article><article><strong>03　分步复刻</strong>按板核对焊点、程序和运行结果。退出后从本机进度继续。</article></section>
+<div class="row section"><span id=mode class=chip>基础模式</span><span id=msg class=muted>在 AI 设置中启用 Go，调查结果会自动加入清单。</span><button id=portal>打开立创原页 ↗</button><button id=readpage>读取原页和公开附件</button><button id=quick>仅分析文字</button><button id=plus>补充资料</button><button id=save>导出进度</button><button id=restore>继续上次</button></div><details id=sourceReport hidden style="padding:12px;background:#eef6f4;border-radius:12px;overflow-wrap:anywhere;max-height:38vh;overflow:auto"></details>
+<div class="row section"><button id="spaceNew" class="primary">＋ 新项目</button><button id="spaceListBtn">我的复刻项目</button><button id="spaceSave">保存进度</button><small id="spaceStatus" role="status">分析后自动保存到本机</small></div>
+<details id="spaceHistory" hidden></details>
+<dialog id="spaceDialog" style="width:min(620px,90vw)"><div class="row"><h2 class="grow">我的复刻项目</h2><button id="spaceDismiss">关闭</button></div><small>每次分析独立存档。按当前 Windows 账户加密，离线打开不请求 AI。不会恢复设备连接或写入许可。</small><div id="spaceList"></div></dialog>
+<div id=wizard hidden></div><div class=cols><aside class="panel nav"><div class=row><b class=grow>复刻步骤</b><small id=counter></small></div><progress id=progress max=1 value=0></progress><div id=nav></div><button id=evidence>资料读取记录</button></aside>
+<section class=panel><div class=row><h2 class=grow id=step></h2><button id=guide>继续核对</button><button id=ask>追问本步</button><button id=next class=link>下一步　→</button></div><p class=muted id=hint></p><section id=journey hidden style="border-radius:16px;background:#eaf4f2;padding:16px;margin:12px 0;color:#184b49"></section><div id=list></div><div id=logs></div></section></div></main>
+<!--EDA_PANEL--><dialog id=settings><h2>复刻向导 · DeepSeek 官方</h2><p>在项目里点「问复刻助手」。使用本机 Windows 凭据，发送前预览，不会自动调用。点阵项目还可以生成整套七步建议。</p><button onclick="this.parentNode.close()">返回工作区</button><h2>其他功能 · OpenCode Go</h2>DeepSeek V4.1 Flash<input id=key type=password autocomplete=off placeholder="仅本次运行使用，留空关闭 AI"><p>启用后，每次点击生成计划将读取项目、公开仓库和小型附件，并向 Go 发送脱敏公开摘录和补充文字，文字调查最多 20 次请求，勾选识图另用 1 次，每次追问另用 1 次，可能消耗额度。不会下单或操作硬件。</p><button id=stored>使用 Windows 凭据</button><button id=enable class=primary>保存本次设置</button></dialog>
+<dialog id=compare><h2>实物外观对照</h2><p>只对照可见布局，不能判定接线和上电安全。检查隐私，确认后将两张图发给 Go，另用一次请求。</p><div id=pair class=photos></div><p id=difference></p><button id=cancelpair>取消</button><button id=sendpair class=primary>发送这两张图</button></dialog><dialog id=photozoom><button onclick="this.parentNode.close()">关闭大图</button><img id=bigpic></dialog>
+<dialog id=qa aria-labelledby=qatitle><div class=row><h2 class=grow id=qatitle>AI 陪伴</h2><button aria-label="关闭对话" onclick="$('qa').close()">关闭</button></div>
+<div id=qaEvidence hidden></div><div id=qaout aria-live=polite></div>
+<div class=prompts><button>下一步做什么？</button><button>还缺什么？</button><button>怎么确认成功？</button></div>
+<textarea id=question maxlength=240 placeholder="问问这一步"></textarea><small>发送问题、同一步最近两轮有出处的对话与项目摘录给 Go。对话保存在本机，请勿输入隐私信息。</small>
+<div class=row><button id=clearChat>清空本步</button><span class=grow></span><button id=sendq class=primary>发送 ↗</button></div></dialog>
+<dialog id="espDesk" style="width:min(700px,94vw);max-height:88vh;overflow:auto">
+ <div class="fc">
+  <div class="fcBar"><h3>ESP 烧录台</h3><span class="grow"></span><button id="espClose">关闭</button></div>
+  <small>本地运行 · ESP32-S3 / C3 · 不上传设备信息或固件</small>
+  <b>01　识别连接的板子</b>
+  <div class="fcBar"><select id="espPort" aria-label="目标端口"></select><button id="espRefresh">刷新端口</button><button id="espProbe" class="primary">读取芯片与容量</button></div>
+  <small>读取会短暂复位开发板。请确认允许重启并关闭其他串口工具。</small>
+  <div id="espBoard" class="fcResult"></div>
+  <div id="espMismatch" class="fcAlert" hidden></div>
+  <button id="espObserve" disabled>只读验证 S3 示例输出 · 约 6 至 12 秒</button>
+  <small>仅适用于 ForgeLab USB 示例。占用所选端口片刻，不发送串口数据，不展示其他日志。写入后请先重新识别。</small>
+  <progress id="deviceProgress" value="0" max="4" style="width:100%;accent-color:#125d61"></progress>
+  <small id="deviceStage">按实际操作阶段显示进度</small>
+  <b>应用备份与恢复</b>
+  <div class="fcBar"><button disabled id="espBackup">备份当前应用</button><button disabled id="espUpdate">仅更新应用</button><button disabled id="espRestore">预检恢复文件</button></div>
+  <small>只处理单 factory 分区。备份不含 NVS、用户设置或引导程序。仅原 Windows 账户和同一块板、原分区布局可恢复。恢复需另行确认。</small>
+  <details id="monPanel"><summary>USB 串口监视器 · 只读</summary>
+  <div class="fcBar"><select id="monSpeed" aria-label="波特率"><option>115200</option><option>9600</option><option>57600</option><option>230400</option><option>460800</option><option>921600</option></select><button id="monStart">开始监视</button><button id="monStop" disabled>停止并释放</button><button id="monClear">清空</button></div>
+  <small id="monState">保留最近 300 行，不写入磁盘。打开串口可能复位。烧录前先释放端口。</small>
+  <pre id="monLog" style="background:#102530;color:#b4f7da;border-radius:10px;white-space:pre-wrap;max-height:200px;overflow:auto;padding:12px;min-height:72px"></pre>
+  <div class="fcBar"><button id="monLocal">本地排查</button><button id="monGo">请 Go 复核分类</button></div>
+  <div id="monAdvice" role="status"></div></details>
+  <b>02　核对本地固件</b>
+  <div class="fcBar"><button id="espFile" disabled>选择 BIN 或 flasher_args.json</button></div>
+  <small>单个 BIN 只检查。写入仅支持可信的 ESP-IDF 三文件清单，单 factory 分区，地址 0、0x8000、0x10000。网页截图不会直接用作写入参数。</small>
+  <div id="espPlan" style="white-space:pre-wrap"></div>
+  <b>03　人工确认</b>
+  <label class="fcLine"><input id="espConsent" type="checkbox" disabled>已确认程序来源、板版和引脚，重要数据已备份，允许覆盖原程序</label>
+  <button id="espWrite" disabled>查看最终写入确认</button>
+  <p id="espStatus" role="status" class="fcResult"></p>
+ </div>
+</dialog>
+<dialog id=peek style="width:min(720px,90vw)"><h2>核对本次资料</h2><section id="edaHelp" hidden style="padding:14px;background:#eef6f4;border-radius:12px">
+<strong>补齐工程 · 需要你打开 PCB</strong>
+<ol><li>回到立创原页，找到「设计图」，点「在编辑器中打开」。</li>
+<li>专业版请保留原名，另存到本地并用桌面专业版打开。在左侧双击主板 PCB，看到铜线和焊盘后停下。</li>
+<li>回到这里，点下方按钮。读取期间会逐板切换并导出资料，请勿编辑。标准版可用下方「重选本地附件」补充 BOM。</li></ol>
+<button type="button" id="readOpened">已看到铜线，读取已打开的工程</button></section><div id="captureState" role="status"></div><button type="button" id="retrySource" class="retry">重读网页</button><br>只提交有权分享的内容。优先读取公开 BOM，附件最多取 8 个，通常每个不超过 8 MiB，一份依赖库 RAR 可到 24 MiB。未解析的附件只显示名称。<div id=picinfo></div><div class=photos id=photos></div><textarea id=excerpt readonly style="height:27vh"></textarea><button id=backpage>取消</button><button id=nofiles>仅用网页</button><button id=pickfiles>重选本地附件</button><button class=primary id=usepage></button></dialog>
+<dialog id=extra style="width:min(640px,90vw)"><h2>补充复刻资料</h2>
+<p>按步骤补充作者勘误、料号、教程笔记或实际报错。只保存在进度中的资料不会自动发送。链接按文字留存，不会自动访问。</p>
+<select id=docStep></select> <input type=file id=docFile accept=".txt,.md,.csv,.log">
+<textarea id=notes maxlength=6000 style="height:28vh" placeholder="例如：作者置顶评论说明，V2 板使用另一个固件。请写明出处。"></textarea>
+<p>七步合计 6000 字。重新分析时可选择是否发送给模型。请去除隐私、密钥和账号信息。</p>
+<button class=primary id=apply>保存并更新本机方案</button><button id=smart28>保存并复核三项</button><button id=withDocs>重新调查全部资料</button><button onclick="document.getElementById('extra').close()">取消</button></dialog>
+<input type=file id=file hidden accept=".json">
+<script>
+const $=id=>document.getElementById(id),names=['准备材料','下载与加工','焊接与装配','烧录准备','运行验收'],hints=['核对板版和选配件，确认型号、封装与数量。','检查制板文件、结构件和说明是否属于同一版。','对照原图核对方向、尺寸和顺序。','先确认芯片、固件版本和工具，禁止盲刷。','用作者给出的预期现象逐项核验。']
+let secret='',data={},checked=new Set(),stage=0,active=false,api,previous='',pendingDocs=null
+function el(t,text,cls){const x=document.createElement(t);x.textContent=text;if(cls)x.className=cls;return x}
+let pictures={},pendingPics={},ticket='',liveId=null
+function photo(src){
+ const img=el('img','');img.src=src;img.className='eimg';img.alt='点击放大原页配图'
+ img.onclick=e=>{e.preventDefault();$('bigpic').src=src;$('photozoom').showModal()}
+ return img
+}
+$('guide').onclick=()=>{
+ for(let s=0;s<5;s++){
+  const k=data.groups?.[s]?.findIndex(t=>!checked.has(t.name))??-1
+  if(k<0)continue
+  stage=s;render();let card=$('list').querySelectorAll('article')[k];card.classList.add('focusstep')
+  card.querySelector('details').open=true;card.scrollIntoView({block:'center'})
+  $('msg').textContent=data.groups[s][k].hold?'待确认。取得依据后再勾选。':'核对后勾选，再点继续核对。'
+  return
+ }
+ $('msg').textContent=data.groups?'清单已勾完，仍需实物验收。':'请先读取项目。'
+}
+/*COMPANION*/
+let compareRef=''
+$('compare').onclose=()=>{$('pair').replaceChildren();$('bigpic').removeAttribute('src');api.forget_photo()}
+$('cancelpair').onclick=()=>$('compare').close()
+$('sendpair').onclick=async()=>{
+ $('sendpair').disabled=true
+ try{$('difference').textContent=await api.photo_check(data.id,secret,compareRef)}
+ finally{$('sendpair').disabled=false}
+}
+function jumpTo(name,s){
+ const n=data.groups[s].findIndex(item=>item.name===name)
+ if(n<0)return
+ stage=s;render();let item=$('list').querySelectorAll('article')[n]
+ item.querySelector('details').open=true;item.classList.add('focusstep');item.scrollIntoView({block:'center'})
+}
+let linkedBoard=null
+const route=[
+ ['认清项目','确认你要做的是哪一版','对照原页标题、成品照片和版本。找出目标板的名称，把其他版本先放到一边。','我确认了目标版本和要复刻的板件','找不到版本？打开原页查看更新记录，仍不明确就先向作者确认。',0],
+ ['打开设计图','先确认打开的是 PCB','从原页「设计图」打开编辑器，找到有铜线、焊盘的 PCB 页。标准版可导出 PCB 源文件或物料表。专业版请另存本地，用桌面端打开副本，再回到这里确认读取。','我核对了工程名和板名，板图与目标一致','没有检测到板？先打开专业版，选中显示铜线和焊盘的页面。原理图只表示连接关系。',0],
+ ['准备打样','核对交给板厂的文件','Gerber 是板厂用的分层图纸。保存压缩包，在板厂预览里检查外形、孔位、正反面和工艺。优先领券做裸板，自己备料焊接。','我已核对制板预览、设计规则检查结果和工艺要求','缺少文件或不懂参数？停在预览页，向作者确认板厚、层数和工艺，不要付款。',1],
+ ['核对用料','看图认识元器件','位号就是板上的编号。点图片认识元件，点位号看它在板上哪里。最后按物料清单（BOM）核对型号和数量。','我核对了型号、封装、数量与留空位置','同一位置有不同型号？看原理图和作者选配说明，不按照片猜。',0],
+ ['焊接与检查','在板图上找到第一颗元件','先断电并断开电池。点位号看局部图，核对方向、板面和操作提示。留空位置也要检查。照片只能复核可见外观。','我已在实板上逐项复核，并完成断电检查','没有实板就只练习定位。遇到细间距或底部焊盘，先用练习板熟悉工艺，别靠照片判断导通。',2],
+ ['准备烧录','确认是否需要自行烧录','先区分独立电路、预装模块和需要程序的主控。需要自行烧录时核对芯片、板版、下载器和供电方式。压缩包不能直接写入，源码需要先编译。','我已记录实际写入结果，或已核实无需烧录并记录依据','识别不到芯片？先记下报错和下载器型号。不要反复擦除、改线或返修。',3],
+ ['验证效果','用观察结果确认是否成功','对照作者演示逐项测试。记录期望、实际表现和差异。程序写入成功还不能证明整机正常。','我已记录真实运行结果，并对照作者预期确认功能','结果不同？保存现象和日志，回到对应步骤逐项排查。',4]
+]
+let guided=true,pos=0,verified=0,boardData=null,notes=[]
+const slug='https://oshwhub.com/o0v0o/ch32v003f4u6-he-xin-ban'
+const isCore=()=>data.url?.replace?.(/\/$/,'')===slug
+/*PARTS*/
+/*BUDGET*/
+/*FLASH_COACH*/
+let purchase=null
+let selectionOK=false
+/*PROJECT_SPACE*/
+/*COACH44*/
+function restartWizard(){selectionOK=false;pos=verified=0;notes=[];guided=true;boardData=null}
+function goStep(n){if(pos!==n)$('question').value='';pos=n;stage=route[n][5];render();$('wizard').scrollIntoView({block:'start'})}
+function mcuRoute(){
+ const entries=data.firmware?.entries||[]
+ const lines=data.kit?.lines||[]
+ const stm=lines.find(x=>/STM32[A-Z0-9]+/i.test(x.model))
+ const hex=entries.find(x=>/\.hex$/i.test(x.name))
+ const mdk=entries.find(x=>/\.uvprojx?$/i.test(x.name))
+ if(stm&&(mdk||hex||entries.some(x=>/stm32/i.test(x.name))))return {stm,hex,mdk}
+ return null
+}
+function stepCoach(step,board,selected,missing,ai,btn,actions,details,help){
+ const k=data.kit||{},cov=data.coverage||{}
+ const parts=[...(k.lines||[]),...(k.materials||[])]
+ const activeParts=parts.filter(x=>x.usage?.need!=='功能'||!x.usage.features.length||x.usage.features.some(f=>cart.features?.['f:'+f]!==false))
+ const warnings=activeParts.filter(x=>x.selection?.level==='警告')
+ const conflicts=warnings.filter(x=>step===3||step===4||(step===6&&!x.parts))
+ const problems=conflicts.map(x=>(x.item||x.model||x.text).split('，')[0]+' · '+(x.selection.notes.find(t=>/不符|不沿用|另称|不能按/.test(t))||x.selection.notes[0]))
+ if(cov.hazard)problems.unshift('资料涉及高压。先暂停实物操作，请有经验的人核对防护。')
+ const checks=[]
+ if(step===0&&cov.partial)checks.push('部分资料只有摘录，先核对版本和附件目录。')
+ if(step===1&&!board)checks.push('还没有关联板图。回到设计图选择目标 PCB。')
+ if(step===2&&missing)checks.push('缺少对应的制板包，不能确认打样。')
+ if(step===3){
+  if(!activeParts.length)checks.push('还没取得可核对的用料清单。请从作者附件或设计图补充 BOM，暂缓采购。')
+  const n=activeParts.filter(r=>!r.parts&&!r.amount_hint&&!r.selection?.estimate).length
+  if(n)checks.push(n+' 项缺少作者用量。按实际尺寸和库存填写，空白不代表不用买。')
+ }
+ if(step===4&&!board)checks.push('尚无板图，暂不能定位焊盘。')
+ if(step===5)checks.push('先核实芯片、板版与固件配套。'+(warnings.length?'第 4 步有硬件冲突，解决前请勿上电或写入。':'没有确认前只查看文件。'))
+ if(step===6&&!notes[step]?.trim())checks.push('还没有实测记录。请先保留现象和日志。')
+ const question=cov.questions?.[step]?.[0]
+ if(typeof question==='string')checks.push(question)
+ const level=problems.length?'警告':checks.length||ai.some(x=>x.hold)?'待核':'建议'
+ const card=el('section','','stepCoach')
+ card.dataset.level=level
+ const title=el('div','','coachTitle')
+ title.append(el('b',level),el('strong',problems.length?'先处理 '+problems.length+' 项风险':checks.length?'先核实这一点':'先做这一件事'))
+ card.append(title)
+ if(problems.length)for(const text of problems)card.append(el('p',text))
+ else if(checks.length)card.append(el('p',checks[0]))
+ const hint=cart.revision?null:k.guide?.[step+1]
+ const first=cart.revision?null:hint?{text:hint.quote,source:hint.ref,name:hint.action}:ai.find(x=>x.text&&x.name&&x.area!=='教程'&&!(step===1&&x.area==='制板'))
+ const tasks=['看原页标题和版本，确定要复刻的成品。',board?'核对板名与位号数，避免选错板。':'找到原页的设计图，打开目标 PCB。','保存制板包，在板厂预览里检查外形和钻孔，先不付款。','选想实现的功能，再核对数量和商品规格。','断电练习定位一个位号，对照实物检查方向。','先对照主控和程序来源，确认下载器及版本。','按作者演示记录一项预期效果，再填写实际结果。']
+ const stm=mcuRoute()
+ if(step===5&&stm)tasks[5]='主控线索 '+stm.stm.model+'。'+(stm.hex?'发现 '+stm.hex.name.split('/').pop()+'，文件校验不能证明与板版匹配。':'未确认可用 HEX。')+'核实下载器和目标型号，暂不写入。'
+ if(step===1&&board)tasks[1]='核对 '+linkedBoard.name+' 的 '+board.points.length+' 个位置，确认与作者展示的板版一致。'
+ const author=first?.text||''
+ if(step===6){
+  const goals=[...new Set(activeParts.flatMap(x=>x.usage?.need==='功能'?x.usage.features:[]))]
+  if(goals.length)tasks[6]='按所选功能逐项记录预期和实际结果：'+goals.join('、')+'。未测试的项目写“未测试”。'
+ }
+ if(author){
+  const proof=el('details','','coachSource')
+  proof.append(el('summary','查看资料依据 · '+first.source),el('p',author))
+  card.append(proof)
+ }
+ if(!problems.length){
+  attachNavigator(card,step,board,missing,btn)
+  if(step===verified&&board&&[1,5,6].includes(step))card.append(el('div',tasks[step],'coachTask'))
+ }
+ if(first&&(!hint||step!==verified))card.append(el('div','AI 建议 · '+first.name,'coachAI'))
+ if(step===3&&k.references?.length){
+  const refs=el('details','');refs.append(el('summary','资料线索 · 不计入用料'))
+  for(const r of k.references)refs.append(el('p',r.ref+' · '+r.text+' · '+r.quote))
+  card.append(refs)
+ }
+ const jump=btn(['核对目标版本','查看板图资料','查看打样文件','选择功能与用料','查看焊接步骤','核对程序资料','记录实测现象'][step],()=>{
+  if(step===4&&board){window.resumeEDA();return}
+  const goal=['.evidenceCard','.evidenceCard',null,'.shopping',null,'#flashCoach','.stepNote'][step]
+  const target=(goal&&card.parentNode.querySelector(goal))||actions
+  target.scrollIntoView({block:'center'})
+  if(step===6)target.focus({preventScroll:true})
+ },'primary')
+ const links=el('div','','wActions')
+ links.append(jump,btn('补资料',()=>$('plus').click()),btn('查全部依据',details))
+ if(liveId&&secret&&data.id===liveId)links.append(btn('打开 AI 陪伴',()=>{
+  stage=route[step][5];$('ask').click()
+ }))
+ card.append(links)
+ const more=el('details','')
+ more.append(el('summary','不知道怎么做？'),el('p',help))
+ for(const t of checks.slice(problems.length?0:1))more.append(el('p',t))
+ card.append(more)
+ return card
+}
+function wizard(){
+ const root=$('wizard'),ready=!!data.groups,show=ready&&guided&&!active
+ document.body.classList.toggle('guided',show)
+ $('switchMode').hidden=!ready;$('switchMode').textContent=show?'详细清单':'返回向导'
+ root.hidden=!show;root.replaceChildren()
+ if(active&&guided&&data.guide39?.length===7&&window.focus39){
+  root.hidden=false
+  const preview39=el('section','','lessonCard')
+  root.append(preview39)
+  window.focus39(preview39,{title:data.title,steps:steps39(),index:0,verified:0,busy:true},()=>{})
+  return
+ }
+ if(!show)return
+ const [name,title,description,done,tip,idx]=route[pos]
+ const stdStep=pos===1&&!linkedBoard&&data.coverage?.boards?.some(b=>b.standard)
+ const desc=stdStep?'从原页设计图进入标准版，选中主板 PCB。导出物料表或 PCB 源文件，留意文件对应的板版。':description
+ const help=stdStep?'打开有铜线和焊盘的页面。若只有原理图，向作者索取 PCB 与对应的制板包。':tip
+ const rail=el('aside','','rail'),body=el('section','','lessonCard')
+ const btn=(label,fn,style='')=>{const b=el('button',label,style);b.onclick=fn;return b}
+ const save=async(k)=>{
+  const feedback=el('div','请选择新的保存位置…');feedback.setAttribute('role','status');box.append(feedback)
+  try{feedback.textContent=await window.saveArtifact(k)}catch{feedback.textContent='保存未完成，请重新检查关联工程。'}
+ }
+ const current=()=>{if(pos!==verified)goStep(Math.min(6,verified))}
+ const details=()=>{guided=false;stage=idx;render();$('step').scrollIntoView({block:'center'})}
+ const open=async()=>{if($('url').value.trim()!==data.url){$('msg').textContent='链接已变化，请重新读取';return}
+ if(liveId){const m=await api.locate_design(liveId);if(!m.includes('重新打开')){$('msg').textContent=m;return}}
+ $('portal').click()}
+ rail.append(el('strong','复刻向导'),el('small','已确认 '+verified+' / 7'))
+ const meter=el('progress','');meter.max=7;meter.value=verified;meter.setAttribute('aria-label','已确认步骤');rail.append(meter)
+ route.forEach((item,i)=>{let b=btn('',()=>goStep(i),i===pos?'here':'')
+ b.append(el('span',i<verified?'✓':String(i+1).padStart(2,'0')),el('b',item[0]));if(i===pos)b.setAttribute('aria-current','step');rail.append(b)})
+ root.append(rail,body)
+ const focus=el('div','');focus.id='focus39'
+ body.append(focus)
+ const tools39=el('details','');tools39.className='tools39'
+ tools39.append(el('summary','详细操作与证据'))
+ const ready39=data.guide39?.length===7
+ tools39.open=!ready39||window.detail39===liveId+':'+pos
+ if(ready39&&window.focus39){
+  const act=mode=>{if(mode==='next'){goStep(Math.min(6,pos+1));return}if(mode==='resume'){goStep(Math.min(verified,6));return}
+   tools39.open=true;window.detail39=liveId+':'+pos;tools39.scrollIntoView({block:'start'})}
+  window.focus39(focus,{title:data.title,steps:steps39(),index:pos,verified,busy:false},act);mount40(focus,btn)
+ }
+
+ window.coach44?.mount(focus)
+ body.append(el('small',pos>verified?'仅预习 · 尚未完成 '+route[verified][0]:verified===7?'已完成自查 · 结果由本人记录':'第 '+(pos+1)+' 步 / 7　·　'+name),el('h2',pos===1&&linkedBoard?'核对已读取的电路板':title),el('p',pos===1&&linkedBoard?'核对项目、板名与版本。下方仅列出实际取得的文件。':desc))
+ const box=el('div','','evidenceCard'),actions=el('div','','wActions')
+ const extraDoc=localDocs()[pos]
+ if(extraDoc){
+  const text=el('div',extraDoc);text.style.whiteSpace='pre-wrap';text.style.overflowWrap='anywhere'
+  body.append(el('strong','本步补充 · 用户提供，待核实'),text)
+ }
+ autoUI(body,btn);modulesUI(body,btn);revisionPanel(body,btn);body.append(box,actions)
+ const fact=(s)=>box.append(el('div',s))
+ if(!current40()&&!modulePlan()&&[0,3].includes(pos))drawKit(body,btn)
+ boardChooser(body,btn)
+ const cov=data.coverage
+ const selected=cov?.boards?.find(b=>b.tag===publicTag)
+ const cards=el('div','','readiness')
+ const tile=(label,text,hold)=>{const cell=el('div','',hold?'hold':'');cell.append(el('strong',label),el('span',text));cards.append(cell)}
+ const standard=cov?.boards?.some(b=>b.standard)||cov?.files?.includes('工程入口 · 嘉立创标准版')
+ if(!linkedBoard&&standard&&[1,2].includes(pos)){
+  box.append(el('strong','标准版工程 · 需手动取文件'),el('p','打开原页设计图，在标准版选择电路板，区分主电路与定位板。分别导出 PCB 的 BOM 和制板 ZIP，记录对应板名、版本，再用“补充本步资料”核对。手动材料不会自动变成已关联的专业版板图。'))
+  actions.append(btn('打开原页设计图',open,'primary'))
+  for(const b of cov?.boards||[]){
+   if(!b.standard||b.name.includes('定位板'))continue
+   const imported=cart.sources?.[b.standard]
+   actions.append(btn((imported?'更换':'导入')+b.name+' · PCB JSON 或 BOM',()=>importBoardList(b)))
+   if(imported)actions.append(btn('查看 '+imported.lines.length+' 行备料线索',()=>goStep(3)))
+  }
+ }
+ const fab=selected?.files?.includes('gerber')
+ const partial=!linkedBoard&&selected?.positions>0&&selected?.files?.includes('bom')
+ if(partial)fact(selected.name+' · 已有 BOM 和 '+selected.positions+' 个坐标，缺焊盘图。可以核对物料与导出文件，不能据此确认焊接。')
+ tile('板图',linkedBoard?.name||(partial?'仅坐标 · 缺焊盘图':standard?'标准版 · 手动导出':'第 2 步关联 PCB'),!linkedBoard)
+ tile('制板文件',fab?'已取得 · 待预览':selected?'缺 Gerber · 查看第 3 步':'待核对导出内容',!fab)
+ tile('固件资料',data.firmware?.packages?.length?data.firmware.packages.length+' 个候选包 · 待核对版本':'第 6 步核实是否需要程序',!data.firmware?.packages?.length)
+ body.insertBefore(cards,box)
+ drawSpaceStep(box,btn)
+ if(data.hasBoard&&liveId&&[0,1,2,3,4].includes(pos)){
+  actions.append(btn('查看导出与保存文件',()=>window.resumeEDA()))
+  for(const item of data.groups[0].filter(t=>t.source==='工程直读'&&t.hold&&t.name.startsWith(publicTag)))fact(item.text)
+ }
+ if([0,3,4,6].includes(pos)&&Array.isArray(cov?.conditions)){
+  for(const c of cov.conditions){
+   box.append(el('strong','条件性排障 · 不加入默认采购清单'),el('p',c.source+' 原文摘录 · '+c.context))
+  }
+ }
+ if(cov?.hazard)box.append(el('strong','发现高压相关线索 · 暂停实物操作。请由有经验的人员核实电路及防护条件。'))
+ const areas=[['版本'],['制板'],['制板','加工'],['采购'],['装配'],['软件','烧录','教程'],['验收']][pos]
+ const list=data.groups.flat().filter(x=>x.ai&&areas.includes(x.area))
+ if(list.length){
+  const panel=el('details','');panel.open=false
+  panel.append(el('summary','本项目核对清单 · '+list.length))
+  for(const task of list){
+   const item=el('details','')
+   item.append(el('summary',(task.hold?'待核实 · ':'')+task.name),el('p',task.source+' · '+task.text))
+   panel.append(item)
+  }
+  box.append(panel)
+ }
+ const questions=cov?.questions?.[pos]
+ if(Array.isArray(questions)&&questions.length){
+  const hints=el('details','')
+  hints.open=false;hints.append(el('summary','AI 待核问题 · 补查后仍需人工对照'))
+  for(const q of questions)hints.append(el('p',q))
+  hints.append(btn('补充这一步的依据',()=>$('plus').click()))
+  box.append(hints)
+ }
+ const board=linkedBoard&&boardData
+ const lines=board?.lines||[],points=board?.points||[]
+ const core=isCore()&&lines.some(x=>x.model==='CH32V003F4U6')
+ const resume=()=>window.resumeEDA()
+ const connect=()=>board?resume():$('edaEntry').click()
+ if(pos===0){
+  actions.append(btn('换项目',()=>{guided=false;render();$('url').focus()}));fact(data.title);fact('来源 · '+data.url)
+  const c=data.coverage
+  if(c){
+   fact('资料核对 · 已提取 '+c.total+' 段，成功调查涉及 '+c.sent+' 段。'+(c.partial?'部分内容已截断。':''))
+   if(c.weak?.length)fact('摘录中缺少这些关键词，请核对原文：'+c.weak.join('、'))
+   if(c.links?.length)fact('以下入口还要另行查看：'+c.links.slice(0,4).join('；'))
+   if(c.missing?.length)fact('待补资料：'+c.missing.slice(0,4).join('；'))
+   actions.append(btn('查看资料缺口',()=>{const r=$('sourceReport');r.open=true;r.scrollIntoView({block:'center'})}))
+  }
+  if(isCore())fact('目标是 CH32V003F4U6 核心板。照片里的排针治具是辅助工具，别把它当成第二块板。')
+  actions.append(btn('在原页找设计图 ↗',open))
+ }
+ if(pos===1&&partial)actions.append(btn('补读本地 PCB 焊盘图',connect))
+ if(pos===1&&!partial&&(!standard||board)){
+  if(board)actions.append(btn('重新选板',()=>$('edaEntry').click()))
+  fact(board?'已关联 · '+linkedBoard.name:'还没有读取本地板图。仅打开网页不会取得 PCB。')
+  fact(board?points.length+' 个位置 · '+points.reduce((n,p)=>n+p.pads.length,0)+' 个焊盘':'识别当前板 → 读取 BOM、坐标与制板包 → 读取焊盘。核对板名后返回向导。')
+  actions.append(btn(board?'查看已关联板图':'读取本地 PCB',connect,'primary'),btn('回原页取工程',open))
+ }
+ const missingGerber=!!publicTag&&!selected?.files?.includes('gerber')
+ const coach=()=>stepCoach(pos,board,selected,missingGerber||(!board&&!partial),list,btn,actions,details,help)
+ if([0,1,3,4,6].includes(pos))functionPanel(box,btn,board)
+ let topHint=coach()
+ body.insertBefore(topHint,body.querySelector(':scope > h2').nextSibling)
+ body.addEventListener('scopechange',()=>{const next=coach();topHint.replaceWith(next);topHint=next})
+ if(pos===2&&missingGerber){
+  fact(selected?.gap||'当前缺制板包，请打开作者原页核查，或另存设计后重新导出。')
+  actions.append(btn('重新读取项目',()=>{if(!active&&confirm('保留当前项目存档并重新读取公开链接？')){guided=false;render();$('go').click()}}))
+  actions.append(btn('打开项目原页',open))
+ }else if(pos===2&&(!standard||board)){
+  fact((board||partial)&&!missingGerber&&fab?(linkedBoard?.name||selected.name)+' · 已生成制板包，尚未验证板厂预览。':'先在第 2 步取得真实板图和制板文件。')
+  if(board)pcbAdvice(box,board,core)
+  if((board||partial)&&fab&&!modulePlan())actions.append(btn('保存 Gerber 压缩包',()=>save('gerber')))
+ }
+ if(pos===3){
+  fact(board?lines.length+' 组物料 · 单板 '+lines.reduce((n,x)=>n+x.qty,0)+' 件 · '+points.length+' 个位置':standard?'标准版补充文件见本步采购核对单。':partial?'按工程 BOM 核对装位，附件表另作对照。':'尚未取得板图，请先核对作者物料表，暂缓购买。')
+  const absent=points.filter(p=>p.missingBom).map(p=>p.ref)
+  if(absent.length)fact('坐标有、BOM 未列 · '+absent.join('、')+'。核实前不要自行补料。')
+  if(board){
+   if(!purchase)purchase=budgetFor(board,core)
+   componentGuide(box,board,ref=>{resume();window.focusPart(ref)})
+   const options=el('details','');options.append(el('summary','可选 · 备料、预算与跨店比价'))
+   box.append(options)
+   options.ontoggle=()=>{if(options.open&&options.childElementCount===1)shopping(options,purchase,core)}
+   actions.append(btn('保存工程 BOM',()=>save('bom')))
+  }
+ }
+ const match=(ref,a,b)=>points.some(p=>p.ref===ref&&Object.values(p.netNames||{}).includes(a)&&Object.values(p.netNames||{}).includes(b))
+ const selector=core&&match('R8','VBUS','VDD')&&match('R9','3V3','VDD')&&points.some(p=>p.ref==='R8'&&p.missingBom)&&lines.some(x=>x.refs.includes('R9'))
+ if(pos===4){
+  fact(board?linkedBoard.count+' · 包括需留空的位置':'还没有焊盘图。作者照片无法替代真实坐标。')
+  if(selector)fact('先点 R8 和 R9 看供电选择，再看 U1 底部焊盘。按作者说明先核对 H3 三针接口，再核对 H1、H2 两排排针。')
+  if(selector){
+   const q=el('div','','wActions'),reply=el('p',selectionOK?'已核对 · R8 留空，R9 按本版清单安装。':'')
+   reply.setAttribute('role','status')
+   fact('先想一想 · 两个 0 Ω 电阻位置，这一版应如何处理？')
+   for(const [answer,correct] of [['两个都装',false],['R8 留空，只装 R9',true],['只装 R8',false]]){
+    q.append(btn(answer,()=>{
+     selectionOK=correct
+     if(!correct)verified=Math.min(4,verified)
+     reply.textContent=correct?'对应本版 BOM。R9 把 VDD 接到 3V3，R8 留空。':'请暂停。R8 接 VBUS，R9 接 3V3，两者都连 VDD。同时装会连通两路电源。核对本版 BOM 再选。'
+     refresh()
+    }))
+   }
+   box.append(q,reply)
+  }
+  if(board)actions.append(btn('打开焊接教练',resume,'primary'))
+ }
+ if(pos===5&&current40()){
+  const plan=current40()
+  fact(plan.selected?'当前版本 '+plan.selected+' · 仅核对主板 '+plan.tags[0]+' 的程序。':'先选主板，再核对固件。')
+  fact('准备 AT-Link 或 J-Link 和相应驱动。按作者烧录说明核对芯片、探针方向和参数，资料不足先不要写入。')
+  const i=plan.firmware?data.firmware?.packages?.indexOf(plan.firmware):-1
+  if(liveId&&i>=0)actions.append(btn('保存候选附件 · '+plan.firmware,async()=>fact(await api.save_program(data.id,i))))
+  actions.append(btn('在原页找附件 ↗',()=>api.open_project(data.url)))
+ }else if(pos===5){
+  const fw=data.firmware
+  if(fw&&(fw.entries.length||fw.boards?.length||fw.warnings?.length||fw.repos?.length||fw.clues?.length||fw.packages?.length||modulePlan()||autoSelection())){
+   const coach=el('div','');box.before(coach);if(autoSelection())fact('按已选板的主控和作者说明筛选，下方为原始附件索引。');else if(!modulePlan())flashCoach(coach,fw,btn);else fact('目标为 RP2040-ZERO。以下为原始附件索引，按上方改键软件选择候选。')
+   fact('程序与环境 · '+(fw.entries.length?'发现 '+fw.entries.length+' 项候选，尚未核实板号':'未核实到程序内容'))
+   fact('先核对 PCB 版本、芯片与发布说明。成品和源码二选一，多个版本不要混用。资料不全先停在这里。')
+   fact('① 选板和程序 · 只按本次公开 PCB 的 BOM 核对芯片')
+   ;(fw.components||[]).forEach(fact)
+   ;(fw.warnings||[]).forEach(fact)
+   if(!modulePlan()&&!fw.boards?.length)fact('缺少 PCB 证据，请在原页打开设计图，核对主控丝印和板版后手动补充。')
+   for(const b of fw.boards||[]){fact(b.board+' · '+(b.chips.join(' / ')||'名称线索')+' · '+b.status);if(b.candidates.length)fact('待复核候选 · '+b.candidates.join('、'))}
+   ;(fw.notes||[]).forEach(fact)
+   fw.entries.forEach(x=>fact(x.package+' → '+x.name+' · '+(x.size?x.size+' B · ':'')+x.status))
+   if(liveId)fw.packages.forEach((name,i)=>actions.append(btn('保存原附件 · '+name,async()=>fact(await api.save_program(data.id,i)))))
+   fw.clues.forEach(n=>fact('回原页附件核对 · '+n))
+   fw.repos.forEach(n=>fact('仓库线索 · 核对 Releases、标签及 README · '+n))
+   fact("② 安装与检查 · 只准备选定路线需要的工具")
+   fw.tools.forEach(t=>{fact(t.tool+' 路线（候选） · '+t.env);fact(t.step);fact(t.url)})
+   if(fw.tools.length&&liveId)actions.append(btn('安装后重新检查工具',async()=>{
+    const current=data, tools=await api.recheck_tools(current.id)
+    if(current===data&&tools.length){fw.tools=tools;wizard()}
+   }))
+   if(!fw.tools.length)fact('暂不能确定工具链，不要凭扩展名安装或烧录。')
+   fact(fw.tools.some(t=>t.tool==='Pico')?'③ UF2 拖放不需要填写烧录地址，先确认目标设备和版本。':'③ 核对参数 · AI 抄录需点开原图逐行复查，不能照搬作者串口')
+   if(!fw.shots?.length&&!fw.tools.some(t=>t.tool==='Pico'))fact('没有可核对的参数截图。原页预览中勾选烧录截图重新分析，或补充作者说明。UF2 拖放无需地址表。')
+   for(const s of fw.shots||[]){fact('截图 '+s.id);if(pictures[s.id])box.append(photo(pictures[s.id]));s.settings.forEach(fact);s.files.forEach(fact)}
+   fact('④ 确认板版、文件和参数后再按作者步骤操作。失败时保留完整错误，核对下载模式与端口，不要反复擦除。')
+   fact('向作者补问 · '+fw.ask)
+   actions.append(btn('复制补件问题',async()=>{try{await navigator.clipboard.writeText(fw.ask);fact('已复制')}catch{fact('请选中上方问题复制')}}))
+  }
+  const inventory=data.groups[3].flatMap(t=>Array.isArray(t.inventory)?t.inventory:[])
+  const matches=inventory.filter(x=>/\.(hex|bin|wvproj|mrs-workspace|uf2|uvprojx|c)$/i.test(x))
+  if(matches.length||!fw)fact(matches.length?'附件目录线索 · 未验证固件与源码同版':'缺少已核实的程序目录。请查看作者说明和压缩包。')
+  matches.slice(0,6).forEach(fact)
+  if(!matches.length&&liveId&&!fw?.entries.length&&[...(fw?.packages||[]),...(fw?.clues||[])].some(x=>/\.rar\b/i.test(x))){
+   const project=data,check=btn('重读原页 RAR 目录',async()=>{
+    check.disabled=true;check.textContent='正在核实目录…'
+    try{
+     const r=await api.retry_programs(project.id)
+     if(project!==data)return
+     if(r.error){fact(r.error);return}
+     for(const [name,inventory] of Object.entries(r.items))project.groups[3].unshift({name:'核对压缩包 · '+name,source:'原页 RAR 目录',text:'只核实了文件名，未验证固件与源码同版。',hold:true,inventory})
+     render()
+    }finally{check.disabled=false;check.textContent='重读原页 RAR 目录'}
+   });actions.append(check)
+  }
+  if(isCore())fact('作者使用 MounRiver Studio 2 和 WCH-Link 下载器。先确认芯片后缀 F4U6 和调试接口。不要把 HEX 文件名当成板版证明。')
+  actions.append(btn('在原页找附件 ↗',()=>api.open_project(data.url)))
+ }
+ if(pos===6)fact(isCore()?'作者示例 · 观察 LED3 明暗是否周期变化。按作者说明查看串口，波特率 115200，记录 Compare3 数值是否变化。':'写下至少一项可重复观察的效果，如显示内容或按键响应。')
+ if([0,4,6].includes(pos)){
+  const photos=el('div','','photos')
+  for(const [id,src] of Object.entries(pictures)){const im=photo(src);im.alt='作者配图 '+id;photos.append(im)}
+  if(photos.childElementCount)box.append(photos)
+ }
+ 
+ 
+ const note=el('textarea','');note.rows=2;note.className='stepNote';note.value=notes[pos]||'';note.placeholder=pos===6?'请填写真实观察结果与差异' :pos===5?'记录程序版本和实际结果，或无需烧录的依据':'可选 · 记录疑问或核对结果，仅随进度导出'
+ note.oninput=()=>{const changed=!!notes[pos]?.trim()!==!!note.value.trim();notes[pos]=note.value;refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(note)
+ const localStop44=window.coach44?.noteHelp(note,pos)
+ const status=el('div','','wStatus');status.setAttribute('role','status')
+ const foot=el('div','','wActions')
+ const blocker=()=>{
+  const pause=localStop44?.();if(pause)return pause
+  const v=current40()
+  if(v&&!v.selected||!v&&$('web43')&&!cart.variant40)return '先选主板版本。'
+  if(v&&pos>=1&&!v.tags.includes(publicTag))return '请先切换到所选主板或共用灯板。'
+  if(v&&pos===2&&v.tags.some(t=>!cov?.boards?.find(x=>x.tag===t)?.files?.includes('gerber')))return '请补齐两块板的 Gerber。'
+  if(v&&pos===5&&!v.firmware&&!note.value.includes('.hex'))return '请先核实程序并记录确认的 .hex 文件名及依据。'
+
+  if(active)return '资料还在读取中，请稍候。'
+  if(isCore()&&board&&!core&&pos>=1)return '当前工程没有目标主控 CH32V003F4U6，请重新选板并核对。'
+  if(pos>verified)return '预习不会计入完成进度。'
+  if(cov?.hazard&&pos>=2)return '涉及高压线索，当前只开放后续预习。'
+  if(autoSelection()&&!cart.applied30)return '先应用功能组合。'
+  if(autoSelection()&&pos>=1&&publicTag&&!autoSelection().chosen.some(x=>x.tag===publicTag))return '当前展示的板不在组合内，请切换到已选板。'
+  if(pos===2&&autoSelection()?.chosen.some(b=>!cov.boards.find(x=>x.tag===b.tag)?.files?.includes('gerber')))return '组合中仍有板件未取得制板文件。'
+  if(pos===2&&modulePlan()?.boards.some(b=>!b.pack))return '选中板件有缺失的制板包，请先补齐。'
+  if(pos===3&&autoSelection()?.chosen.some(b=>!data.kit.lines.some(l=>l.parts.some(p=>p.startsWith(b.tag+' ')))&&!cart.sources?.[cov.boards.find(x=>x.tag===b.tag)?.standard]))return '仍有板件缺少物料依据，请先补表。'
+  if(pos===4&&autoSelection()?.chosen.some(x=>!cart.reviewed30?.[x.tag]))return '请分别复核所选板，不能只检查当前页面。'
+  if(pos===4&&modulePlan()?.ids.some(id=>!cart.moduleChecks?.[id]))return '请逐板完成实物复核，预习时不要勾选。'
+  if(pos===4&&modulePlan()?.ids.length>1&&!note.value.trim())return '下方交互图仅为主板，请另行记录所选模块的断电检查结果。'
+  if(pos===5&&data.kit?.circuit?.alerts.some(x=>/工程目标|源码配置指向/.test(x)))return '目标不一致，核实对应版本并更新工程或配置后再继续。'
+  if(pos===5&&modulePlan()&&!modulePlan().matched)return '先核对改键软件及唯一候选文件。'
+  if(pos===2&&missingGerber)return '缺少 Gerber，不能确认制板。可继续预习其他步骤。'
+  if(pos>=1&&!board&&!(partial&&pos<4))return '请先关联真实 PCB，或使用预习浏览。'
+  if(pos===4&&selector&&!selectionOK)return '请先核对电源选择题。'
+  if(pos===4&&$('fcount').textContent.split(' / ')[0]!==String(points.length))return '还有位置未复核。可先预习烧录，不要直接操作实板。'
+  if(pos===5&&flashSessions.get(data)?.block)return flashSessions.get(data).block
+  if(pos===5&&isCore()&&!data.groups[3].some(t=>Array.isArray(t.inventory)&&t.inventory.some(n=>/\.(hex|wvproj|mrs-workspace)$/i.test(n)))&&!note.value.trim())return '缺少固件依据。请重读目录，或在笔记记录已人工核对的工程与版本。'
+  if(pos>=5&&(!note.value.trim()||/^(未测试|未实测|未验证|未烧录|待测试|待验证|暂无|无|跳过|未完成|未操作|没测|未测|待测|未开始|预习)[。！.!…]*$/.test(note.value.trim())))return pos===5?'请记录实际使用的固件版本与运行现象，或说明无需烧录的依据。':'请填写预期效果和实际观察，未测试时保留此步。'
+  return ''
+ }
+ body.addEventListener('flashcheck',()=>refresh())
+ const advance=btn(pos===6?'确认自查完成':'确认并继续 →',()=>{if(blocker()||pos!==verified)return;verified++;goStep(Math.min(verified,6))},'primary')
+ function refresh(){const msg=blocker();advance.disabled=!!msg;status.textContent=msg}
+ body.append(el('b',pos<verified?'✓ '+done:'确认条件 · '+done),status,foot)
+ if(pos>0)foot.append(btn('上一步',()=>goStep(pos-1)))
+ foot.append(btn('查资料',details))
+ if(pos<verified)foot.append(btn('撤回此步及后续确认',()=>{verified=pos;wizard()}))
+ if(pos>verified)foot.append(btn('返回当前步骤',current,'primary'))
+ if(pos<6)foot.append(btn(pos<verified?'下一步':'预习下一步',()=>goStep(pos+1)))
+ if(pos===verified)foot.append(advance)
+ refresh()
+ if(ready39&&window.focus39){
+   for(const child of [...body.children])if(child!==focus)tools39.append(child)
+   body.append(tools39)
+   tools39.ontoggle=()=>{if(tools39.isConnected)window.detail39=tools39.open?liveId+':'+pos:null}
+ }
+ window.mount55?.(body,btn,open,tools39)
+}
+$('edaDlg').addEventListener('close',()=>{
+ const prev=window.pathReview
+ window.pathReview=null
+ if(prev&&prev.owner===data&&prev.tag===publicTag&&prev.checks===JSON.stringify(window.pcbChecks?.()))return
+ wizard()
+})
+$('switchMode').onclick=()=>{guided=!guided;if(guided)stage=route[pos][5];render()}
+
+let publicTag='',switching=false
+async function pickPCB(tag,first=false){
+ if(switching||!liveId)return
+ if(!first&&linkedBoard&&!confirm('切换板件会保留各板的焊接勾选，后续步骤需要重新确认。继续？'))return
+ switching=true
+ const version=liveId
+ try{
+  const out=await api.public_board(version,tag)
+  if(!out.token||version!==liveId)return
+  rememberBoard();clearBoard();publicTag=out.tag
+  window.bindPublicBoard(out)
+  const saved=boardWork[publicTag]
+  if(saved&&linkedBoard){
+   window.setPCBChecks?.(saved.checks||[])
+   purchase=saved.purchase;selectionOK=!!saved.selectionOK
+   linkedBoard.count=$('fcount').textContent
+  }
+  $('msg').textContent=out.label
+  if(!first){revised('目标板变化');wizard();journey()}
+ }finally{switching=false;spaceChanged()}
+}
+function drawKit(body,btn){
+ const k=data.kit
+ if(autoSelection()){
+  if(pos===3&&cart.applied30)drawShopping(body,btn,k)
+  return
+ }
+ if(!k?.boards?.length){
+  if(pos===3&&(k?.materials?.length||k?.lines?.length)){
+   body.append(el('p','仅有资料线索 · 未关联 PCB，以下清单可能漏料。先核对作者附件和板版，暂缓下单。','evidenceCard'))
+   drawShopping(body,btn,k)
+  }
+  return
+ }
+ const panel=el('section','','evidenceCard')
+ if(pos===3)drawShopping(body,btn,k)
+ const title=el('strong','一台复刻用量 · '+(k.manual?'按你的选择':'AI 候选，需确认'))
+ panel.append(title,el('p','这里填写整机用板数量，不含工厂起订余量。0 表示暂不计入。切换焊接视图不改变用量。'))
+ const fields={}
+ for(const row of k.boards){
+  const label=el('label',row.tag+' '+row.name+' · '+row.action+'　')
+  const input=el('input','')
+  input.type='number';input.min=0;input.max=50;input.step=1;input.value=row.qty;input.style.width='5em'
+  input.disabled=!liveId;fields[row.tag]=input
+  label.append(input,document.createTextNode(' 块'))
+  panel.append(label,el('p',row.reason))
+  if(row.action==='待核'&&!row.qty)panel.append(el('strong','这里的 0 表示还没确定数量。核对板名与用途后，填写实际需要的块数，再重算采购清单。'))
+  if(row.quote)panel.append(el('small','依据 '+row.ref+' · '+row.quote))
+  panel.append(el('hr',''))
+ }
+ async function apply(reset){
+  if(!liveId||Object.values(fields).some(f=>!reset&&(!f.value||!f.checkValidity()))){alert('请填 0 到 50 的整数');return}
+  const id=liveId,counts=Object.fromEntries(Object.entries(fields).map(([tag,f])=>[tag,Number(f.value)]))
+  const next=await api.recalculate(id,reset?null:counts)
+  if(id!==liveId||!next.boards){alert('请重新读取项目');return}
+  data.kit=next;revised('板件数量变化');lastUI='';spaceChanged();verified=Math.min(verified,1);wizard()
+ }
+ if(liveId)panel.append(btn('按以上数量重算',()=>apply(false),'primary'),btn('恢复建议',()=>apply(true)))
+ const summary=el('details','')
+ summary.append(el('summary',k.lines.length?'板上总装位 · '+k.lines.length+' 行 / '+k.total+' 件 · '+k.merged+' 行合并':'用量未确定 · 先核实板数，再重算清单'))
+ for(const x of k.lines)summary.append(el('p',(x.optional?'选配待核 · ':'')+(x.check?'待核 · ':'')+[x.code,x.model,x.spec,x.pkg].filter(Boolean).join(' · ')+' × '+x.qty),el('small',x.parts.join('；')))
+ panel.append(summary)
+ const doubts=el('details','');doubts.open=false
+ doubts.append(el('summary','下单前待核 · '+k.holds.length+' 项'))
+ for(const h of k.holds)doubts.append(el('p',h))
+ panel.append(doubts)
+ for(const note of k.notes||[])panel.append(el('p','作者选配或先决条件 · '+note))
+ for(const kind of ['外购','防重','工具','装配','程序','验收']){
+  const sub=el('details','')
+  sub.open=false
+  sub.append(el('summary',kind+' · 作者资料线索'))
+  for(const x of k.extras.filter(x=>x.kind===kind))sub.append(el('p',x.text),el('small',x.ref+' · '+x.quote))
+  if(sub.children.length===1)sub.append(el('p','没有核实到说明，请补充资料。'))
+  panel.append(sub)
+ }
+ panel.append(el('strong','工程工具建议 · 不属于作者原文'))
+ for(const tip of k.tools||[])panel.append(el('p',tip))
+ panel.append(el('small','仅汇总板上工程 BOM，未计备损、库存、选装差异和外购材料。'))
+ body.append(panel)
+}
+function boardChooser(body,btn){
+ const config=current40()
+ const entries=config?.selected?data.coverage?.boards?.filter(b=>config.tags.includes(b.tag)):data.coverage?.boards
+ if(!Array.isArray(entries)||!entries.length)return
+ const panel=el('div','','evidenceCard')
+ panel.append(el('strong','工程板件 · '+entries.length+' 块，分板核对，不自动合并'))
+ if(!config&&liveId&&data.hasBoard)panel.append(btn('按板打包全部导出与复刻清单',async()=>{
+  const version=liveId
+  const msg=await api.save_multi(version)
+  if(version===liveId)$('msg').textContent=msg
+ }))
+ for(const line of data.coverage.selection||[])panel.append(el('p','作者取舍说明 · '+line))
+ for(const entry of entries){
+  const selected=entry.tag===publicTag
+  const row=el('details','')
+  row.open=selected||pos===0
+  const roles=Array.isArray(entry.roles)?entry.roles:[]
+  row.append(el('summary',(selected?'当前 · ':'')+entry.tag+' '+entry.name+' · '+(entry.groups?entry.groups+' 组 / '+entry.quantity+' 件':'BOM 待核实')))
+  if(/^[a-f0-9]{32}$/.test(entry.standard)){
+   row.open=true
+   row.append(btn('打开标准版 · '+entry.name,()=>api.open_standard(liveId,entry.tag)),el('p','仅获取设计入口。若编辑器拦截访问，请从作者原页打开设计图。'))
+  }
+  const seen=new Set()
+  for(const r of roles){
+   if(entry.standard)continue
+   if(seen.has(r.role))continue
+   seen.add(r.role)
+   row.append(el('p','AI 推测 · '+r.role+' ｜ 引用「'+r.quote+'」'))
+  }
+  if(entry.standard||!roles.length)row.append(el('p','用途待核实，请对照设计图与作者说明。'))
+  row.append(el('p',entry.label))
+  if(entry.gap)row.append(el('p',entry.gap))
+  if(liveId&&entry.files?.length)row.append(btn(selected?'查看本板与保存文件':'切换到 '+entry.tag,()=>selected?window.resumeEDA():pickPCB(entry.tag)))
+  panel.append(row)
+ }
+ body.append(panel)
+}
+function clearBoard(){
+ window.clearPCBMarks?.()
+ publicTag=""
+ purchase=null;selectionOK=false;boardData=null;verified=Math.min(verified,1)
+
+ linkedBoard=null
+ window.resetEDA?.()
+}
+function journey(){
+ const host=$('journey')
+ host.replaceChildren();host.hidden=!data.groups||stage===5
+ if(host.hidden)return
+ const board=linkedBoard?.url===data.url?linkedBoard:null
+ const open=()=>{if($('url').value.trim()!==data.url){$('msg').textContent='请先恢复当前项目网址或重新生成计划。';return}
+ if(liveId&&api.locate_design)api.locate_design(liveId).then(msg=>{if(msg.includes('重新打开'))$('portal').click();else $('msg').textContent=msg});else $('portal').click()}
+ const action=(name,fn,main=false)=>{
+  const btn=el('button',name,main?'primary':'')
+  btn.onclick=fn;actions.append(btn)
+ }
+ const actions=el('div','','row')
+ actions.style.flexWrap='wrap'
+ const info=[
+ ['先确认版本，再备料','在原页打开设计图，另存本地，用桌面专业版打开 PCB 副本。核对工程 BOM 与作者选配说明。'],
+ ['准备 PCB 打样','从同一块板保存 Gerber 与 BOM。先核对板框、孔位、层数和作者工艺说明，缺项先别下单。'],
+ ['定位焊盘，逐件复核','选中实际 PCB 后读取焊盘。点击位号看局部图和操作提示，照片经预览确认才发送。'],
+ ['烧录前先核对','对照作者资料核实芯片、板版、固件、下载器和写入方法。未确认或装配未检查时先停在这里。'],
+ ['用作者展示的效果验收','记录实际现象和差异。异常时先排查，别直接重刷或返修。']
+ ][stage]
+ host.append(el('strong',info[0]),el('div',stage===0&&board?'已关联工程。请核对主板版本、物料差异与外设。':info[1]))
+ if(board){
+  host.append(el('p',board.name+'　·　'+board.count+'　·　本次会话，切换项目后清空'))
+  action(stage===2?'继续焊接教练':'查看板图和 BOM',()=>window.resumeEDA(),true)
+ }else if(stage>=2)host.append(el('p','尚未关联真实 PCB。作者照片仅供比对，无法据此定位焊盘。'))
+ if(stage<=2){
+  action('打开原页取工程',open,!board&&stage===0)
+  action(board?'切换工程':'读取本地 PCB',()=>$('edaEntry').click(),!board&&stage!==0)
+ }else action('返回焊接核对',()=>{stage=2;render()})
+ host.append(actions)
+ if(stage===2||stage===4){
+  const refs=el('div','','photos')
+  for(const [id,src] of Object.entries(pictures)){
+   const item=data.groups.flat().find(x=>x.visual===id)
+   if(!item)continue
+   const tag=el('button',id);tag.title=item.name;tag.onclick=()=>{ $('bigpic').src=src;$('photozoom').showModal() }
+   const img=photo(src);img.onclick=null;tag.append(img);refs.append(tag)
+  }
+  if(refs.childElementCount)host.append(el('small','作者配图 · 点击放大，悬停查看 AI 观察'),refs)
+ }
+}
+window.linkPCB=(name,model)=>{
+ purchase=null;boardData=model;
+ linkedBoard=data.groups?{url:data.url,name,count:$('fcount').textContent}:null
+ journey()
+}
+window.addEventListener('pcb-progress',()=>{if(linkedBoard){linkedBoard.count=$('fcount').textContent;journey()}})
+function render(){
+ $('espEntry').hidden=!!modulePlan()||!!autoSelection()
+ document.body.classList.toggle('home',!data.groups);syncChat()
+ showCoverage();wizard();if(!guided)journey()
+ const groups=data.groups||names.map(()=>[]),all=groups.flat(),done=all.filter(x=>checked.has(x.name)).length
+ $('counter').textContent=done+' / '+all.length;$('progress').value=done/(all.length||1)
+ $('title').textContent=data.title||'从一个项目链接开始';$('sub').textContent=data.title?'勾选亲自核实的事项。AI 摘录只供参考。':'贴入立创开源硬件项目链接，按步骤准备你的第一台设备。'
+ if(guided&&data.groups){$('list').replaceChildren();return}
+ $('nav').replaceChildren();names.forEach((n,i)=>{let b=el('button','',stage===i?'active':'');b.append(el('span','0'+(i+1),'num'),el('span',n,'grow'),el('small',groups[i].length||'–'));b.onclick=()=>{stage=i;render()};$('nav').append(b)})
+ $('logs').textContent='';$('list').replaceChildren();$('next').hidden=stage>=4
+ if(stage===5){$('step').textContent='资料读取记录';$('hint').textContent='P 正文 · A 附件 · D 工程和制板 · T 表格 · R 入口 · W 网页 · G 仓库 · F 文件';$('logs').textContent=(data.logs||[]).join('\n')||'暂无读取记录';return}
+ $('step').textContent=names[stage];$('hint').textContent=hints[stage]+'  完成标志 · '+['能指出所选版本和未定物料','已核实文件归属及加工要求','能在图中定位关键部件并确认安装次序','已确认固件、芯片及官方说明相符','实际表现与作者描述一致，已记录差异'][stage]
+ if(!groups[stage].length)$('list').append(el('div',data.groups?'本步骤缺少资料，请向作者确认。':'项目载入后，这里会列出具体任务和出处。','empty'))
+ for(let x of groups[stage]){
+ let a=el('article',''),l=el('label',''),c=el('input','');c.type='checkbox'
+ if(x.ai||x.hold)l.append(el('small',x.hold?'待核':'建议','chip'));c.checked=checked.has(x.name)
+ c.onchange=()=>{if(c.checked)checked.add(x.name);else checked.delete(x.name);$('counter').textContent=all.filter(v=>checked.has(v.name)).length+' / '+all.length;$('progress').value=all.filter(v=>checked.has(v.name)).length/all.length}
+ l.append(c,el('span',x.name,'grow'));if(x.ai&&!x.visual)l.append(el('span',x.source,'chip'))
+ let d=el('details','');d.open=!x.ai||!!x.visual;d.append(el('summary',x.ai?'查看原文依据':x.source),el('p',x.text));if(Array.isArray(x.bom)){
+ let box=el('div','','bomwrap'),table=el('table','')
+ const header=['名称','型号','规格','封装','编码','数量','位号','状态']
+ for(const row of [header,...x.bom.slice(0,100)]){
+  if(!Array.isArray(row))continue
+  let tr=el('tr','');for(const cell of row.slice(0,8))tr.append(el(row===header?'th':'td',String(cell)))
+  if(row===header)tr.append(el('th','相关步骤'))
+  else{
+   let td=el('td',''),i=groups[0].filter(t=>Array.isArray(t.bom)).indexOf(x),j=x.bom.indexOf(row)
+   groups.forEach((g,s)=>g.forEach((task,k)=>{
+    if(Array.isArray(task.links)&&task.links.some(p=>p?.[0]===i&&p?.[1]===j)){
+     let b=el('button',names[s]+' '+(k+1),'usage');b.title=task.name
+     b.onclick=()=>{stage=s;render();$('list').querySelectorAll('article')[k]?.scrollIntoView({block:'center'})}
+     td.append(b)
+    }
+   }))
+   if(!td.childElementCount)td.textContent='待核实'
+   tr.append(td)
+  }
+  table.append(tr)
+ }
+ box.append(table);d.append(box)
+}
+a.append(l,d);
+if(Array.isArray(x.inventory)){
+ const ul=el('ul','');for(const row of x.inventory.slice(0,90))ul.append(el('li',String(row)));d.append(ul)
+}
+if(x.design&&data.id===liveId){
+ const b=el('button','定位原页设计入口 ↗','usage')
+ b.onclick=async()=>{$('msg').textContent=await api.locate_design(data.id)}
+ a.append(b)
+}
+if(x.package&&data.id===liveId){
+ const b=el('button','保存 '+x.package+' 原包','usage')
+ b.onclick=async()=>{$('msg').textContent=await api.export_board(data.id,x.package)}
+ a.append(b)
+}
+if(x.tableName){
+ const b=el('button','查看同板件物料表 ↗','usage');b.onclick=()=>jumpTo(x.tableName,0);a.append(b)
+}
+if(Array.isArray(x.related))for(const n of x.related){
+ const b=el('button',n,'usage');b.onclick=()=>jumpTo(n,1);a.append(b)
+}
+if(x.visual&&pictures[x.visual]&&secret&&data.id===liveId){
+ const b=el('button','对照我的实物照片','usage')
+ b.onclick=async()=>{
+  const pic=await api.photo_preview()
+  if(!pic){$('msg').textContent='未选择图片或格式不支持，请使用本地小型 JPG / PNG。';return}
+  compareRef=x.visual;$('difference').textContent=''
+  $('pair').replaceChildren(photo(pictures[compareRef]),photo(pic));$('compare').showModal()
+ }
+ a.append(b)
+}
+if(x.visual){
+ l.append(el('small',x.source,'muted'))
+ if(pictures[x.visual])a.append(photo(pictures[x.visual]))
+ else a.append(el('small','进度文件不含图片，请重新打开原页核对。'))
+}
+const tables=groups[0].filter(t=>Array.isArray(t.bom))
+if(x.hold)a.classList.add('pending')
+if(Array.isArray(x.links)&&x.links.length){
+ let linked=el('div','','matches')
+ linked.append(el('small',new Set(x.links.map(p=>p?.[0])).size>1?'多表命中 · 请先选板版，勿合计':'原文命中 · 对照表格核实用途'))
+ for(let pair of x.links.slice(0,12)){
+  if(!Array.isArray(pair)||!pair.every(Number.isInteger))continue
+  const [i,j]=pair,t=tables[i],row=t?.bom?.[j]
+  if(!Array.isArray(row))continue
+  let b=el('button','表 '+(i+1)+' · '+[row[6],row[1],row[2],row[4]].filter(v=>v&&v!=='—').join(' / ')+' · 数量 '+row[5]+' ↗')
+  b.title=t.name;b.onclick=()=>{stage=0;render();let tr=$('list').querySelectorAll('.bomwrap table')[i]?.rows[j+1];if(tr){tr.closest('details').open=true;tr.classList.add('located');tr.scrollIntoView({block:'center'})}}
+  linked.append(b)
+ }
+ a.append(linked)
+}
+$('list').append(a)}
+}
+function busy(v){active=v;wizard();$('url').disabled=$('plus').disabled=$('restore').disabled=v;$('go').textContent=v?'停止':'开始分析　→';$('msg').className=v?'busy':'muted'}
+$('portal').onclick=async()=>{$('msg').textContent=await api.open_project($('url').value)}
+async function readLink(manual=false){
+ if(manual===true){
+  if(active||switching||spaceLoading||$('go').disabled||!data.url||!await saveSpace())return
+  $('url').value=data.url
+ }
+ if(manual!==true&&!active&&!$('go').disabled&&await resume38())return
+ pendingDocs=null
+ if(active){await api.cancel();return}
+ if($('go').disabled)return
+ for(const id of ['url','go','quick','restore','portal','readpage','plus'])$(id).disabled=true
+ $('msg').textContent='正在打开原页并读取公开图文。需要登录或验证时请在原页操作。'
+ try{
+  const r=await api.read_link($('url').value)
+  if(r.url)$('url').value=r.url
+  if(r.token){r.noBoard=true;r.capture='已读取网页。先看方案，或补充工程以核对用料和打样文件。'}
+  await preview(false,r)
+ }catch{$('msg').textContent='读取失败，请打开原页再读或仅分析文字。'}
+ finally{for(const id of ['url','go','quick','restore','portal','readpage','plus'])$(id).disabled=false}
+}
+$('readOpened').onclick=async()=>{
+ const token=ticket,buttons=$('peek').querySelectorAll('button:not([disabled])')
+ buttons.forEach(b=>b.disabled=true)
+ $('captureState').textContent='正在核对打开的工程与板件，可能需要几分钟…'
+ try{
+  const pcb=await api.acquire_public(token)
+  if(ticket!==token)return
+  $('captureState').textContent=pcb.error||pcb.label
+  if(pcb.text&&!pcb.error){
+   $('excerpt').value=pcb.text
+   $('edaHelp').hidden=true
+   $('recap39').textContent='请检查上方板件数量与缺项，再生成方案。'
+   if(!secret)$('usepage').textContent='生成本机方案'
+  }
+ }catch{$('captureState').textContent='读取中断。检查 PCB 标签页后重试，或先用网页。'}
+ finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('retrySource').onclick=()=>{if($('go').disabled)return;if(!confirm('重新读取将替换当前预览中的编辑内容，继续吗？'))return;$('peek').close();$('go').click()}
+$('quick').onclick=()=>start(false)
+async function preview(choose,ready){
+ if(!ready&&!$('peek').open)pendingDocs=null
+ $('readpage').disabled=true;
+ $('msg').textContent='正在读取正文和附件，请稍候…';
+ let r;
+ try{r=ready||await api.preview_project(choose)}finally{$('readpage').disabled=false}
+ $('msg').textContent='请核对摘录和未解析项。';
+ $('captureState').textContent=r.capture||'本次仅核对网页与附件，请单独检查工程。'
+ $('retrySource').hidden=!ready||!!pendingDocs
+ if(r.error){$('peek').close();$('msg').textContent=r.error;return}
+ $('edaHelp').hidden=!r.token||!!pendingDocs||!!r.capture&&!r.noBoard; $('excerpt').value=r.text;pendingPics=r.images||{};ticket=r.token
+ $('photos').replaceChildren()
+ $('picinfo').textContent=Object.keys(pendingPics).length?(secret?'可点图放大。只发送勾选的公开配图，最多 4 张，勾选烧录截图时最多两次 Go 请求。':'仅本机预览，未开启识图。'):'未提取可用正文配图，按文字分析。'
+ for(let [id,src] of Object.entries(pendingPics)){
+  let label=el('label',''),c=el('input','');c.type='checkbox';c.value=id;c.disabled=!secret
+  label.append(photo(src),c,document.createTextNode(id+((r.flash||[]).includes(id)?' · 烧录截图候选':'')));$('photos').append(label)
+ }
+
+ let recap=$('recap39')
+ if(!recap){recap=el('p','');recap.id='recap39';$('captureState').after(recap)}
+ recap.textContent='已读取 '+r.text.length+' 字符、'+Object.keys(pendingPics).length+' 张图。'+(secret?'核对后生成七步教程。仅勾选的图片会发送。':'先在本机生成引导，进入步骤后可向 DeepSeek 提问。')
+ $('usepage').textContent=r.noBoard&&!secret?'先用网页预习 · 可提问':secret?'发送摘录与所选图给 Go，生成教程':'仅在本机生成计划';
+ if(!$('peek').open)$('peek').showModal()
+}
+$('readpage').onclick=()=>preview(false)
+$('nofiles').onclick=()=>preview('clear')
+$('pickfiles').onclick=()=>preview(true)
+$('backpage').onclick=()=>{pendingDocs=null;$('peek').close()}
+$('usepage').onclick=()=>{
+ if($('photos').querySelectorAll(':checked').length>4){$('picinfo').textContent='最多勾选 4 张，取消多余选择。';return}
+ const additions=pendingDocs;pendingDocs=null;$('peek').close();start(true,additions)
+}
+async function start(fromPage=false,provided=null){
+ if(active){await api.cancel();return}
+ if(!await saveSpace())return
+ const url=$('url').value.trim()
+ if(linkedBoard&&data.url===url&&!confirm('重新分析将另存为新快照，原进度可在我的复刻项目中打开。继续？'))return
+ const selected=fromPage===true&&secret?[...$('photos').querySelectorAll(':checked')].map(c=>c.value):[]
+ const same=data.url===url,docs=provided||(same?localDocs():[])
+ const extra=combineDocs(docs)
+ if(extra.length>6200){alert('补充资料过长，请精简。');return}
+ if(same&&data.groups&&(verified||checked.size)&&!confirm('重新分析会重置核对勾选，保留分步笔记和补充资料。继续？'))return
+ const include=!(extra&&secret)||confirm('是否将下列补充文字与本次资料一起发给 Go？取消则补充留在本地，仅分析原资料。\n'+extra)
+ const savedNotes=same?notes.slice():[],savedPos=same?pos:0
+ const context44=same&&data.groups?keepContext44():null
+ let error=await api.start(url,secret,include?extra:'',fromPage===true,selected,ticket);if(error){$('msg').textContent=error;return}
+ spaceReset();drawHistory();clearBoard();restartWizard();stage=route[savedPos][5];checked.clear();notes=savedNotes;pos=savedPos
+ pictures=fromPage===true?pendingPics:{};liveId=null;busy(true);previous=''
+ async function poll(){let r=await api.status();$('msg').textContent=r.msg
+ let sig=[r.id,!!r.groups,r.ai,r.busy,!!r.guide39].join('/')
+ if(sig!==previous){data=r;data.additions=docs;liveId=r.id;render();previous=sig}
+ if(r.busy)setTimeout(poll,450);else{
+  try{
+   if(r.url===url)restoreContext44(context44,r)
+   if(r.hasBoard&&r.groups){
+    await pickPCB(null,true)
+   }
+  }finally{busy(false);await saveSpace()}
+ }}
+ poll()
+}
+async function useStored(){
+ if(await api.has_saved_go()){secret='@windows';$('mode').textContent='AI 已启用 · Windows';$('settings').close()}
+ else{$('mode').textContent='本机分析 · 可选 DeepSeek';$('msg').textContent='读取项目后可在每一步提问，确认前不会向模型发送资料。'}
+}
+$('stored').onclick=useStored
+$('config').onclick=()=>$('settings').showModal();$('enable').onclick=()=>{secret=$('key').value.trim();$('mode').textContent=secret?'AI 已启用':'基础模式';$('settings').close()}
+function showCoverage(){
+ const box=$('sourceReport'),c=data.coverage
+ box.hidden=!data.groups;box.replaceChildren()
+ if(!data.groups)return
+ const headline=c?'已提取 '+c.total+' 段 · 成功的 AI 调查涉及 '+c.sent+' 段'+(c.partial?' · 有截断或达到上限':''):'旧进度缺少读取记录'
+ box.append(el('summary',headline+'　查看资料缺口'))
+ box.append(el('p','段数只统计成功提取的摘录。模型收到文字并不代表已采纳，视频、工程和外链要另行核对。'))
+ if(c){
+  if(c.images!=null)box.append(el('p','发现正文配图 '+c.images+' 张，只有预览时勾选的图片才会交给 AI。'))
+  for(const [title,items] of [['主动补查记录',c.search],['摘录缺少关键词 · 需人工核对',c.weak],['未完成的调查',c.failed],['需补齐',c.missing],['外链或文件入口 · 内容未核实',c.links],['文件处理记录',c.files],['摘录与调查轮次',c.rows]]){
+   if(!Array.isArray(items)||!items.length)continue
+   const d=el('details','');d.append(el('summary',title+' · '+items.length))
+   for(const s of items)d.append(el('div',String(s)))
+   box.append(d)
+  }
+ }
+ const add=el('button','补充资料');add.onclick=()=>$('plus').click();box.append(add)
+}
+function localDocs(){
+ return Array.isArray(data.additions)?data.additions.slice(0,7).map(x=>typeof x==='string'?x:''):[]
+}
+let draft=[],editStep=0
+function selectDoc(i){
+ editStep=i;$('docStep').value=String(i);$('notes').value=draft[i]||''
+}
+for(const [i,r] of route.entries())$('docStep').append(new Option(r[0],i))
+$('docStep').onchange=()=>{draft[editStep]=$('notes').value;selectDoc(+$('docStep').value)}
+$('docFile').onchange=async()=>{
+ const f=$('docFile').files[0];$('docFile').value=''
+ if(!f)return
+ try{
+  if(f.size>24000||!/[.](txt|csv|md|log)$/i.test(f.name))throw Error()
+  const s=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
+  if(!s.trim()||s.includes('\0')||s.length+$('notes').value.length+1>6000)throw Error()
+  $('notes').value+=($('notes').value?'\n':'')+s
+ }catch{alert('请选择 UTF-8 文本，单个文件不超过 24 KB，合计不超过 6000 字。未加入文件。')}
+}
+$('plus').onclick=()=>{
+ if(active)return
+ if(data.groups&&data.url!==$('url').value.trim()){alert('请先切回当前项目链接，或读取新项目。');return}
+ draft=localDocs();selectDoc(pos);$('extra').showModal()
+}
+$('apply').onclick=()=>{
+ draft[editStep]=$('notes').value.trim()
+ if(draft.join('').length>6000){alert('七步合计最多 6000 字，请精简后保存。');return}
+ if(!data.groups){alert('请先读取项目。若原页打不开，选下方「用补充资料分析」。');return}
+ const changed=JSON.stringify(localDocs())!==JSON.stringify(draft)
+ data.additions=draft.slice();$('extra').close()
+ if(changed)revised('补充资料变化')
+ render();spaceChanged()
+ $('msg').textContent='本机方案已更新，未发送 AI。'
+}
+$('smart28').onclick=()=>{$('apply').click();if(!$('extra').open){if(!cart.revision)revised('重新核对');reviewPlan()}}
+$('withDocs').onclick=async()=>{
+ draft[editStep]=$('notes').value.trim()
+ const s=combineDocs(draft)
+ if(!s||s.length>6200){alert('请填写补充内容，合计最多 6000 字。');return}
+ if(data.fromPage&&liveId!=null){
+  const r=await api.reuse_page(liveId)
+  if(r.error){alert(r.error);return}
+  pendingDocs=draft.slice();$('extra').close();if(!r.capture)r.capture='补充资料预览 · 不自动打开工程。'
+  await preview(false,r);return
+ }
+ if(data.fromPage){alert('恢复的进度不含原附件。请先保存到进度，再点读取图文。');return}
+ $('extra').close();start(false,draft.slice())
+}
+function combineDocs(docs){
+ return docs.map((t,i)=>t?.trim()?'【用户补充 · '+route[i][0]+'】\n'+t.trim():'').filter(Boolean).join('\n')
+}
+
+$('next').onclick=()=>{stage++;render()};$('evidence').onclick=()=>{stage=5;render()}
+$('save').onclick=()=>{if(!data.groups)return;let a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify({data,done:[...checked],stage,notes,pos})],{type:'application/json'}));a.download='ForgeLab-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('restore').onclick=()=>$('file').click()
+$('file').onchange=async()=>{try{let f=$('file').files[0];if(f.size>3000000)throw 1;let r=JSON.parse(await f.text());if(r.data.groups.length!==5||!r.data.groups.every(g=>Array.isArray(g)&&g.every(x=>x&&typeof x.name==='string'))||!Number.isInteger(r.stage)||r.stage<0||r.stage>5)throw 1;if(!await saveSpace())return;spaceReset();drawHistory();clearBoard();restartWizard()
+ notes=Array.isArray(r.notes)?r.notes.slice(0,7).map(v=>String(v||'').slice(0,800)):[]
+ pos=Number.isInteger(r.pos)&&r.pos>=0&&r.pos<7?r.pos:0
+ checked=new Set(r.done);pictures={};liveId=null;data=r.data;stage=r.stage;$('url').value=data.url;$('msg').textContent='已恢复笔记和清单。重新核对版本和板图后继续，未联网。';render()}catch{$('msg').textContent='无法读取进度文件。'}}
+window.addEventListener('pywebviewready',()=>{api=pywebview.api;Promise.resolve(useStored()).then(()=>listSpaces(true)).finally(()=>{$('go').disabled=false});$('go').onclick=readLink;$('url').onkeydown=e=>{if(e.key==='Enter')readLink()};$('classic').onclick=()=>api.legacy()})
+render()
+</script></html>

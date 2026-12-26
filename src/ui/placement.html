@@ -1,0 +1,78 @@
+<style>
+#bench{color:#172b43;font:14px/1.65 "Microsoft YaHei UI",sans-serif;background:#f3f6f9;padding:22px;border-radius:18px;box-sizing:border-box}
+#bench *{box-sizing:border-box}#bench .bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:10px 0}
+#bench h2{font-size:23px;letter-spacing:-.5px;margin:0 auto 0 0}
+#bench button,#bench input,#bench select{font:inherit;padding:7px 12px;border-radius:9px;border:1px solid #d7dfeb;background:white;color:#21405c;cursor:pointer;width:auto}
+#bench button:hover,#bench button.on{background:#125e61;color:white}
+#bench .layout{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:14px}
+#bench .part{padding:16px;background:white;border-radius:14px;overflow-wrap:anywhere}
+#bench .map{background-color:#092d37;background-image:radial-gradient(#1c4853 1px,transparent 1px);background-size:19px 19px;border-radius:14px;min-height:340px;display:grid;align-items:center}
+#bench svg{width:100%;display:block}#bench svg g{cursor:pointer}
+#bench .label{color:#577289;font-size:12px;letter-spacing:1px}
+#bench .refs{max-height:145px;overflow:auto}
+#bench .refs button{font-size:13px;padding:5px 9px}
+#bench .note{padding:10px 12px;border-radius:10px;background:#fff3da;color:#764517}
+#bench #pinref{font-size:26px;font-weight:bold}
+#bench #hinteda{color:#08645e;background:#e4f6f1;padding:11px;border-radius:9px}
+#bench #markeda{background:#125e61;color:white}
+@media(max-width:760px){#bench .layout{grid-template-columns:1fr}}
+</style>
+<div id=bench>
+<div class=bar><h2>焊前复核台</h2><span id=doneeda></span><select id=boardsel aria-label="选择板件"></select></div>
+<div class=bar><select id=sidesel aria-label="选择板面"></select><input id=findeda placeholder="位号 / 型号 / 封装" style="max-width:210px"><button id=mirror>水平镜像 · 关</button><button id=nexteda>下一待核项</button></div>
+<div class=layout><div class=map><svg viewBox="0 0 810 490" id=pcbmap></svg></div>
+<div class=part><div class=label>当前位号 · 单板</div><div id=pinref></div><div id=coordeda></div><hr><div class=label>对应 BOM · 请核对实物料袋</div><p id=bomeda></p><p id=hinteda></p><div class=bar><button id=markeda>标为已核对</button><button id=goeda>询问 AI</button></div></div></div>
+<div class="bar refs" id=edaRefs></div>
+<div class=note>圆点仅代表贴片中心，图中没有板框、布线、焊盘和极性。默认沿用导出坐标，背面可手动镜像。先核对接口位置和实物朝向。测试点、选配件及不贴装件请对照原理图，勾选只记录本次复核。</div>
+</div>
+<script>
+(()=>{
+const q=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg'
+let boards=[],pts=[],active=0,mirror=false,done=new Set(),selectedBoard=0
+const svg=(type,attributes,node)=>{let v=document.createElementNS(ns,type);for(let [k,x] of Object.entries(attributes))v.setAttribute(k,x);node.append(v);return v}
+function list(){return pts.map((p,i)=>i).filter(i=>pts[i].side===q('sidesel').value&&[pts[i].ref,pts[i].bom].join(' ').toLowerCase().includes(q('findeda').value.trim().toLowerCase()))}
+function show(){
+ let ids=list();if(!ids.includes(active))active=ids[0]
+ const map=q('pcbmap');map.replaceChildren();q('edaRefs').replaceChildren()
+ if(!pts.length)return
+ let xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2
+ let scale=Math.min(705/Math.max(1,Math.max(...xs)-Math.min(...xs)),396/Math.max(1,Math.max(...ys)-Math.min(...ys)))
+ const key=i=>selectedBoard+'-'+i
+ let labels=[]
+ for(const i of ids){
+  let p=pts[i],b=document.createElement('button');b.textContent=(done.has(key(i))?'✓ ':'')+p.ref;b.className=i===active?'on':'';b.onclick=()=>{active=i;show()};q('edaRefs').append(b)
+ }
+ for(const i of [...ids].sort((a,b)=>Number(b===active)-Number(a===active))){
+  let p=pts[i],x=405+(p.x-cx)*scale*(mirror?-1:1),y=245-(p.y-cy)*scale
+  let g=svg('g',{transform:'translate('+x+','+y+')'},map)
+  let color=i===active?'#ffce62':done.has(key(i))?'#78dfbd':'#c2e5ff'
+  svg('circle',{r:i===active?11:6,fill:color,stroke:'#092d37','stroke-width':2},g)
+  svg('title',{},g).textContent=p.ref+' · '+p.bom
+  if(!labels.some(([a,b])=>Math.abs(a-x)<48&&Math.abs(b-y)<22)){
+   svg('text',{y:-14,fill:color,'text-anchor':'middle','font-size':15,'font-weight':700,stroke:'#092d37','stroke-width':4,'paint-order':'stroke'},g).textContent=p.ref;labels.push([x,y])
+  }
+  g.onclick=()=>{active=i;show()}
+  if(i===active)setTimeout(()=>{if(g.parentNode===map)map.append(g)},0)
+ }
+ const p=pts[active]
+ q('doneeda').textContent=pts.filter((_,i)=>done.has(key(i))).length+' / '+pts.length+' 已核对'
+ q('pinref').textContent=p?p.ref:'无匹配项'
+ q('coordeda').textContent=p?p.side+' · X '+p.x+' / Y '+p.y+' mm · '+(p.sheet||'原理图待核'):''
+ q('bomeda').textContent=p?.bom||''
+ q('hinteda').textContent=p?.note?'AI 待核 · '+p.note:'请核对板面、位号、封装和实物标记。'
+ q('markeda').disabled=!p;q('markeda').textContent=done.has(key(active))?'撤销核对':'标为已核对'
+ q('markeda').onclick=()=>{if(done.has(key(active)))done.delete(key(active));else done.add(key(active));show()}
+ q('nexteda').onclick=()=>{let i=ids.find(i=>!done.has(key(i)));if(i!=null){active=i;show()}else q('doneeda').textContent='当前筛选已核完，请检查其他板面'}
+ q('goeda').hidden=!window.edaAsk||!p||p.bom.startsWith('物料行无法')
+ q('goeda').onclick=async()=>{const i=active;if(!confirm('仅发送所选位号的板面、型号、封装和规格给 Go，继续吗？'))return;const reply=await window.edaAsk(i);if(pts[i]===p&&active===i)q('hinteda').textContent=reply}
+}
+function choose(){
+ selectedBoard=Number(q('boardsel').value);pts=boards[selectedBoard].points
+ q('sidesel').replaceChildren(...[...new Set(pts.map(p=>p.side))].sort().reverse().map(x=>new Option(x==='T'?'正面 T':x==='B'?'背面 B':x,x)))
+ q('findeda').value='';active=0;mirror=false;q('mirror').textContent='水平镜像 · 关';show()
+}
+q('boardsel').onchange=choose;q('findeda').oninput=show;q('sidesel').onchange=()=>{mirror=false;q('mirror').textContent='水平镜像 · 关';show()}
+q('mirror').onclick=()=>{mirror=!mirror;q('mirror').textContent='水平镜像 · '+(mirror?'开':'关');show()}
+window.loadBoards=items=>{boards=items;done.clear();q('boardsel').replaceChildren(...items.map((b,i)=>new Option(b.name,i)));choose()}
+})()
+</script>
