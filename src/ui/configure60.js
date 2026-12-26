@@ -1,6 +1,6 @@
 // Preserve user decisions independently of model phrasing, scoped to the exact cited line.
-function configure60(card,rows,ev,cart,changed){
-  if(!rows?.length)return
+function configure60(card,rows,ev,cart,changed,extras){
+  if(!rows.length&&!ev?.groups61&&!extras?.length)return
   const box=el('section','','config60'),body=el('div',''),title=el('b','按作者说明选配')
   const parts=new Map((ev?.links57||[]).map(p=>[p.ref,p]))
   box.append(title,el('small',parts.size?'仅调整明确关联的选装位号。未核对的物料仍按原表复查。':'先记录偏好。补充当前 PCB 后，再核对位号、数量和板面。'),body)
@@ -29,7 +29,24 @@ function configure60(card,rows,ev,cart,changed){
         if(p?.signal60)item.append(el('small',r+' · '+p.signal60+(p.ports60?.length?' → '+p.ports60.join('、'):'')))
       }
       if(row.terms.includes('NTC 热敏电阻'))item.append(el('small','这里只统计位置。固定电阻与热敏电阻的温度响应不同，温度保护必须另行核实。'))
-      const valid=row.countable&&choice>=0&&row.refs.every(r=>parts.has(r))
+      if(row.confirm61){
+        const coords=row.refs.map(ref=>parts.get(ref))
+        if(coords.every(p=>p?.mark61&&p.xy)){
+          const sorted=coords.slice().sort((a,b)=>b.xy[1]-a.xy[1])
+          const panel=el('div','','rows61')
+          panel.append(el('small','顶面行序示意 · 仅画出两条候选支路，不代表焊盘形状'))
+          for(const p of sorted){
+            const label='「'+p.row61+'」',part=p.ref+' · '+p.value60+' · '+p.signal60
+            panel.append(el('p',label+'　│　'+part))
+          }
+          item.append(panel)
+        }
+        const confirm=el('button',cart.confirm61?.[key]?'已核对两行丝印 · 撤销':'我已对照 PCB 确认上述两行对应关系')
+        confirm.type='button'
+        confirm.onclick=()=>{cart.confirm61??={};cart.confirm61[key]=!cart.confirm61[key];changed();render()}
+        item.append(confirm)
+      }
+      const valid=(row.countable||row.defaults61?.includes(row.refs[choice]))&&choice>=0&&row.refs.every(r=>parts.has(r))&&(!row.confirm61||cart.confirm61?.[key])
       const use=valid?(pair?[row.refs[choice]]:choice===0?row.refs:[]):[]
       const omit=valid?row.refs.filter(r=>!use.includes(r)):[]
       if(valid){
@@ -38,7 +55,7 @@ function configure60(card,rows,ev,cart,changed){
           el('p',use.length?'装配 · 先核对 '+use[0]+' 所在'+parts.get(use[0]).side+'的封装与空间。'+(pair?'两项不可同时安装。':''):'装配 · 核实省略该项不影响其他功能。'))
       }else{
         item.append(el('p',pair?'二选一 · 不可同时装。'+(picked?'已选 '+picked+'，仍需核对实际电路。':'请先选定方案。'):row.quote))
-        if(!row.countable)item.append(el('small','暂不改动采购数量。需确认同版原理图、BOM 和具体装配条件。'))
+        if(pair||optional)item.append(el('small','未核对的选项不计入试算。先核对同版原理图、BOM 和实际安装条件。'))
       }
       for(const ref of [...row.refs,...row.candidates]){
         const part=parts.get(ref)
@@ -60,6 +77,7 @@ function configure60(card,rows,ev,cart,changed){
       }
       body.append(item)
     }
+    sheet61(body,ev,rows,cart,extras,card)
   }
   render();card.prepend(box)
 }
