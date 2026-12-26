@@ -136,7 +136,120 @@ def _offline_gzip_smoke():
     print("public gzip=offline fixture, bounded decoder")
 
 
+def _offline_guide_smoke():
+    from src.web_intake.guide import build_guide
+
+    got = build_guide(dict(source_status="pasted", items=[
+        dict(title="物料清单候选", source="项目说明", version="V1.2.1", priority="required"),
+        dict(title="视频教程入口", source="作者置顶", version="V1.2.1", priority="optional"),
+        dict(title="固件候选", source="网盘可见文件名", version="V1.2.1", priority="conditional"),
+    ]))
+    cards = got.get("cards", [])
+    if [x.get("id") for x in cards] != ["material", "download", "tutorial", "verify", "flash"]:
+        raise AssertionError("guide did not preserve the five step ordering")
+    first, _, tutorial, _, flash = cards
+    if first["status"] != "has_clues" or tutorial["status"] != "has_clues" or flash["status"] != "needs_evidence":
+        raise AssertionError("a clue was confused with proof of a completed or safe action")
+    if first["items"][0]["priority"] != "required" or tutorial["items"][0]["priority"] != "optional":
+        raise AssertionError("guide confused required BOM with optional tutorial")
+    if first["items"][0]["version"] != "V1.2.1" or "项目说明" not in first["items"][0]["source"]:
+        raise AssertionError("first step lost the source or board version")
+    no_clues = build_guide({})
+    if len(no_clues.get("cards", [])) != 5 or any(
+            x.get("status") != "needs_evidence" for x in no_clues["cards"]):
+        raise AssertionError("empty guide guessed readiness")
+    print("guide core=offline BOM/tutorial separated, source and version retained, flash gated")
+    from src.web_intake.public_page import analyze_public_url
+    html = ("<main><article><h1>开源控制器</h1>"
+            "<p>固件没有上传；只有 OTA patch.bin，不能拿来首刷。</p>"
+            "<p>教程没有上传。</p><p>图纸没有发布。</p></article></main>")
+    negative = build_guide(analyze_public_url(
+        "https://example.org/forgelab-package-smoke/negatives",
+        fetcher=lambda _: (html, "text/html")))
+    steps = {x["id"]: x for x in negative["cards"]}
+    download = steps["download"]["items"]
+    if (len(download) != 1 or not download[0]["title"].startswith("升级／OTA")
+            or download[0].get("filename") != "patch.bin"
+            or download[0].get("access_kind") != "author_page"
+            or steps["tutorial"]["status"] != "needs_evidence" or steps["tutorial"]["items"]
+            or steps["flash"]["status"] != "needs_evidence" or steps["flash"]["items"]):
+        raise AssertionError("the guide turned explicitly unavailable materials into usable candidates")
+    print("guide noun-first=offline negation respected")
+
+
+def _offline_ai_workflow_smoke():
+    from src.web_intake.ai_review import build_review, format_review, parse_review
+    from src.web_intake.public_page import analyze_public_url
+
+    source = "https://example.org/open-hardware/forgelab-ai-smoke"
+    visits = []
+    html = ("<main><article itemprop='articleBody'><h1>示例控制器</h1>"
+            "<p>V6.7.8 必须核对<a href='/open-hardware/download/Lumen-BOM-v6.7.8.csv'>下载物料清单</a></p>"
+            "<p><a href='https://github.com/forgelab-smoke/public-example/releases/download/v6.7.8/Lumen-v6.7.8.eprj3'>下载同版工程图</a></p>"
+            "<p><a href='https://pan.quark.cn/s/ForgeLabSynthetic016'>网盘领取资料</a></p>"
+            "<p><a href='https://www.bilibili.com/video/BV1Zz4y1W7Q0/'>作者视频教程</a></p>"
+            "</article></main>")
+
+    def fixture(url):
+        visits.append(url)
+        return html, "text/html"
+
+    analyzed = analyze_public_url(source, fetcher=fixture)
+    refs = analyzed.get("items", [])
+    kinds = {row.get("access_kind") for row in refs}
+    if visits != [source] or not {"direct_artifact", "netdisk", "tutorial"} <= kinds:
+        raise AssertionError("offline public fixture did not distinguish source-linked artifact, file-host entry and tutorial")
+    review = build_review(analyzed, context="板版 V6.7.8；API_KEY: MockSecret016NeverSend")
+    by_kind = {row["category"]: row for row in review["evidence"]}
+    if set(by_kind) != {"material", "download", "tutorial"} or "MockSecret016NeverSend" in review["prompt"]:
+        raise AssertionError("usable AI context lost its bounded evidence or copied a secret")
+    simulation = {section: [{"evidence_id": by_kind[kind]["id"], "priority": "first"}]
+                  for section, kind in (("materials", "material"), ("downloads", "download"),
+                                        ("tutorials", "tutorial"))}
+    eid = by_kind["material"]["id"]
+    simulation["next_actions"] = [{"action": "locate_bom", "evidence_ids": [eid]}]
+    text = format_review(parse_review(json.dumps(simulation), review))
+    if eid not in text or "来源" not in text:
+        raise AssertionError("accepted simulated review did not render its actual source references")
+    simulation["materials"][0]["evidence_id"] = "E99"
+    try:
+        parse_review(json.dumps(simulation), review)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown model-generated evidence ID was accepted")
+    print("AI workflow core=offline source clues/redacted evidence/mock review/unknown ID rejected")
+    from src.web_intake import analyze_sources
+    absent = analyze_sources(project_text="暂未提供其他固件。")
+    if any("固件候选" in row.get("title", "") for row in absent["items"]):
+        raise AssertionError("raw materials still mislabel explicitly unavailable firmware as a candidate")
+    print("public absence=raw unavailable candidate excluded")
+
+
+def _frozen_mcp_handoff_smoke():
+    """Verify what the onboarded user copies, without touching a client's files."""
+    if not getattr(sys, "frozen", False):
+        return
+    from src.ui.help_view import mcp_snippet
+
+    expected = Path(sys.executable).with_name("ForgeLab-MCP.exe")
+    opencode = json.loads(mcp_snippet("opencode"))["mcp"]["servers"]["forgelab"]
+    codex = mcp_snippet("codex").splitlines()
+    if (not expected.is_file() or opencode != {"type": "local", "command": [str(expected)]}
+            or len(codex) != 2 or codex[0] != "[mcp_servers.forgelab]"
+            or not codex[1].startswith("command = ")
+            or json.loads(codex[1].removeprefix("command = ")) != str(expected)):
+        raise AssertionError("AI client snippets did not point at the portable sibling MCP executable")
+    print("AI client config=frozen sibling stdio path, no config writes")
+
+
 def main():
+    import os
+    os.environ.update(PYDANTIC_AI_NO_BANNER="1",PYDANTIC_AI_NO_VERSION_CHECK="1")
+    if len(sys.argv)>=4 and sys.argv[1]=="--verify-public-agent":
+        from src.ui.agent_verify import verify
+        verify(sys.argv[3:],sys.argv[2],os.environ.pop("FORGELAB_VERIFY_GO",""))
+        return 0
     if len(sys.argv) == 3 and sys.argv[1] == "--smoke-log":
         path = Path(sys.argv[2])
         # Only write where the developer explicitly asked; never replace a previous log.
@@ -144,16 +257,34 @@ def main():
             with redirect_stdout(out), redirect_stderr(out):
                 sys.argv[:] = [sys.argv[0], "--smoke"]
                 try:
+                    from src.agent_lab.trial import Plan
+                    from src.agent_lab.browser import visible
+                    from playwright.sync_api import sync_playwright
+                    with sync_playwright() as p:
+                        print("agent imports PASS",p.chromium.name)
                     _offline_url_smoke()
                     _offline_multi_source_smoke()
                     _offline_public_url_smoke()
                     _offline_gzip_smoke()
+                    _offline_guide_smoke()
+                    _offline_ai_workflow_smoke()
+                    _frozen_mcp_handoff_smoke()
                     workbench()
                 except BaseException:
                     traceback.print_exc()
                     return 1
         return 0
-    workbench()
+    if "--classic" in sys.argv:
+        sys.argv.remove("--classic")
+        workbench()
+    else:
+        from src.ui.workshop import launch
+        try:
+            launch(sys.argv[2] if len(sys.argv)==3 and sys.argv[1]=="--workshop-smoke" else None)
+        except Exception:
+            if "--workshop-smoke" in sys.argv:
+                raise
+            workbench()
     return 0
 
 

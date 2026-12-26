@@ -51,4 +51,26 @@ def smoke(exe, cwd, env, expected_version=None):
     fallback = [part for part in called.get("content", ()) if part.get("type") == "text"]
     if not fallback or json.loads(fallback[0].get("text", "")) != converted:
         raise RuntimeError("packaged MCP lacked an equivalent inspectable text response")
-    return "MCP stdio PASS; inherited pipes; initialize 2025-11-25; tools/list=2; local text call, no network\n"
+    proof = "MCP stdio PASS; inherited pipes; initialize 2025-11-25; tools/list=2; local text call, no network"
+    if expected_version is not None and tuple(map(int, expected_version.split("."))) >= (0, 1, 5):
+        guide = converted.get("guide")
+        order = ("material", "download", "tutorial", "verify", "flash")
+        if not isinstance(guide, dict) or guide.get("schema_version") != 1:
+            raise RuntimeError("packaged MCP did not include the five-step guide")
+        steps = guide.get("steps", [])
+        if tuple(step.get("id") for step in steps) != order or steps[-1].get("status") != "needs_evidence":
+            raise RuntimeError("packaged MCP guide is missing steps or incorrectly advances flashing")
+        if not guide.get("next_action") or not guide.get("ai_question"):
+            raise RuntimeError("packaged MCP guide lacks safe next action or offline question")
+        proof += "; guide=5 steps, flash gated"
+    if expected_version is not None and tuple(map(int, expected_version.split("."))) >= (0, 1, 6):
+        review = converted.get("ai_review")
+        if not isinstance(review, dict) or review.get("schema_version") != 1:
+            raise RuntimeError("packaged MCP tool lost the local evidence-based AI review context")
+        evidence = review.get("evidence")
+        if not isinstance(evidence, list) or not evidence or any(
+                not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]
+                for row in evidence):
+            raise RuntimeError("packaged MCP tool omitted bounded review evidence IDs")
+        proof += "; AI evidence supplied, no model call"
+    return proof + "\n"
