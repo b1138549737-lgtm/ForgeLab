@@ -23,6 +23,7 @@ PATTERNS = [
     r"(?is)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)",
     r"(?im)\b(?:authorization\s*:\s*)?bearer\s+[^\s,;]+",
     r"""(?im)(?:api[_ -]?key|password|passwd|secret|token|authorization|cookie|密钥|密码|令牌)["']?\s*[:=：]\s*[^\r\n]+""",
+    r"(?i)oc_sk_[a-z0-9_-]{8,}",
     r"(?i)\b(?:sk[-_]|gh[pousr]_|github_pat_|AKIA)[A-Za-z0-9._-]{8,}",
     r"""(?im)(?:[a-z]:[\\/]|\\\\[^\\\s]+\\|/(?:home|Users|private|mnt|tmp|var|root|etc|opt)/|~/)[^\r\n]*""",
     r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b",
@@ -73,6 +74,17 @@ def build_draft(context=None, target="author", symptom=""):
     if r:
         lines.extend(["证据性质："+_status(r.get("evidence_kind"))+"；结论："+_status(r.get("overall")),
                       "文件指纹："+_status(_map(r.get("file_check")).get("status"))+"；构建记录："+_status(_map(r.get("build_evidence_check")).get("status"))])
+        action = {
+            "FILE_MISMATCH": "先重新获取作者同次发布的完整包，再核对文件。不要据原清单判断当前文件的引脚。",
+            "SIGNAL_CONFLICT": "先向作者确认与图纸版号配套的完整发布包，换包后复查。",
+        }.get(r.get("overall")) if isinstance(r.get("overall"), str) else None
+        if r.get("overall") == "UNKNOWN":
+            action = ("请作者补充同次构建的可移植记录，再检查引脚。" if
+                      _map(r.get("file_check")).get("status") == "MATCH" and
+                      _map(r.get("build_evidence_check")).get("status") == "UNKNOWN"
+                      else "先按本地报告补齐缺失证据，不推断兼容性。")
+        if action:
+            lines.append("优先执行的本地建议（请保留顺序）"+action)
         for row in map(_map,_items(r.get("signal_checks"))):
             if row.get("signal") in ("SDA","SCL"):
                 lines.append("{}：{}；图纸 {} / 清单 {}。".format(row["signal"],_status(row.get("status")),_gpio(row.get("diagram_gpio")),_gpio(row.get("firmware_gpio"))))

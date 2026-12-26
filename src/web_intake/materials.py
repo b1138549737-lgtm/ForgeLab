@@ -185,7 +185,7 @@ def analyze_sources(project_text="",video_text="",disk_text=""):
                 add(title,priority,url,base_note+"仅为入口，未打开，未验证内容或可下载性。",version)
             details=tuple(_types(safe))
             for tag in details:
-                if re.search(r"不提供|未上传|尚未公开|暂不公开|暂无|未发布|停止提供|暂未放出",safe):
+                if re.search(r"不提供|未提供|未上传|尚未公开|暂不公开|暂无|未发布|停止提供|暂未放出|没有(?:上传|发布|释放|提供|列出)|首刷未(?:单独)?发布",safe):
                     add("作者说明暂不可取得","conditional",None,
                         base_note+"没有把这一段列为可下载材料；需要时请回原页或向作者确认。",version)
                     continue
