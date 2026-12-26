@@ -351,6 +351,14 @@ class Bridge:
         except Exception:pass
         return dict(error='处理失败。检查视频格式、网络或本机转写环境，也可改选短视频及字幕。')
 
+    def eda57(self,number,op,key=''):
+        from src.eda.bridge57 import request
+        try:return request(self,number,op,key)
+        except Exception as exc:
+            if type(exc)==ValueError and str(exc).startswith(('请','工程中','单板')):
+                return dict(error=str(exc)[:100])
+            return dict(error='读取未完成。检查当前 PCB、CLI 版本与工程下载权限，也可手动补件。')
+
     def board47(self,number):
         import webview
         from src.providers.board47 import review,read_local_bytes

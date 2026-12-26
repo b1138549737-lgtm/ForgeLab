@@ -52,6 +52,11 @@ function panel56(body,btn){
  clues56(card)
  if(!lesson)return
  const needs=['功能介绍与板版','同版原理图与 PCB','制板说明与 Gerber','带位号的 BOM 和板外配件','装配顺序和方向图','固件对应板版及烧录说明','预期现象与测试条件']
+ if(cart.material46?.evidence?.links57?.length){
+   needs[1]='当前板与作者发布版本的对应关系'
+   needs[3]='单板 BOM 之外的配件与选装项'
+   needs[4]='器件方向与实际装配顺序'
+ }
  if(row?.ref||row?.local){
    const d=el('details','','source56')
    d.append(el('summary',(row.local?'本机线索':row.ref+' · 查看原文')+'　'+row.action),el('p',row.source),el('p','复核方法 · '+row.check))
