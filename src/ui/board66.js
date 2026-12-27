@@ -33,6 +33,7 @@ function center(){
  move66(box)
 }
 function clear66(){
+ hideCoach68()
  halt66();close3D66();infoAI66='';boardDrawn66='';frameKey66=''
  $('answer66').hidden=true;$('reticle66').hidden=true
  $('svg').replaceChildren();$('dock').classList.remove('expand')
@@ -52,6 +53,7 @@ function pick(p,zoom=true,answer='',clicked=false){
  if(!target||!b){toast('没有唯一匹配的焊盘，请检查板件和位号。');return}
  const side=clicked?layer:side66(target)
  if(!side){toast('装配面与焊盘信息不一致或缺失，请先核对原文件。');return}
+ if(coach68&&coach68.p.ref!==p.ref)hideCoach68()
  const flip=side!==layer
  close3D66();halt66()
  $('reticle66').hidden=true
@@ -62,7 +64,7 @@ function pick(p,zoom=true,answer='',clicked=false){
 }
 function face(l){
  halt66();close3D66()
- if(layer!==l){part=null;infoAI66='';$('reticle66').hidden=true}
+ if(layer!==l){hideCoach68();part=null;infoAI66='';$('reticle66').hidden=true}
  layer=l;mirror=l===2;dock(true)
 }
 function fromSearch66(){
@@ -75,7 +77,7 @@ function dock(on,byHand=true,preserve=false){
  if(on&&!b){toast('先在「工程核对」关联板图，再定位焊盘。');if(byHand&&m.pos!==1)host.next(1);on=false}
  if(on)host.closeChat()
  $('dock').hidden=!on;$('pin').textContent=on?'收起板图':'查看 PCB'
- if(!on){halt66();close3D66();return}
+ if(!on){hideCoach68();halt66();close3D66();return}
  $('bname').textContent=m.materials[0]?.name||m.name
  $('bname').title=m.name
  $('faces').innerHTML=btn('正面','face(1)',layer===1?'on':'')+btn('背面','face(2)',layer===2?'on':'')+

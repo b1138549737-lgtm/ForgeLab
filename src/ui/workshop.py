@@ -1490,7 +1490,7 @@ def launch(proof=None):
                 template=(here/file).read_text('utf8')
                 insert=template.rfind('<script>')
                 template=template[:insert]+'<style>'+(here/'theme66.css').read_text('utf8')+'</style>'+template[insert:]
-                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','stages66.js'] if key=='GUIDE64' else [])
+                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','stages66.js'] if key=='GUIDE64' else [])
                 addons='\n'.join((here/js).read_text('utf8') for js in scripts)
                 addons=addons.replace((here/'model67.js').read_text('utf8').split('// VIEW67')[0],'')
                 template=template.replace('host.loaded(window,',addons+'\nhost.loaded(window,')

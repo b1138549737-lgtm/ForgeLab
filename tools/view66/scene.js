@@ -150,7 +150,7 @@ export function mount(host,board,box,side,still,lost){
  renderer.dispose();renderer.forceContextLoss()}}
 }
 
-export function real(host,meshes,side,lost){
+export function real(host,meshes,side,lost,still=()=>false){
  const world=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.01,100000),group=new T.Group()
  world.add(group,new T.HemisphereLight(0xffffff,0xbfd7f9,1.85))
  const sun=new T.DirectionalLight(0xfff5e3,2);sun.position.set(-2,5,6);world.add(sun)
@@ -170,7 +170,11 @@ export function real(host,meshes,side,lost){
  host.append(renderer.domElement)
  const ctl=new OrbitControls(camera,renderer.domElement)
  const draw=()=>renderer.render(world,camera)
+ let flying=0,selection=[],face=side,detail=false
+ const stop=()=>{cancelAnimationFrame(flying);flying=0}
+ ctl.addEventListener('start',stop)
  const reset=()=>{
+  stop();detail=false
   const zoom=Math.max((size.y+size.z)*.57,size.x*.56/camera.aspect)/Math.tan(camera.fov*Math.PI/360)+size.y*.38
   camera.position.set(0,-.62,side===2?-1:1).normalize().multiplyScalar(zoom)
   ctl.target.set(0,0,0);ctl.update();draw()
@@ -178,10 +182,36 @@ export function real(host,meshes,side,lost){
  function resize(){
    const w=host.clientWidth,h=host.clientHeight
    if(!w||!h)return
-   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();reset()
+   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+   if(detail)focus(selection,face,true);else reset()
  }
  ctl.addEventListener('change',draw);renderer.domElement.addEventListener('webglcontextlost',lost)
  const ro=new ResizeObserver(resize);ro.observe(host);resize()
+ function focus(indices=selection,layer=face,instant=false){
+  stop();selection=indices;face=layer
+  if(!indices.length){reset();return}
+  const bounds=new T.Box3()
+  group.updateMatrixWorld(true)
+  for(const id of indices){
+    if(!meshData[id])return
+    bounds.expandByObject(meshData[id])
+  }
+  const dim=bounds.getSize(new T.Vector3()),target=bounds.getCenter(new T.Vector3())
+  if(!Number.isFinite(dim.length())||!dim.length())return
+  const dist=Math.max((dim.y+dim.z)*.83,dim.x*.83/camera.aspect,size.length()*.023)/Math.tan(camera.fov*Math.PI/360)+dim.z
+  const end=target.clone().add(new T.Vector3(0,-.63,layer===2?-1:1).normalize().multiplyScalar(dist))
+  const from=camera.position.clone(),origin=ctl.target.clone(),start=performance.now()
+  detail=true
+  function frame(now){
+   const t=instant||still()?1:Math.min(1,Math.max(0,(now-start)/720))
+   const k=t*t*(3-2*t)
+   ctl.target.lerpVectors(origin,target,k)
+   camera.position.lerpVectors(from,end,k)
+   ctl.update();draw()
+   flying=t<1?requestAnimationFrame(frame):0
+  }
+  frame(start)
+ }
  let highlighted=0
  function highlight(indices){
   const chosen=new Set(indices)
@@ -189,14 +219,14 @@ export function real(host,meshes,side,lost){
   meshData.forEach((mesh,i)=>{
    const on=chosen.has(i)
    mesh.material.emissive.setHex(on?0xff8a0a:0)
-   mesh.material.emissiveIntensity=on?.82:0
+   mesh.material.emissiveIntensity=on?.39:0
    if(!mesh.userData.orig)mesh.userData.orig=mesh.material.color.clone()
    mesh.material.color.copy(mesh.userData.orig).multiplyScalar(!highlighted||on?1:.42)
   })
   draw()
  }
- return {reset,highlight,snapshot:()=>({real:true,highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
-   ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);ctl.dispose()
+ return {reset,highlight,focus,snapshot:()=>({real:true,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
+   stop();ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);ctl.dispose()
    for(const m of meshData){m.material.dispose();m.geometry.dispose()}
    renderer.dispose();renderer.forceContextLoss()
  }}

@@ -110,7 +110,7 @@ function box(title,body){return '<section class=box><h3>'+esc(title)+'</h3>'+bod
 function paint(model){
  const changed=!m||m.id!==model.id,move=changed||model.pos!==m.pos
  const swap=changed||m.tag!==model.tag||m.name!==model.name||m.ev?.fingerprint57!==model.ev?.fingerprint57
- if(swap){clear66();manual=null;part=null;mirror=false;layer=1}
+ if(swap){geometry68=null;clear66();manual=null;part=null;mirror=false;layer=1}
  if(move&&!swap){manual=null;clear66()}
  document.body.dataset.step=model.pos
  const ref=part?.ref

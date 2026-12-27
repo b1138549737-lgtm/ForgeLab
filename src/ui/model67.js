@@ -34,7 +34,7 @@ async function decodeStep67(wasm,blob){
 }
 // VIEW67
 let job67=null
-async function real67(){
+async function real67(auto=false){
  if(job67||!scene66)return
  const ticket=sceneTicket66,fp=m.ev?.fingerprint57,job=new AbortController()
  job67=job
@@ -42,16 +42,18 @@ async function real67(){
  const valid=()=>job===job67&&ticket===sceneTicket66&&fp===m.ev?.fingerprint57
  button.disabled=true;busy.textContent='正在导出并解析 STEP · 保持 PCB 页打开'
  try{
-  const raw=await host.step67(fp)
+  const cached=auto===true&&geometry68?.fp===fp&&geometry68.id===m.id
+  const raw=cached?{}:await host.step67(fp)
   if(!valid())return
   if(raw.error){busy.textContent=raw.error;return}
-  const result=JSON.parse(raw.result)
+  const result=cached?geometry68.result:JSON.parse(raw.result)
   const bytes=s=>Uint8Array.from(atob(s),a=>a.charCodeAt(0)).buffer
-  for(const mesh of result.meshes){
+  if(!cached)for(const mesh of result.meshes){
     mesh.points=new Float32Array(bytes(mesh.points));mesh.indices=new Uint32Array(bytes(mesh.indices))
   }
+  geometry68={id:m.id,fp,result}
   const box=$('scene66'),old=scene66,previous=box.querySelector('canvas')
-  scene66=window.ForgeScene66.real(box,result.meshes,layer,()=>{if(ticket===sceneTicket66)close3D66()})
+  scene66=window.ForgeScene66.real(box,result.meshes,layer,()=>{if(ticket===sceneTicket66)close3D66()},still66)
   old.dispose();previous?.remove()
   busy.textContent='专业版 STEP · '+result.meshes.length+' 个网格 · '+result.faces.toLocaleString()+' 个三角面'
   $('steps66').innerHTML='<div class="row66">'+btn('重置视角','scene66.reset()')+btn('装配示意','open3D66()')+btn('返回 2D','close3D66()','blue')+'</div><small>库模型可能缺件 · 没有验证每个器件的实物尺寸和装配间隙</small>'
@@ -69,11 +71,21 @@ async function real67(){
   const select=()=>{
     const key=picker.value,indices=names.get(key)||[]
     scene66.highlight(indices)
+    const hit=lookup64(key)
+    if(hit){
+      if(part?.ref!==hit.ref){infoAI66='';part=hit;hideCoach68();layer=side66(hit)||layer;mirror=layer===2;draw();center()}
+      scene66.focus(indices,side66(hit)||layer)
+    }else{scene66.reset();hideCoach68()}
     busy.textContent=key?'STEP  /  '+key+' · '+lookup64(key).side+' · '+indices.length+' 个网格':'专业版 STEP · '+result.meshes.length+' 个网格 · '+result.faces.toLocaleString()+' 个三角面'
   }
   picker.onchange=select
+  const zoom=document.createElement('button')
+  zoom.textContent='局部放大';zoom.onclick=()=>{if(picker.value)select();else toast('先选择位号')}
+  $('steps66').querySelector('.row66').prepend(zoom)
+  $('steps66').querySelector('small').textContent=(cached?'本次会话的 STEP 快照':'专业版 STEP')+' · '+refs.length+' 个位号可定位 · 模型仅供核对'
   $('steps66').querySelector('.row66').prepend(picker)
   if(part&&refs.includes(part.ref.toUpperCase())){picker.value=part.ref.toUpperCase();select()}
+  else if(part)busy.textContent=part.ref+' 无唯一模型，请返回 2D 核对焊盘'
  }catch(e){if(valid())busy.textContent='无法解析 STEP，保留示意图。请检查模型大小和桌面专业版。'}
  finally{if(job67===job)job67=null;button.disabled=false}
 }
