@@ -20,7 +20,7 @@ def locate(model):
     if s=='AHT20':return 'https://www.aosong.com/userfiles/files/media/Data%20Sheet%20AHT20.pdf',s
     if s=='BMP280':return 'https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf',s
     if s.startswith(('ESP32','ESP8266')):
-        for package,name in [('ESP32-S3-WROOM-1','esp32-s3-wroom-1_wroom-1u'),('ESP32-C3-MINI-1','esp32-c3-mini-1_mini-1u'),('ESP32-C3-WROOM-02','esp32-c3-wroom-02'),('ESP32-WROOM-32E','esp32-wroom-32e_esp32-wroom-32ue'),('ESP32-WROOM-32','esp32-wroom-32')]:
+        for package,name in [('ESP32-S3-WROOM-1','esp32-s3-wroom-1_wroom-1u'),('ESP32-C3-MINI-1','esp32-c3-mini-1'),('ESP32-C3-WROOM-02','esp32-c3-wroom-02'),('ESP32-WROOM-32E','esp32-wroom-32e_esp32-wroom-32ue'),('ESP32-WROOM-32','esp32-wroom-32')]:
             if s.startswith(package):break
         else:
             m=re.match(r'(ESP8266|ESP32-?(?:[CSH][0-9])?)',s)

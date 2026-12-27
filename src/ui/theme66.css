@@ -259,3 +259,12 @@ body.present66 .solderLine66 button{font-size:14px!important}
 .plan83 p{margin:6px 0;line-height:1.65}
 .plan83 small,.plan83>span{opacity:.78}
 .plan83 summary{cursor:pointer;font-size:12px;margin:6px 0}
+
+.tree84 summary{cursor:pointer;font-weight:600;padding:6px 0}
+.tree84 details{padding:5px 0;border-bottom:1px solid #8495bb33;overflow-wrap:anywhere}
+.branch84{border-left:3px solid #96a4bf66;padding:12px 15px;margin:8px 0;background:#8495bb0c;border-radius:0 12px 12px 0}
+.focus84{border-color:#496ff6;background:#496ff611}
+.checks84{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.checks84 label{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px}
+.checks84 input{accent-color:#366ef6}
+.memo84{width:100%;border:1px solid #8998bb55;background:transparent;color:inherit;font:inherit;border-radius:7px;padding:8px}

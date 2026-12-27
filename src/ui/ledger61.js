@@ -206,3 +206,31 @@ function boardList80(cart,boards,url,current){
      lesson:!!sheet,points:ev.links57?.length||0}
  })
 }
+
+const milestones84=['已核版','已收到 PCB','已备料','已焊接','已写入程序','已验证']
+function branches84(cart){
+ const pack=cart.files84||{}
+ const all=[cart.material46?.evidence,...(cart.bank66||[])].filter(x=>key80(x))
+ const branches=all.map(x=>({board:x.board66,key:key80(x),models:(x.groups61||[]).filter(g=>g.valid&&g.refs?.some(r=>/^U\d+$/.test(r))).map(g=>String(g.label).split(' ')[0])}))
+ for(const x of pack.boards||[]){
+   if(!branches.some(b=>b.board===x.board))branches.push({board:x.board,key:JSON.stringify([x.board,x.rows]),models:[]})
+ }
+ if(!branches.length)branches.push({board:'待关联工程',key:'project',models:[]})
+ return branches.slice(0,8).map(b=>{
+   const entry=cart.memory84?.[b.key]||{}
+   return {...b,done:milestones84.filter(v=>entry[v]),note:entry.note||''}
+ })
+}
+function materials84(cart){
+ const {boards=[],attachments=[],source=[],manuals=[]}=cart.files84||{}
+ return {attachments,source,manuals,schematic:boards.flatMap(b=>b.rows.map(row=>b.board+' · '+row))}
+}
+function record84(cart,key,item,value){
+ if(!branches84(cart).some(b=>b.key===key)||!(milestones84.includes(item)||item==='note'))return false
+ cart.memory84??={}
+ const row=cart.memory84[key]??={}
+ row[item]=item==='note'?String(value).trim().slice(0,300):!!value
+ cart.serial84=(cart.serial84||0)+1
+ delete cart.plan83
+ return true
+}

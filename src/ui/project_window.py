@@ -216,6 +216,7 @@ def snapshot(url,raw,paths):
     lib.cover64=raw.get('cover','')
     lib.links=[s for s in raw['links'] if re.fullmatch(r'https://github\.com/[\w.-]+/[\w.-]+',s)]
     lib.interactive=True
+    lib.downloads84=raw.get('downloads',[])[:40]
     lib.partial=bool(raw.get('clipped')) or len(raw.get('downloads',[]))>=40 or len(raw.get('images',[]))>=30
     lib.external=[cleaned(e) for e in raw.get('external',[])]
     lib.image_count=len(raw.get('images',[]))

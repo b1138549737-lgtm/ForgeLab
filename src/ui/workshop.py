@@ -252,6 +252,37 @@ class Bridge:
             return r
         except Exception:return dict(error='未能完成复核，保留原有资料。')
 
+    def library84(self,number,op,args=None):
+        from src.providers.library84 import scan, sheets, circuit
+        if self.state.get('id')!=number or self.state.get('busy'):
+            return dict(error='请重新打开项目')
+        try:
+            if op=='public':
+                from src.providers.library84 import public_index
+                result=public_index(self._snapshot[1])
+            elif op=='sheets':
+                result=dict(manuals=sheets(args))
+            elif op=='circuit':
+                selected=self.import52(number)
+                if not selected.get('boards'):
+                    return dict(error=selected.get('error','未选中完整工程'))
+                result=dict(boards=circuit(selected))
+            elif op=='source':
+                import webview
+                from src.intake.bom_file import read_local_bytes
+                paths=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=False,
+                       file_types=('源码与压缩包 (*.zip;*.ino;*.cpp;*.c;*.h;*.ini;*.py)',))
+                if not paths:return dict(cancel=True)
+                p=Path(paths[0])
+                result=scan(p.name,read_local_bytes(str(p)))
+            else:
+                return dict(error='不支持的资料类型')
+            if self.state.get('id')==number:
+                return result
+        except Exception:
+            pass
+        return dict(error='未读取到可用资料。请核对版本、格式和大小，压缩包请选小于 8 MiB 的 ZIP。')
+
     def import52(self,number):
         import webview,json
         from src.providers import fusion52 as f

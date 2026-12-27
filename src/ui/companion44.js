@@ -19,7 +19,7 @@
   const label=()=>version()?'AT32'+version():matrix()?'待选主板':'当前项目'
   const here=()=>guided?pos:[3,2,4,5,6][stage]
   const ready=()=>!active&&!!liveId&&data.id===liveId&&!!data.groups&&here()!==undefined
-  const scope=()=>JSON.stringify([liveId,key(),here(),revision(),guided])
+  const scope=()=>JSON.stringify([liveId,key(),here(),revision(),guided,cart.serial84||0])
   const active44=()=>dialog.dataset.channel==='official'
   let shown='',pending=null,notice='',opening=null
   const control=(title,fn,cls='')=>{
@@ -235,6 +235,7 @@
     bubble.append(el('b',kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
     if(a.plan83){
       const info=a.plan83
+      if(info.fact)bubble.append(el('p','资料核对 · '+info.fact))
       if(info.gaps?.length)bubble.append(el('p','待核对 · '+info.gaps.join(' / ')))
       bubble.append(el('small','规划 · '+[...new Set(info.calls)].join(' / ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
       for(const reason of info.errors)bubble.append(el('p','已重试 · '+reason))
@@ -406,7 +407,7 @@
     const d=el('dialog','','confirm44');d.id='confirm44'
     const area=el('textarea','');area.readOnly=true;area.value=prompt
     area.setAttribute('aria-label','将发送至 '+aiName()+' 的完整文字')
-    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','按进度和反馈查询以下阶段资料，最多 6 次模型请求。不会勾选进度、下单或写入设备。'))
+    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','查询预览内的资料摘要和用户勾选进度，不发送本地备注，最多 6 次模型请求。不会勾选进度、下单或写入设备。'))
     if(prompt.startsWith('你是只读复刻助手'))d.append(el('p','工程助手仅查询当前位号。最多 7 次模型请求，包含纠错。明确请求定位时会打开板图，不写入 EDA。'))
     d.append(el('h2','确认本轮对话'),el('p','发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)),area,
       control('返回修改',()=>d.close('cancel')),control('确认发送',()=>d.close('send'),'primary'))
@@ -427,6 +428,9 @@
     if(!matrix()&&vendor46==='deepseek'){
       request.agent82=true
       request.plan83=true
+      request.tree84=true
+      request.branches84=branches84(cart).map(({board,done})=>({board,done}))
+      request.library84=materials84(cart)
       request.followPlan83=cart.plan83?.rev===revision()&&cart.plan83.done===verified
       request.memory82=memory82(cart)
     }
