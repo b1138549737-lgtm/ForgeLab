@@ -47,6 +47,7 @@
    const confirm=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
    const extra=cart.bank66||[],bank=ev?[ev,...extra]:[]
    return {id:liveId,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
+     boards80:pos===3?boardList80(cart,bank,data.url,sheet?cart.lesson45:null):[],
      materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,origin:x.origin66||'file'})),
      tick:cart.tick66||{},url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
      title:(data.title||'本机项目').split(' - 立创')[0].slice(0,90),route:route[pos],proof,
@@ -271,10 +272,7 @@
    const id=liveId,owner=cart
    $('qa').close()
    const previous={...cart},done=verified
-   cart.material46={...cart.material46,evidence:all[0]}
-   cart.bank66=all.slice(1)
-   cart.rev46=(cart.rev46||0)+1
-   for(const k of ['lesson45','choice59','decisions60','confirm61','tick66'])delete cart[k]
+   change80(cart,all,data.url)
    verified=Math.min(verified,1)
    if(!await saveSpace()){
      if(owner===cart&&liveId===id){
@@ -294,12 +292,13 @@
    if(!await child.confirmSwitch66(all[i].board66)||owner!==cart||rev!==cart.rev46)return
    boardBusy66=true
    try{
-     if(await activateBoard66([all[i],...all.filter((x,j)=>i!==j)]))child.toast('已切换板件，请重新生成教程并核对本板。')
+     if(await activateBoard66([all[i],...all.filter((x,j)=>i!==j)]))child.toast(cart.lesson45?'已恢复本板教程，请对照版本。':'已切换板件，请预览当前板教程。')
    }finally{boardBusy66=false}
  }
  async function boards66(action,key='',name=''){
    if(boardBusy66||window.lessonBusy66||chatBusy||active||switching||spaceLoading||!child)return
    const owner=cart,id=liveId,stamp=cart.rev46,origin=child
+   const keepPrevious=action==='read'&&origin.keep80()
    const valid=()=>owner===cart&&id===liveId&&child===origin&&stamp===cart.rev46&&!active&&!spaceLoading&&!switching
    if(action==='use'){
      if(!origin.cachePick66?.[key])return
@@ -327,7 +326,10 @@
        if(!v.view59?.border||!v.fingerprint57||!v.links57?.length){origin.boardError66('未读到有效板图。先检查活动页和工程权限。');return}
        v.board66=name;v.origin66=standard?'standard':'live'
        // A new live project must not silently inherit the previous board list.
-       if(await activateBoard66([v]))origin.finishBoards66()
+       const old=cart.material46?.evidence
+       const keep=!standard&&old&&keepPrevious
+       const others=keep?[old,...cart.bank66||[]].filter(x=>x.board66!==v.board66):[]
+       if(await activateBoard66([v,...others]))origin.finishBoards66()
        else origin.boardError66('未能保存板图，请检查空间或重试。')
      }else origin.boardResult66(action,v)
    }catch{if(valid())origin.boardError66('未能获取这块板。检查专业版窗口或重新选择快照。')}
