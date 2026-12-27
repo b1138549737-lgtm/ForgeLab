@@ -16,3 +16,25 @@ body.present66 #qa{font-size:16px}body.present66 #qaout{line-height:1.85}
 #assistPins64:empty{display:none}#assistPins64{display:flex;gap:7px;flex-wrap:wrap;padding:9px 0}#assistPins64 button{color:#254cb7;background:#e9f0ff;border-radius:11px;font-weight:600;min-height:34px}
 body.flowStill66 #pulse66,body.flowStill66 #pulse66 .pulse-stream i{animation:none!important}
 @media(prefers-reduced-motion:reduce){#pulse66,#pulse66 .pulse-stream i{animation:none!important}}
+
+/* Keep analysis on the same surface as its parent workspace. */
+#pulse66{--fg:#182642;--muted67:#60708a;--rule:#e2e8f4;--panel:#fff;--sub:#f4f7fc;--accent:#395be4;--good:#057a66;--wash:#dcf7ef;
+ color:var(--fg);background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:0;overflow:hidden;box-shadow:0 12px 44px #25396520,0 2px 7px #1e335408;width:min(364px,90vw)}
+.flowDark66 #pulse66{--fg:#edf3ff;--muted67:#a7b9d6;--rule:#33445c;--panel:#162238;--sub:#1d2d47;--accent:#a3baff;--good:#70e2cc;--wash:#173f41}
+#pulse66 .pulse-head{padding:15px 18px;gap:10px;background:linear-gradient(110deg,var(--sub),var(--panel))}
+#pulse66 .pulse-head i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:none;color:var(--accent)}
+#pulse66 .pulse-head i:before{content:"✦";font:19px "Segoe UI Symbol"}
+#pulse66 .pulse-head strong{font-size:15px}
+#pulse66 time,#pulse66 .pulse-stream span{color:var(--muted67)}
+#pulse66 button{color:var(--muted67);background:transparent;font-weight:500}
+#pulse66 button:hover{background:var(--sub);color:var(--accent)}
+#pulse66 .pulse-stream{border-top:1px solid var(--rule);padding:5px 20px 10px}
+#pulse66 .pulse-stream>div{position:relative;color:var(--fg);margin:0;min-height:37px;gap:12px}
+#pulse66 .pulse-stream b{font-weight:500}
+#pulse66 .pulse-stream i{background:var(--wash);color:var(--good);width:20px;height:20px;font-weight:700}
+#pulse66 .pulse-stream>div:not(:last-child):before{content:"";position:absolute;width:1px;height:13px;left:10px;top:30px;background:var(--rule)}
+#pulse66[data-state=running] .pulse-stream>div:last-child{color:var(--accent)}
+#pulse66[data-state=running] .pulse-stream>div:last-child i{border-color:var(--rule);border-right-color:var(--accent);box-sizing:border-box}
+#pulse66 p{margin:0;background:var(--sub);color:var(--good);padding:12px 18px}
+#pulse66[data-state=error] :is(p,.pulse-head strong){color:#bc590b}
+.flowDark66 #pulse66[data-state=error] :is(p,.pulse-head strong){color:#f5bb79}

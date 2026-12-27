@@ -374,6 +374,59 @@ class Bridge:
         except Exception:
             return dict(error='请选择本机导出的 coach-data.json，检查格式、位号、板名和大小（不超过 3 MB）。普通 PCB 源文件请用「补充工程」。')
 
+    def step67(self,number,fingerprint):
+        import base64
+        from src.eda import bridge57
+        source=getattr(self,'_live67',None)
+        def valid():
+            return (source and source is getattr(self,'_live67',None) and number==source[0]==self.state.get('id')
+                    and fingerprint and fingerprint==source[3] and not self.state.get('busy'))
+        if not valid():return dict(error='请先在工程核对重新读取当前专业版 PCB，再取同一会话的 STEP。')
+        try:
+            _,sid,target,_=source
+            if bridge57.identify(sid)!=target:raise ValueError()
+            from src.eda.live import STEP,INFO
+            import json,zlib
+            code=INFO+'const target='+json.dumps(target)+';'+STEP
+            encoded=bridge57.cli('invoke','--session',str(sid),'--timeout','75000','--code-file','-',code=code)
+            if len(encoded)>14000000:raise ValueError()
+            decoder=zlib.decompressobj(31)
+            raw=decoder.decompress(base64.b64decode(encoded,validate=True),64000001)
+            if not decoder.eof or len(raw)>64000000 or not raw.startswith(b'ISO-10303-21;'):raise ValueError()
+            if not valid() or bridge57.identify(sid)!=target:raise ValueError()
+            return self._decode67(encoded,valid)
+        except Exception:
+            return dict(error='STEP 未取得或当前板已切换。请核对 PCB 页并保持打开，仍可使用焊盘示意。')
+
+    def _decode67(self,encoded,valid):
+        import webview,json,base64,time
+        from pathlib import Path
+        here=Path(__file__).resolve()
+        root=here.parent/'cad67'
+        if not root.is_dir():root=here.parents[2]/'.forgelab-build/cad67/node_modules/occt-import-js/dist'
+        decoder=(root/'occt-import-js.js').read_text('utf8')
+        wasm=base64.b64encode((root/'occt-import-js.wasm').read_bytes()).decode('ascii')
+        script=(here.parent/'model67.js').read_text('utf8').split('// VIEW67')[0]
+        # Separate renderer, no Python bridge. Only bundled code runs, board bytes are data.
+        view=webview.create_window('ForgeLab · 模型解析',html='<html><body></body></html>',hidden=True)
+        self._project_windows.add(view)
+        try:
+            if not view.events.loaded.wait(15):raise ValueError()
+            view.evaluate_js(decoder+';window.reader67=occtimportjs;true')
+            view.evaluate_js(script+';decodeStep67('+json.dumps(wasm)+','+json.dumps(encoded)+');true')
+            until=time.monotonic()+100
+            while valid() and time.monotonic()<until:
+                status=view.evaluate_js('window.state67')
+                if status=='ready':
+                    return dict(result=view.evaluate_js('window.model67'))
+                if status=='failed':break
+                time.sleep(.35)
+            raise ValueError()
+        finally:
+            self._project_windows.discard(view)
+            try:view.destroy()
+            except Exception:pass
+
     def scene66(self):
         from pathlib import Path
         return Path(__file__).with_name('three66.js').read_text('utf8')
@@ -1437,8 +1490,9 @@ def launch(proof=None):
                 template=(here/file).read_text('utf8')
                 insert=template.rfind('<script>')
                 template=template[:insert]+'<style>'+(here/'theme66.css').read_text('utf8')+'</style>'+template[insert:]
-                scripts=['common66.js']+(['lens66.js','board66.js','stages66.js'] if key=='GUIDE64' else [])
+                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','stages66.js'] if key=='GUIDE64' else [])
                 addons='\n'.join((here/js).read_text('utf8') for js in scripts)
+                addons=addons.replace((here/'model67.js').read_text('utf8').split('// VIEW67')[0],'')
                 template=template.replace('host.loaded(window,',addons+'\nhost.loaded(window,')
                 template=template.replace('/*WA_THEME*/',(here/'components64.css').read_text('utf8'))
                 template=template.replace('/*WA_JS*/',(here/'components64.js').read_text('utf8'))

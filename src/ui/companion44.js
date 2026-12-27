@@ -959,9 +959,21 @@
         const r=await api.deep42(id,'general',a.preview,material)
         if(!valid())return
         if(r.steps?.length!==7){msg=r.error||'无法生成，请重试。';return}
+        let retained=0
+        const before=cart.lesson45
+        if(r.source67&&before?.source67===r.source67&&before.rev===rev&&before.provider===aiName()){
+          r.steps.forEach((step,i)=>{
+            const prior=before.steps?.[i]
+            if(step.local&&!step.ref&&prior?.ref&&!prior.local&&
+               (step.fallback67||[0,5,6].includes(i)&&step.localRef||step.source==='本机核对 · 缺少直接引文')){
+              r.steps[i]={...step,fallback67:false,localRef:undefined,action:prior.action,check:prior.check,ref:prior.ref,source:prior.source,local:false,retained67:true}
+              retained++
+            }
+          })
+        }
         made=true
-        flow?.mark(pulse,'核对步骤和来源',r.steps.filter(s=>!s.local).length+' 步 AI 建议')
-        cart.lesson45={url,rev,provider:aiName(),steps:r.steps,scope:r.scope,alerts:r.alerts,tokens:r.tokens}
+        flow?.mark(pulse,'核对步骤和来源',r.steps.filter(s=>!s.local&&!s.retained67).length+' 步新建议'+(retained?' · 沿用 '+retained+' 步':''))
+        cart.lesson45={url,rev,source67:r.source67,retained67:retained,provider:aiName(),steps:r.steps,scope:r.scope,alerts:r.alerts,tokens:r.tokens}
         spaceChanged()
       }catch{msg='生成失败，原有进度已保留。'}
       finally{

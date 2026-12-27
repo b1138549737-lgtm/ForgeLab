@@ -149,3 +149,55 @@ export function mount(host,board,box,side,still,lost){
  group.children.forEach(m=>{m.geometry.dispose();m.material.map?.dispose();m.material.dispose();m.dispose?.()})
  renderer.dispose();renderer.forceContextLoss()}}
 }
+
+export function real(host,meshes,side,lost){
+ const world=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.01,100000),group=new T.Group()
+ world.add(group,new T.HemisphereLight(0xffffff,0xbfd7f9,1.85))
+ const sun=new T.DirectionalLight(0xfff5e3,2);sun.position.set(-2,5,6);world.add(sun)
+ const meshData=meshes.map((item,i)=>{
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.BufferAttribute(item.points,3));g.setIndex(new T.BufferAttribute(item.indices,1))
+   g.computeVertexNormals()
+   const color=item.color?new T.Color().fromArray(item.color).convertSRGBToLinear():new T.Color(i?0xb1bfd0:0x116458)
+   const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.58,metalness:.13}))
+   group.add(mesh);return mesh
+ })
+ const box=new T.Box3().setFromObject(group),size=box.getSize(new T.Vector3())
+ if(!(size.length()>0&&size.length()<1e6))throw Error('bounds')
+ group.position.copy(box.getCenter(new T.Vector3())).negate()
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
+ host.append(renderer.domElement)
+ const ctl=new OrbitControls(camera,renderer.domElement)
+ const draw=()=>renderer.render(world,camera)
+ const reset=()=>{
+  const zoom=Math.max((size.y+size.z)*.57,size.x*.56/camera.aspect)/Math.tan(camera.fov*Math.PI/360)+size.y*.38
+  camera.position.set(0,-.62,side===2?-1:1).normalize().multiplyScalar(zoom)
+  ctl.target.set(0,0,0);ctl.update();draw()
+ }
+ function resize(){
+   const w=host.clientWidth,h=host.clientHeight
+   if(!w||!h)return
+   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();reset()
+ }
+ ctl.addEventListener('change',draw);renderer.domElement.addEventListener('webglcontextlost',lost)
+ const ro=new ResizeObserver(resize);ro.observe(host);resize()
+ let highlighted=0
+ function highlight(indices){
+  const chosen=new Set(indices)
+  highlighted=chosen.size
+  meshData.forEach((mesh,i)=>{
+   const on=chosen.has(i)
+   mesh.material.emissive.setHex(on?0xff8a0a:0)
+   mesh.material.emissiveIntensity=on?.82:0
+   if(!mesh.userData.orig)mesh.userData.orig=mesh.material.color.clone()
+   mesh.material.color.copy(mesh.userData.orig).multiplyScalar(!highlighted||on?1:.42)
+  })
+  draw()
+ }
+ return {reset,highlight,snapshot:()=>({real:true,highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
+   ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);ctl.dispose()
+   for(const m of meshData){m.material.dispose();m.geometry.dispose()}
+   renderer.dispose();renderer.forceContextLoss()
+ }}
+}

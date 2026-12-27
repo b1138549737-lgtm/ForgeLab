@@ -95,6 +95,7 @@ function liveView66(){
          assembly:scene66?.snapshot(),origin:m?.ev?.origin66}
 }
 function close3D66(){
+ job67?.abort();job67=null
  sceneTicket66++;scene66?.dispose();scene66=null
  $('scene66').replaceChildren();$('scene66').hidden=true
  $('steps66').hidden=true;$('modelLabel66').hidden=true
@@ -120,6 +121,11 @@ async function open3D66(){
    const s=$('steps66')
    s.innerHTML='<div class="row66">'+labels.map((name,i)=>btn(name,'phase66('+i+')')).join('')+'</div><div class="row66">'+
       btn('展开分层','explode66()')+btn('重置视角','scene66.reset()')+btn('返回 2D','close3D66()','blue')+'</div><small></small>'
+   if(m.ev?.origin66==='live'){
+     const load=document.createElement('button')
+     load.id='load67';load.textContent='读取真实 STEP';load.onclick=real67
+     s.querySelector('.row66:nth-child(2)').prepend(load)
+   }
    s.hidden=false
    const bounds=$('svg').querySelector('path').getBBox()
    scene66=window.ForgeScene66.mount(box,b,{x:bounds.x,y:bounds.y,width:bounds.width,height:bounds.height},layer,
