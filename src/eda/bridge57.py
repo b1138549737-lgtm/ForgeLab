@@ -194,5 +194,7 @@ def request(bridge,number,op,key,board_name=None):
             except Exception:
                 r['checks'].append('真实板图未对齐或接口不可用，保留位号示意。请检查当前板后重读。')
         if identify(s['id'])!=t:return dict(error='窗口已变化，请重新检测。')
-        if valid():return r
+        if valid():
+            bridge._live67=(number,s['id'],t,r.get('fingerprint57'))
+            return r
     return dict(error='选定工程或 PCB 已切换，请重新检测。')

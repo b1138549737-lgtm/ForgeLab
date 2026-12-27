@@ -18,7 +18,7 @@
      line.append(icon,el('b',item.text),el('span',item.detail))
      stream.append(line)
    }
-   elapsed.textContent=age().toFixed(1)+' s'
+   elapsed.textContent=Math.floor(age())+' 秒'
  }
  function mark(id,text,detail=''){
    if(id!==operation||panel.dataset.state!=='running')return
@@ -32,7 +32,7 @@
    panel.hidden=false;panel.classList.remove('mini');panel.dataset.state='running'
    label.textContent=name;result.hidden=true;fold.textContent='收起'
    mark(operation,initial,detail)
-   cycle=setInterval(()=>elapsed.textContent=age().toFixed(1)+' s',250)
+   cycle=setInterval(()=>elapsed.textContent=Math.floor(age())+' 秒',1000)
    return operation
  }
  function stop(){clearInterval(cycle);clearTimeout(hide)}

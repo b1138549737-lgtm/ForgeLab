@@ -162,3 +162,22 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #dock #answer66{max-height:175px}
 #dock #answer66 button{display:block;margin-top:6px}
 #dock:has(#answer66:not([hidden])) #pad{min-height:120px}
+
+#dock .tools.lens67{display:flex;flex-wrap:nowrap;gap:3px;padding:9px 14px;background:#111e30;border-block:1px solid #ffffff12}
+#dock .tools.lens67 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;color:#c8d7ea;border-radius:9px;padding:0;width:34px;height:32px}
+#dock .tools.lens67 button:hover{background:#ffffff15;color:#fff}
+#dock .lens67 svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#dock .tools.lens67 #angle{margin-left:auto;width:auto;padding:0 13px;color:#87ebd9;background:#5ddbc71a}
+#dock .tools.lens67 #angle:hover{background:#5ddbc72a}
+#dock #steps66{background:#111e30;padding:10px 12px}
+#dock #steps66 .row66{gap:2px;padding:3px}
+#dock #steps66 .row66:first-child{background:#071526;border-radius:11px;margin:0 auto 7px}
+#dock #steps66 .row66 button{background:none;border:none;color:#adbed5;font-size:12px;padding:8px}
+#dock #steps66 .row66 button:hover{background:#22384f;color:white}
+#dock #steps66 .row66:first-child button{flex:1;white-space:nowrap;padding-inline:5px}
+#dock #steps66 .row66 button.on{background:#2c435c;color:#fff}
+#dock #steps66 .row66 #load67,#dock #steps66 .row66 button.blue{color:#7ee7d2;background:#183d43}
+#dock #steps66 .row66 #load67:disabled{opacity:.65}
+#dock #steps66 small{font-size:11px;color:#97acc5}
+
+#stepRefs67{padding:7px 10px;max-width:145px;background:#1c354b;color:#e3f0ff;border:1px solid #385370;border-radius:8px;font-size:12px}
