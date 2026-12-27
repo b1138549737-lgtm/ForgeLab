@@ -18,7 +18,7 @@ function evidence66(){
  '<details class="facts66"><summary>查看分析依据'+(t.partial?' · 资料可能不完整':'')+'</summary>'+
  '<p>'+(t.chars?'正文 '+t.chars+' 字符，发现 '+t.links+' 个附件入口，文件报告 '+t.reports+' 条，网页表格或文件 BOM '+t.boms+' 份，程序线索 '+t.programs+' 条。'+t.pictures+' 个图位中取得 '+t.images+' 张候选图。资料缺口记录 '+t.gaps+' 条。':'此工作区没有保存采集统计，可查看原文和相关资料。')+'</p>'+
  '<p>发现入口不代表已解析文件。图片仅在识图确认后送审，板图留在本机。教程只使用预览确认的文字。'+esc(lesson?lesson.provider+' · '+(lesson.tokens?lesson.tokens+' tokens':'用量未返回'):'尚未生成当前版本的 AI 教程。')+'</p>'+
- rows.map((r,i)=>'<button class="refrow66" onclick="host.next('+i+')"><b>0'+(i+1)+' '+titles[i]+'</b><span>'+esc(r.retained67?'沿用前次建议':r.local?r.review81||'本机补充':r.source||r.ref||'AI 建议')+'</span></button>').join('')+'</details>'
+ rows.map((r,i)=>'<button class="refrow66" onclick="host.next('+i+')"><b>0'+(i+1)+' '+titles[i]+'</b><span>'+esc(r.retained67?'沿用前次建议':r.corrected82&&!r.local?'纠错后采用 · '+r.corrected82:r.local?r.review81||'本机补充':r.source||r.ref||'AI 建议')+'</span></button>').join('')+'</details>'
 }
 function boardTag66(){
  const x=m.materials[0]
@@ -87,6 +87,16 @@ function overview80(){
      '<small>'+(row.lesson?'已关联教程':'未关联教程，选配待核')+'</small></div>'
  }).join('')
  return box('分板核对 · '+rows.length+' 块板图','<p>以下按每种板各一块预览。版本可能互斥，不自动相加。切板后下方明细同步切换。</p><div class="orders66">'+body+'</div>')
+}
+function agentPin82(meta){
+ const p=lookup64(meta.ref)
+ if(!p||m.ev?.board66!==meta.board||p.side!==meta.side||!side66(p)||
+    p.pads.filter(x=>String(x[0])==='1').length!==1||
+    !m.ev.groups61?.some(g=>g.valid&&g.group===meta.group&&g.refs.includes(meta.ref)))return false
+ pick(p)
+ if(part!==p)return false
+ markPad81(p,'1')
+ return true
 }
 function locate81(i){
  const p=m.points[i],target=m.step?.focus80

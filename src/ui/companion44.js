@@ -233,6 +233,11 @@
     const a=t.reply, bubble=el('div','','reply answer44')
     const kind={local:'本机提示',reference:'AI 建议 · 可核对来源',question:'AI 追问 · 缺少直接依据'}
     bubble.append(el('b',kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    if(a.agent82){
+      const info=a.agent82
+      bubble.append(el('small','工程助手 · '+info.calls.map(c=>c==='bom'?'物料':'焊盘').join(' → ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
+      for(const reason of info.errors)bubble.append(el('p','已重试 · '+reason))
+    }
     if(a.citation){
       const d=el('details','')
       d.append(el('summary','查看引用资料'),el('p',a.citation));bubble.append(d)
@@ -329,6 +334,11 @@
     if(tracing())messages.append(tracePanel(caseTurn()))
     const last=history().at(-1)
     window.studio64?.replyPins(!mine&&!notice&&last?.step===step&&last.rev===revision()&&!last.closed?last:null)
+    const saved=memory82(cart)
+    if(saved&&!matrix()&&vendor46==='deepseek'){
+      status.append(el('small','已记住 · '+saved.board+' / '+saved.ref+' · 可追问“它在板上哪里？”'))
+      status.append(control('忘记器件焦点',()=>{if(!pending&&!loading45){delete cart.agent82;spaceChanged();sync()}}))
+    }
     if(!tracing()&&(!last||last.step!==step||last.closed||last.rev!==revision())){
       const need=!data.hasBoard&&!cart.material46?.evidence&&step>0?'现在只有网页资料，不能确认板件配套。':''
       const variant=matrix()&&step===5?(version()==='M412'?'未标版本的旧 HEX 暂不能认定适用。':version()==='F421'?'带 F421 标记的程序仅是候选。':'请先说明主控丝印。'):''
@@ -390,6 +400,7 @@
     const d=el('dialog','','confirm44');d.id='confirm44'
     const area=el('textarea','');area.readOnly=true;area.value=prompt
     area.setAttribute('aria-label','将发送至 '+aiName()+' 的完整文字')
+    if(prompt.startsWith('你是只读复刻助手'))d.append(el('p','工程助手仅查询当前位号。最多 7 次模型请求，包含纠错。明确请求定位时会打开板图，不写入 EDA。'))
     d.append(el('h2','确认本轮对话'),el('p','发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)),area,
       control('返回修改',()=>d.close('cancel')),control('确认发送',()=>d.close('send'),'primary'))
     document.body.append(d)
@@ -401,11 +412,15 @@
   async function send(){
     const typed=input.value.trim()
     const q=window.studio64?.follow69?.(typed)||typed
-    if(!q||pending||!ready()||!active44())return
+    if(!q||pending||loading45||!ready()||!active44())return
     const owner=cart,id=liveId,step=here(),v=version(),stamp=scope()
     const trouble=issue(step)||/卡住|看不懂|没找到|不确定|不能确定|不明|不清楚|缺少|不正常|怎么问|试过|还是不|仍|失败|无效|依然|没用|不行|找不到|报错|不亮|无法|异常|卡在/.test(q)
     const phase=cart.coach43?.[key()]?.[step]===2||/试过|仍未|依然|还是不|没用|不奏效/.test(q)?2:trouble?1:0
     const request={vendor:vendor46,material46:cart.material46,q,step,version:v,done:verified,phase,history:recent(),followDisplay:tracing()}
+    if(!matrix()&&vendor46==='deepseek'){
+      request.agent82=true
+      request.memory82=memory82(cart)
+    }
     request.part70=window.studio64?.mapping69?.(q,true)||null
     request.geometry69=window.studio64?.mapping69?.(q)||null
     // Keep only the bounded state derived from user observations on this version/revision.
@@ -434,6 +449,11 @@
       const reply=result.reply||result.local
       if(!reply){notice=result.error||'没有取得建议，请稍后重试。';return}
       const log=changed()
+      const ev=cart.material46?.evidence,meta=reply.agent82
+      if(meta&&meta.board===ev?.board66&&key80(ev)){
+        cart.agent82={ref:meta.ref,board:meta.board,fp:ev.fingerprint57,step,
+          project:cart.revision?.n||0,extra:cart.extraRev44||0,action:meta.action}
+      }else if(/[A-Z]+\d+/i.test(q))delete cart.agent82
       log.turns=[...log.turns.slice(-23),{q,reply,step,rev:revision(),localOnly:!!result.local,tokens:result.tokens||0}]
       job.answer=log.turns.at(-1)
       if(reply.trace){
@@ -460,6 +480,7 @@
   $('clearChat').onclick=()=>{
     if(!active44())return oldClear()
     if(pending||!confirm('移除当前版本这一步的本机对话？实物进度不会改变。'))return
+    if(cart.agent82?.step===here())delete cart.agent82
     const log=changed();log.turns=log.turns.filter(t=>t.step!==here());delete log.open[here()]
     if(here()===6){
       delete log.tracePage
@@ -949,12 +970,17 @@
       window.lessonBusy66=true
       try{
         const material={...cart.material46,vendor:vendor46}
+        if(vendor46==='deepseek'){
+          material.memory82=memory82(cart)
+          material.repair82=true
+        }
         const a=await api.deep42(id,'general','',material)
         if(!valid())return
         if(!a.preview){msg=a.error;return}
         flow?.mark(pulse,'请检查发送范围','等待确认')
         const d=el('dialog','');d.id='deepPreview';d.style.width='min(680px,85vw)'
         const text=el('textarea','');text.readOnly=true;text.value=a.preview;text.style.height='38vh';text.style.width='100%'
+        if(material.repair82)d.append(el('p','沿用本板已核对的器件焦点。若采购或装配建议未通过，最多追加一次纠错请求，仅使用预览内资料和校验反馈。'))
         d.append(el('h3','七步预习 · '+aiName()),el('p','按量计费。仅发送下方可见的公开摘录、已保存的补充和识图文字及任务说明。'+coverage45(a.preview)),text,control('取消',()=>d.close()),control('确认发送',()=>d.close('send'),'primary'))
         document.body.append(d)
         const yes=await new Promise(done=>{d.onclose=()=>done(d.returnValue==='send');d.showModal()})
