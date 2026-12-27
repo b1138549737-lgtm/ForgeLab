@@ -181,3 +181,20 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #dock #steps66 small{font-size:11px;color:#97acc5}
 
 #stepRefs67{padding:7px 10px;max-width:145px;background:#1c354b;color:#e3f0ff;border:1px solid #385370;border-radius:8px;font-size:12px}
+
+#dock.coaching68 :is(#answer66,#info){display:none!important}
+#dock.coaching68 #pad{min-height:145px}
+#dock.coaching68 #steps66 small{display:none}
+#coach68{min-height:138px;max-height:35%;padding:14px 17px 0;background:#15253a;color:#e2ecf9;border-top:1px solid #31445d;overflow:auto;scrollbar-width:thin;font:14px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif}
+#coach68 .head68,#coach68 .actions68,#coach68 .meter68{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#coach68 .head68 b{color:#82e5d8;font-size:15px}
+#coach68 small,#coach68 summary{font-size:12px;color:#b9cce4}
+#coach68 .meter68 button{flex:1;border:0;height:12px;border-radius:6px;background:linear-gradient(#364860,#364860) center/100% 3px no-repeat;padding:0}
+#coach68 .meter68 button.lit{background:linear-gradient(#63dec9,#63dec9) center/100% 3px no-repeat}
+#dock #coach68 p{color:#e2ecf9;line-height:1.65;font-size:14px;margin:6px 0 9px}#coach68 summary{cursor:pointer}
+#coach68 .actions68{position:sticky;bottom:0;background:#15253a;padding:10px 0;justify-content:flex-start}
+#coach68 .actions68 button{color:#e7f1ff;background:#263c55;border:0;border-radius:9px;padding:7px 10px;font-size:13px}
+#coach68 .actions68 .next68{background:#85e7d6;color:#073532;margin-left:auto}
+#coach68 .actions68 button:hover{filter:brightness(1.2)}
+#dock.coaching68.expand #coach68{max-height:29%}
+@media(max-height:720px){#dock.coaching68{overflow-y:auto}#coach68{max-height:215px}#dock.coaching68 #pad{min-height:200px}}
