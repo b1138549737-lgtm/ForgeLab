@@ -240,3 +240,16 @@ body.present66 .solderLine66 button{font-size:14px!important}
 .photo74 [hidden]{display:none}
 .photo74 img{width:auto;max-width:98%;max-height:155px;border-radius:7px}
 .photo74 button:disabled{opacity:.55}
+
+.review79{margin-top:16px;overflow-wrap:anywhere}
+.totals79,.filter79{display:flex;gap:8px;flex-wrap:wrap}
+.totals79>div{flex:1;padding:10px;text-align:center;border-radius:12px;background:var(--base66);white-space:nowrap}
+.totals79>div:first-child{color:var(--accent66);background:var(--light66)}
+.filter79 input,.filter79 select{min-width:0;max-width:100%;padding:9px 10px;border:1px solid var(--hair66);background:var(--paper66);color:var(--pen66);border-radius:9px;font:inherit}
+.filter79 input{flex:1 1 145px}
+.review79 [role=status]{display:block;margin-top:8px;color:var(--weak66)}
+.review79 .order66[hidden]{display:none}
+.review79 .row66 b{white-space:nowrap}
+.ref79{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:5px;margin-right:6px;max-width:100%}
+.ref79 small{margin:0}
+.ref79 .pin66{max-width:100%;white-space:normal;overflow-wrap:anywhere}

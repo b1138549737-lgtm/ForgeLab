@@ -35,17 +35,51 @@ function boardPanel66(){
 function locations66(){
  return '<div class="scroll locs66">'+m.points.map((p,i)=>'<button class="item" data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')"><b>'+esc(p.ref)+'</b><span class="grow">'+esc(p.label||p.bom||'规格待核')+'</span><small>'+esc(p.side||'待核')+(p.pads?.length?' ↗':'')+'</small></button>').join('')+'</div>'
 }
+function filterOrders79(root){
+ const query=root.querySelector('input[type=search]').value.trim().toLowerCase()
+ const state=root.querySelector('select').value
+ let shown=0
+ for(const row of root.querySelectorAll('.order66')){
+   const match=(!state||row.dataset.states.includes(state))&&(!query||row.textContent.toLowerCase().includes(query))
+   row.hidden=!match
+   if(match)shown++
+ }
+ root.querySelector('[role=status]').textContent=shown?'显示 '+shown+' 行 · 筛选不改变用量':'没有匹配项，请换个关键词或切回全部。'
+}
+function orders79(plan){
+ const byRef=new Map(m.points.map((p,i)=>[p.ref,i]))
+ const counts=plan.totals
+ const states=['待核','计入','留空']
+ const isolated=Object.entries(m.ev.duplicates62||{})
+ const rows=plan.groups.map(g=>{
+   const flags=new Set(g.items.map(v=>v.status))
+   const incomplete=!g.items.length||g.items.length!==g.refs.length
+   if(incomplete)flags.add('待核')
+   const title=g.group?'#'+g.group+' · '+g.label:g.label
+   const tags=g.items.map(v=>{
+     const i=byRef.get(v.ref),here=i!=null&&m.points[i]?.pads?.length
+     const label=esc(v.ref)+' · '+esc(v.status)
+     const detail=i==null?'当前板图无此位号':v.reason||(!here?'无定位数据':'')
+     const chip=here?'<button class="pin66" data-part66="'+esc(v.ref)+'" onclick="showPick66('+i+')">'+label+'</button>':'<span>'+label+'</span>'
+     return '<div class="ref79">'+chip+(detail?'<small>'+esc(detail)+'</small>':'')+'</div>'
+   }).join('')
+   return '<div class="order66" data-states="'+[...flags].join(' ')+'"><div class="row66"><strong>'+esc(title)+'</strong><b>计入 '+g.count+'</b></div>'+
+     '<small>原表 '+esc(g.qty??'待核')+' · '+esc(g.status||'核对装配条件')+'</small>'+
+     (incomplete?'<p>位号缺失或重复，请核对同版原表。'+esc(g.refs.join('、'))+'</p>':'')+tags+'</div>'
+ }).join('')
+ return '<section class="review79"><div class="totals79">'+states.map(s=>'<div>'+s+' <b>'+counts[s]+'</b></div>').join('')+'</div>'+
+   '<p>按当前板的位号试算。待核不等于不装，先看原因，再核对同版资料。辅料和其他板件另计。</p>'+
+   (isolated.length?'<p>重号已隔离，不参与计数和定位。'+isolated.map(([r,n])=>esc(r)+' × '+esc(n)).join('、')+'</p>':'')+
+   '<div class="filter79"><input type="search" placeholder="搜位号、型号或规格" aria-label="搜索当前板物料" oninput="filterOrders79(this.closest(\'.review79\'))">'+
+   '<select aria-label="按装配状态筛选物料组" onchange="filterOrders79(this.closest(\'.review79\'))"><option value="">全部物料组</option>'+states.map(s=>'<option value="'+s+'">含'+s+'项</option>').join('')+'</select></div>'+
+   '<small role="status">点击位号定位焊盘 · 同组保留其他位号供对照</small><div class="orders66">'+rows+'</div></section>'
+}
 function purchase66(){
  const groups=m.ev?.groups61||[]
- const lines=groups.length?'<div class="orders66">'+groups.map((g,i)=>{
-   const entries=(g.refs||[]).map(ref=>m.points.find(p=>p.ref===ref)).filter(Boolean)
-   return '<div class="order66"><div class="row66"><strong>'+esc(g.label||'未标型号')+'</strong><b>× '+esc(g.qty??'待核')+'</b></div>'+
-     '<small>'+esc(g.status||'核对装配条件')+'</small><div>'+entries.map(pinChip66).join(' ')+'</div></div>'
- }).join('')+'</div>':list(m.lines.length?m.lines:m.kit?.lines||[])
- const amount=groups.filter(g=>Number.isSafeInteger(g.qty)&&g.qty>0).reduce((v,g)=>v+g.qty,0)
- return box(groups.length?'BOM 表列 · '+groups.length+' 组 / '+amount+' 件':'核对作者用料',
-    '<p>点击位号查看焊盘。表列数量按当前板统计，选配、辅料和其他板件需另核对。</p>'+tool('采购与选配','details','blue')+tool('补充物料','supply')+
-    (m.proof.issues?'<p>有 '+m.proof.issues+' 项待核对，先查看补件疑点。</p>':'')+lines)
+ const tools=tool('采购与选配','details','blue')+tool('补充物料','supply')
+ if(m.purchase79)return box('单板用量 · '+groups.length+' 组 BOM',tools+orders79(m.purchase79))
+ const hint=groups.length?'当前板使用单独的装配方案，请到采购与选配核对用量。':'当前没有关联的分组 BOM，先核对作者用料，不能只按焊盘数量购买。'
+ return box('核对作者用料','<p>'+hint+'</p>'+tools+list(m.lines.length?m.lines:m.kit?.lines||[]))
 }
 function solder66(){
  const rows=m.points.filter(p=>p.pads?.length)
@@ -87,7 +121,7 @@ function specific(k){
  case 0:return evidence66()+box('复刻准备',tool(m.ai?'更新 AI 教程':'生成 AI 教程','lesson','blue')+btn('关联 EDA','host.next(1)')+files+add)
  case 1:return boardPanel66()+metrics()+tool('多板与版本配置','boards')+tool(m.ai?'更新 AI 教程':'带上工程生成教程','lesson','blue')+box('位号与原理图关联',m.points.length?locations66():'先选中 PCB 或补充工程。')
  case 2:return box('制板资料 · '+p.items[1][1],'<p>板图只能帮助核对版本。下单前请在原工程核对层数、板厚、外形和钻孔。</p>'+(m.boards.length?list(m.boards.map(x=>[x.name||x.tag,...x.files||[]].join(' · '))):'<p>没有可核实的制板包，请回原页确认设计和发布版本。</p>')+pcb+files+add)
- case 3:return purchase66()+(m.points.length?box('按位号查找',locations66()):'')
+ case 3:return purchase66()+(!m.purchase79&&m.points.length?box('按位号查找',locations66()):'')
  case 4:return solder66()
  case 5:return box('程序与下载工具','<p>先核对主控、硬件版本和作者说明。文件名相似不能证明固件配套。</p>'+(m.files.length?list(m.files):'<p>尚未确认独立固件。先检查原页的发布说明和附件。</p>')+(m.esp?tool('ESP 烧录助手','espEntry','blue'):'')+files+add+btn('查看作者说明','host.source()'))
  case 6:return box('验收记录 · '+m.verified+' / 7','<p>按作者预期效果逐项核验，未实际操作的步骤请留空。</p>'+titles.map((s,i)=>btn((i<m.verified?'✓ ':'○ ')+s,'host.next('+i+')','item')).join('')+btn('描述异常，开始排查','host.ask()','blue'))

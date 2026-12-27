@@ -21,7 +21,7 @@ class Setup {
             }
             Directory.CreateDirectory(work);
             string root = Path.GetFullPath(work)+Path.DirectorySeparatorChar;
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("studio74b.zip"))
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("studio79.zip"))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
                 foreach(var file in zip.Entries) {
                     string path=Path.GetFullPath(Path.Combine(root,file.FullName));
