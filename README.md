@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="#在板上看懂电路">看演示</a>　·　
   <a href="#一分钟离线体验">离线体验</a>　·　
   <a href="#启动桌面端">启动桌面端</a>　·　
   <a href="#跟着做一次">跟着做一次</a>　·　
@@ -19,7 +20,20 @@
 
 <p align="center">Windows · 0.3.0 源码预览　｜　<a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem">工具生态赛道</a> · #嘉立创EDA AI生态热身赛</p>
 
----
+## 在板上看懂电路
+
+下面是 ForgeLab 读取 [kakaka 的 3Plus 宏键盘](https://oshwhub.com/kakaka/3Plus) 主板后截取的桌面界面。试着从整块板找到排线接口，再跟着一条走线看它通向哪里。
+
+![ForgeLab 深色演示模式，宏键盘的接口和芯片悬在对应焊盘上方](docs/assets/assembly.png)
+
+**看装配层次**　分开显示裸板、低矮器件、芯片和接口。焊盘位置来自 PCB，器件高度和装配顺序为示意。
+
+| **追电源** · 四步循环演示 | **看引脚** · 真实 STEP 模型 |
+| :---: | :---: |
+| ![从输入储能到反馈分压，逐段高亮升压电路](docs/assets/power.gif) | ![透视 FPC1 的外壳，查看焊盘与引脚选择器](docs/assets/pin.png) |
+| 从 FPC1 的 1 脚追溯升压电路，观察每一步涉及的器件。 | 透过外壳看焊盘。这里有 10 个触点和 2 个固定脚，别把它当成 12 芯接口。 |
+
+动图由四张操作截图顺序播放。想看清走线？[放大电源路径](docs/assets/power.gif) · [放大接口细节](docs/assets/pin.png) · [查看网络追踪实测](docs/Studio72.md)
 
 ## 文件校验通过，为什么屏幕还是黑的？
 
@@ -104,6 +118,10 @@ npm.cmd install --prefix .forgelab-build/cad67 --ignore-scripts --no-audit --no-
 > 主板 FPC1 的电源从哪里来？
 >
 > 那第 6 脚 MOSI 信号到哪里去？
+
+![ForgeLab 焊接向导和三维板图并排显示，FPC1 第 6 脚的 MOSI 分支已高亮](docs/assets/mosi.png)
+
+图中橙色是顶层，青色是底层，粉色标出过孔。沿着 MOSI 网络，可以看到 **18 段走线、3 个过孔**，以及同网的其他接口。
 
 在本次主板工程中，第 6 脚所在网络还连到 **U3 的 21 脚**。可以切换网络查看高亮的走线、过孔和焊盘。助手负责解释，板图上的位置由本机工程数据决定。物理脚号不能直接当作 GPIO 编号，动画播放顺序也不能证明信号方向。
 
