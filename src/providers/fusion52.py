@@ -17,7 +17,7 @@ def records(data):
             key=kind,d['uuid']
             if key in docs:raise ValueError('工程含重复文档，请重新导出。')
             docs[key]=doc
-        elif kind in ('DEVICE','SYMBOL','SCH_PAGE','PCB','SCH','BOARD') and t in ('COMPONENT','ATTR','PIN','META','LINE','STRING','PAD_NET','POLY') and payload:
+        elif kind in ('DEVICE','SYMBOL','SCH_PAGE','PCB','SCH','BOARD') and (t in ('COMPONENT','ATTR','PIN','META','LINE','STRING','PAD_NET','POLY') or (kind=='PCB' and t in ('CANVAS','VIA','FILL'))) and payload:
             doc.append((t,h.get('id'),json.loads(payload)))
     return docs
 
@@ -116,7 +116,7 @@ def read_board(docs,doc,*,isolate=False):
         nets=(d['sch'] or {}).get('nets',{})
         d['matched']={n:s for n,s in nets.items() if pins.get(n)==s}
         d['conflicts']=[n for n,s in nets.items() if pins.get(n) and not pins[n].startswith('$') and pins[n]!=s]
-    return dict(duplicates62=duplicates,board=meta(docs.get(('BOARD',bid),[])).get('title',''),pcb=meta(doc)['title'],parts=loc,marks=marks,tracks=tracks,edges=edges)
+    return dict(art72=[(k,x) for k,_,x in doc if k in ('CANVAS','VIA','FILL')],duplicates62=duplicates,board=meta(docs.get(('BOARD',bid),[])).get('title',''),pcb=meta(doc)['title'],parts=loc,marks=marks,tracks=tracks,edges=edges)
 
 def read(blob,*,isolate=False):
     with _archive(blob) as z:

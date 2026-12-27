@@ -198,7 +198,7 @@
    const matches=(text,ref)=>new RegExp('(?:^|[^A-Z0-9_])'+ref.replace(/[.*+?^$()|[\]\\]/g,'\\$&')+'(?![A-Z0-9_])','i').test(text)
    // A rejected answer contributes no technical instructions. A unique user
    // reference can still open the board for local inspection.
-   const inspect=reply.kind==='local'&&/需要额外复核/.test(reply.answer)&&!turn.localOnly
+   const inspect=reply.kind==='local'&&(/需要额外复核/.test(reply.answer)||(child.pathQuestion72?.(turn.q)&&/当前证据未核对/.test(reply.answer)))&&!turn.localOnly
    const note=inspect?'本地工程定位 · '+reply.answer+' 请先核对实物和封装图，下面仅供断电预习。':desc
    const candidates=vm.points.filter(p=>p.pads?.length&&(matches(desc,p.ref)||matches(turn.q,p.ref)))
    const requested=vm.points.filter(p=>matches(turn.q,p.ref))
@@ -218,7 +218,7 @@
    }
    // Only an explicit request to show one known part may replace the chat with the board.
    if(live&&!look.staychat&&!conflict&&!turn.localOnly&&(reply.kind!=='local'||inspect)&&chosen.length===1&&requested.length===1&&unique(chosen[0])&&
-        !/不要定位|不用定位|别定位|不打开|只回答|只说/.test(turn.q)&&/定位|高亮|带我看|指出位置|在板上找|显示位置|在哪|哪里|哪边|怎么焊|如何焊|方向|朝向|装配|怎么装|极性|怎么判断|哪个面|哪一面|\d+\s*脚|引脚|焊盘|排线|线序|试放|焊接|放大|手册|跨板|两端|另一端/.test(turn.q)){
+        !/不要定位|不用定位|别定位|不打开|只回答|只说/.test(turn.q)&&/定位|高亮|带我看|指出位置|在板上找|显示位置|在哪|哪里|哪边|怎么焊|如何焊|方向|朝向|装配|怎么装|极性|怎么判断|哪个面|哪一面|\d+\s*脚|引脚|焊盘|排线|线序|试放|焊接|放大|手册|跨板|两端|另一端|信号|供电|电源|电压|走线|路径|到哪|去哪|升压|反馈|MOSI|SCLK|VCC/i.test(turn.q)){
      if(/显示板|子板|副板/.test(turn.q)&&!/显示板|子板|副板|disp/i.test(name))return
      if(/主板/.test(turn.q)&&!/主板|main/i.test(name))return
      const mentioned=turn.q.match(/\bpcb_[\w.-]+/ig)||[]
@@ -347,8 +347,8 @@
    if(!p||screen!=='guide'||!child||p.e!==cart.material46?.evidence||p.id!==liveId||p.pos!==pos||p.rev!==cart.rev46||!child.lookup64(p.ref))return q
    const vm=status()
    if(!q||q.length>385||!/^[-\w\u4e00-\u9fff .()（）]{1,48}$/.test(boardName(vm.ev)))return q
-   if(!/^(那|它|这个|手册|两端|另一端|然后|接着|怎么|如何|再|请|第|看|放大|排线|方向|焊|引脚|插|[0-9])/.test(q)||/[a-z]+[-_ ]*\d|主板|显示板|子板|换个|另一个/i.test(q))return q
-   if(!/脚|焊|排线|线序|方向|极性|插口|试放|下一步|触点|装配|手册|跨板|两端|另一端/.test(q))return q
+   if(!/^(那|它|这个|电源|供电|信号|反馈|走线|手册|两端|另一端|然后|接着|怎么|如何|再|请|第|看|放大|排线|方向|焊|引脚|插|[0-9])/.test(q)||/[a-z]+[-_ ]*\d|主板|显示板|子板|换个|另一个/i.test(q))return q
+   if(!/脚|焊|排线|线序|方向|极性|插口|试放|下一步|触点|装配|手册|跨板|两端|另一端|供电|信号|电源|走线|反馈|MOSI|SCLK|VCC/i.test(q))return q
    return boardName(vm.ev)+' 的 '+p.ref+'，'+q
  }
  function mapping69(q,partOnly=false){

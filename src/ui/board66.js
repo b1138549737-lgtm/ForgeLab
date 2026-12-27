@@ -99,6 +99,7 @@ function liveView66(){
 function close3D66(){
  job67?.abort();job67=null
  sceneTicket66++;scene66?.dispose();scene66=null
+ if(coach68?.path){coach68.path=null;coachPage68(coach68.i)}
  if(coach68){coach68.map=null;coach68.pin='';pins69()}
  $('scene66').replaceChildren();$('scene66').hidden=true
  $('steps66').hidden=true;$('modelLabel66').hidden=true
