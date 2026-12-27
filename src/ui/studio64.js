@@ -80,6 +80,7 @@
    refresh()
  }
  async function home(){
+   focus69=null
    if(window.lessonBusy66||active||switching||spaceLoading||espRunning||monActive||chatBusy||boardBusy66){child?.toast('请等待当前操作完成');return}
    await $('spaceNew').onclick()
    if(data.groups){tools($('spaceStatus'));return}
@@ -158,7 +159,7 @@
      else {$('qa').close();child.toggleSteps65()}
    }
  }
- const look={dark:false,motion:false,accent:'blue',present:false}
+ const look={dark:false,motion:false,manual3d:false,staychat:false,accent:'blue',present:false}
  let lookVersion=0,boardBusy66=false
  function applyLook(){
    document.body.classList.toggle('flowDark66',look.dark)
@@ -170,14 +171,14 @@
  async function readLook66(){
    const v=lookVersion
    try{
-     const [dark,motion,jade,violet]=await Promise.all(['dark','motion','jade','violet'].map(k=>api.preference64('look66:'+k,null)))
+     const [dark,motion,jade,violet,manual3d,staychat]=await Promise.all(['dark','motion','jade','violet','manual3d','staychat'].map(k=>api.preference64('look66:'+k,null)))
      if(v!==lookVersion)return
-     Object.assign(look,{dark,motion,accent:jade?'jade':violet?'violet':'blue'});applyLook()
+     Object.assign(look,{dark,motion,manual3d,staychat,accent:jade?'jade':violet?'violet':'blue'});applyLook()
    }catch{}
  }
  let prefChange=Promise.resolve()
  function setLook66(k,v){
-   if(['dark','motion','present'].includes(k))look[k]=!!v
+   if(['dark','motion','present','manual3d','staychat'].includes(k))look[k]=!!v
    else if(k==='accent'&&['blue','jade','violet'].includes(v))look[k]=v
    else return
    if(k!=='present')lookVersion++
@@ -199,7 +200,7 @@
    // reference can still open the board for local inspection.
    const inspect=reply.kind==='local'&&/需要额外复核/.test(reply.answer)&&!turn.localOnly
    const note=inspect?'本地工程定位 · '+reply.answer+' 请先核对实物和封装图，下面仅供断电预习。':desc
-   const candidates=vm.points.filter(p=>p.pads?.length&&matches(inspect?turn.q:desc,p.ref))
+   const candidates=vm.points.filter(p=>p.pads?.length&&(matches(desc,p.ref)||matches(turn.q,p.ref)))
    const requested=vm.points.filter(p=>matches(turn.q,p.ref))
    const chosen=candidates.filter(p=>matches(turn.q,p.ref))
    const now=vm.ev, name=boardName(now), targets=[...new Set([...chosen,...candidates])].slice(0,6)
@@ -216,8 +217,8 @@
      refs.append(btn)
    }
    // Only an explicit request to show one known part may replace the chat with the board.
-   if(live&&!conflict&&!turn.localOnly&&(reply.kind!=='local'||inspect)&&chosen.length===1&&requested.length===1&&unique(chosen[0])&&
-        !/不要定位|不用定位|别定位|不打开|只回答|只说/.test(turn.q)&&/定位|高亮|带我看|指出位置|在板上找|显示位置|在哪|哪里|哪边|怎么焊|如何焊|方向|朝向|装配|怎么装|极性|怎么判断|哪个面|哪一面|1\s*脚|放大/.test(turn.q)){
+   if(live&&!look.staychat&&!conflict&&!turn.localOnly&&(reply.kind!=='local'||inspect)&&chosen.length===1&&requested.length===1&&unique(chosen[0])&&
+        !/不要定位|不用定位|别定位|不打开|只回答|只说/.test(turn.q)&&/定位|高亮|带我看|指出位置|在板上找|显示位置|在哪|哪里|哪边|怎么焊|如何焊|方向|朝向|装配|怎么装|极性|怎么判断|哪个面|哪一面|\d+\s*脚|引脚|焊盘|排线|线序|试放|焊接|放大/.test(turn.q)){
      if(/显示板|子板|副板/.test(turn.q)&&!/显示板|子板|副板|disp/i.test(name))return
      if(/主板/.test(turn.q)&&!/主板|main/i.test(name))return
      const mentioned=turn.q.match(/\bpcb_[\w.-]+/ig)||[]
@@ -226,7 +227,7 @@
      if(others.length&&!turn.q.toLowerCase().includes(name.toLowerCase()))return
      requestAnimationFrame(()=>{
        if($('qa').open&&vm.id===liveId&&vm.pos===pos&&now===cart.material46?.evidence&&child?.lookup64(p.ref)){
-         flow66.close();child.teach68(child.lookup64(p.ref),note,turn.q)
+         remember69(p.ref);flow66.close();child.teach68(child.lookup64(p.ref),note,turn.q)
        }
      })
    }
@@ -336,6 +337,26 @@
      },80)
    }
  }
- return {command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+ let focus69=null
+ function remember69(ref){
+   const e=cart.material46?.evidence
+   focus69=ref&&e?.fingerprint57?{e,ref,id:liveId,pos,rev:cart.rev46}:null
+ }
+ function follow69(q){
+   const p=focus69
+   if(!p||screen!=='guide'||!child||p.e!==cart.material46?.evidence||p.id!==liveId||p.pos!==pos||p.rev!==cart.rev46||!child.lookup64(p.ref))return q
+   const vm=status()
+   if(!q||q.length>385||!/^[-\w\u4e00-\u9fff .()（）]{1,48}$/.test(boardName(vm.ev)))return q
+   if(!/^(那|它|这个|然后|接着|怎么|如何|再|请|第|看|放大|排线|方向|焊|引脚|插|[0-9])/.test(q)||/[a-z]+[-_ ]*\d|主板|显示板|子板|换个|另一个/i.test(q))return q
+   if(!/脚|焊|排线|线序|方向|极性|插口|试放|下一步|触点|装配/.test(q))return q
+   return boardName(vm.ev)+' 的 '+p.ref+'，'+q
+ }
+ function mapping69(q){
+   if(screen!=='guide'||!child?.evidence69||!cart.material46?.evidence)return null
+   const names=q.match(/(?<![a-z0-9_])[a-z]{1,8}\d+(?![a-z0-9_])/gi)||[]
+   const hits=[...new Set(names.map(x=>x.toUpperCase()))].map(x=>child.lookup64(x)).filter(Boolean)
+   return hits.length===1?child.evidence69(hits[0]):null
+ }
+ return {mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

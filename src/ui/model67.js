@@ -75,6 +75,10 @@ async function real67(auto=false){
     if(hit){
       if(part?.ref!==hit.ref){infoAI66='';part=hit;hideCoach68();layer=side66(hit)||layer;mirror=layer===2;draw();center()}
       scene66.focus(indices,side66(hit)||layer)
+      if(coach68&&hit.ref===coach68.p.ref){
+        coach68.map=contacts69(hit,indices,result.meshes)
+        coach68.pin='';pins69()
+      }
     }else{scene66.reset();hideCoach68()}
     busy.textContent=key?'STEP  /  '+key+' · '+lookup64(key).side+' · '+indices.length+' 个网格':'专业版 STEP · '+result.meshes.length+' 个网格 · '+result.faces.toLocaleString()+' 个三角面'
   }

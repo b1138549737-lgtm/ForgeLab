@@ -28,12 +28,19 @@ function lookPanel66(){
  '<p>主页、向导、板图控件和标题栏保持同一套配色。</p><section class="colors66"></section>'+
  '<label><input id="night66" type="checkbox"> 深色外观</label><label><input id="still66" type="checkbox"> 减少动态效果</label>'+
  '<p>减少动态效果时，镜头会直接到达目标位置。也会尊重系统动画设置。</p>'+
+ '<p><b>助手与板图</b></p>'+
+ '<label><input id="staychat69" type="checkbox"> 保持对话，点击位号才打开板图</label>'+
+ '<label><input id="manual3d69" type="checkbox"> 优先看二维焊盘，按需加载三维</label>'+
  '<button class="strong66" onclick="this.closest(\'dialog\').close()">完成</button>'
  for(const [k,text] of [['blue','钴蓝'],['jade','松石'],['violet','鸢尾']]){
    const btn=document.createElement('button')
    btn.textContent=text;btn.dataset.key=k;btn.setAttribute('aria-pressed',String(k===host.look.accent))
    btn.onclick=()=>{host.setLook66('accent',k);for(const node of d.querySelectorAll('[data-key]'))node.setAttribute('aria-pressed',String(node===btn))}
    d.querySelector('section').append(btn)
+ }
+ for(const k of ['staychat','manual3d']){
+   $(k+'69').checked=host.look[k]
+   $(k+'69').onchange=e=>host.setLook66(k,e.target.checked)
  }
  $('night66').checked=host.look.dark
  $('night66').onchange=e=>host.setLook66('dark',e.target.checked)

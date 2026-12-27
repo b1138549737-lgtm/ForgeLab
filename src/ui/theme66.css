@@ -198,3 +198,9 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #coach68 .actions68 button:hover{filter:brightness(1.2)}
 #dock.coaching68.expand #coach68{max-height:29%}
 @media(max-height:720px){#dock.coaching68{overflow-y:auto}#coach68{max-height:215px}#dock.coaching68 #pad{min-height:200px}}
+
+#dock.coaching68 #coach68{max-height:43%}
+#pins69{display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:thin;padding:4px 0}
+#pins69 small{white-space:nowrap;margin-right:4px}
+#pins69 button{font:600 12px/24px 'Segoe UI';min-width:24px;background:#223d56;color:#deedff;border:1px solid #365471;border-radius:7px;padding:0}
+#pins69 button:hover,#pins69 button[aria-pressed=true]{background:#6ae7e3;color:#053242}

@@ -212,14 +212,20 @@ export function real(host,meshes,side,lost,still=()=>false){
   }
   frame(start)
  }
- let highlighted=0
- function highlight(indices){
+ // Translucent contact silhouette keeps buried leads legible.
+ const ink=new T.MeshBasicMaterial({color:0x00eeff,transparent:true,opacity:.62,depthTest:false,depthWrite:false})
+ let ghost=null,highlighted=0
+ function highlight(indices,pin=false){
+  if(ghost){group.remove(ghost);ghost=null}
+  if(pin&&indices.length===1&&meshData[indices[0]]){
+    ghost=new T.Mesh(meshData[indices[0]].geometry,ink);ghost.renderOrder=50;group.add(ghost)
+  }
   const chosen=new Set(indices)
   highlighted=chosen.size
   meshData.forEach((mesh,i)=>{
    const on=chosen.has(i)
-   mesh.material.emissive.setHex(on?0xff8a0a:0)
-   mesh.material.emissiveIntensity=on?.39:0
+   mesh.material.emissive.setHex(on?(pin?0x00eaff:0xff8a0a):0)
+   mesh.material.emissiveIntensity=on?(pin?1.4:.39):0
    if(!mesh.userData.orig)mesh.userData.orig=mesh.material.color.clone()
    mesh.material.color.copy(mesh.userData.orig).multiplyScalar(!highlighted||on?1:.42)
   })
@@ -227,6 +233,7 @@ export function real(host,meshes,side,lost,still=()=>false){
  }
  return {reset,highlight,focus,snapshot:()=>({real:true,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
    stop();ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);ctl.dispose()
+   ink.dispose()
    for(const m of meshData){m.material.dispose();m.geometry.dispose()}
    renderer.dispose();renderer.forceContextLoss()
  }}
