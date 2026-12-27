@@ -319,3 +319,5 @@ ForgeLab-Studio42.cmd 独立体验库。点阵项目桌面打开 PCB 后三板 B
 复刻向导的元件采购与详细选配共用 ledger61。支持按位号、型号和状态筛选；保留仅在 BOM 或板图出现的位置，重复位号暂停计入。计入是单板试算，未知数量不能当零件总数，专用装配方案仍需另核。
 验证命令为 node tests/ui/purchase79.cjs、python -m unittest discover -s tests/ui、python -m unittest discover -s tests/providers -p test_sheet61.py。桌面环境 67 项 UI 和 3 项用量测试通过，另运行 tests/ui 的全部 cjs 检查。无桌面权限的首轮 UI 测试未正常结束。Edge 模拟数据验证筛选、空结果及位号回调，390 和 900 像素下无横向溢出。
 初次打包空间不足，换盘后保留同盘规格文件并指定安装程序输出，安装包自检通过。未实际安装、采购或操作硬件。下一步用真实多板工程核对切板和重开后的选配结果。
+
+2026-12-27 · [Studio 80](Studio80.md) 分板采购、同位号装配与资料修订回归。3Plus 双板快照四次官方请求，模型采纳及本机补齐分开记录。未进行实物验证。

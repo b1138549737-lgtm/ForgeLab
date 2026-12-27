@@ -15,8 +15,7 @@
   const version=()=>matrix()&&['M412','F421'].includes(cart.variant40)?cart.variant40:''
   const key=()=>version()||'general'
   const entry=()=>cart.talk44?.[key()]
-  const oldRevision=()=>cart.extraRev44?(cart.revision?.n||0)+'/'+cart.extraRev44:cart.revision?.n||0
-  const revision=()=>cart.rev46?oldRevision()+'#'+cart.rev46:oldRevision()
+  const revision=()=>revision80(cart)
   const label=()=>version()?'AT32'+version():matrix()?'待选主板':'当前项目'
   const here=()=>guided?pos:[3,2,4,5,6][stage]
   const ready=()=>!active&&!!liveId&&data.id===liveId&&!!data.groups&&here()!==undefined
@@ -692,7 +691,7 @@
   function materials46(card,id,owner){
     const d=el('details','','kit46'),old=cart.material46||{},items=Object.entries(pictures)
     d.append(el('summary',(window.fl48?'工程、BOM、视频与识图  ·  ':window.fl47?'工程、BOM 与识图  ·  ':'补充资料与识图  ·  ')+items.length+' 张可用配图'+(old.vision?'  ·  已有观察':'')+(old.note?'  ·  已补充':'')))
-    const note=el('textarea',''),vision=el('textarea',''),hint=el('p','仅当前项目。先核对识图文字和补充内容，保存后将用于教程及追问。')
+    const note=el('textarea',''),vision=el('textarea',''),hint=el('p','补充说明只用于当前板。修改会清除本板旧教程、选配与焊接标记。可写“请核对 FPC1”指定本板位号。')
     note.id='note46';note.placeholder='粘贴作者补充说明、BOM 行或你的试装反馈，勿填个人信息';note.maxLength=3000;note.value=old.note||''
     vision.id='vision46';vision.readOnly=true;vision.value=old.vision||'';vision.placeholder='识图是待核对线索，不能代替原理图或 BOM。'
     const file=el('input','');file.type='file';file.accept='.txt,.md,.csv,.tsv'
@@ -791,9 +790,9 @@
       if(owner!==cart||id!==liveId||pending||loading45)return
       const updated={note:note.value.trim(),vision:vision.value.trim(),evidence}
       if(JSON.stringify(updated)!==JSON.stringify(old)){
-        if(old.evidence?.fingerprint57&&old.evidence.fingerprint57!==evidence?.fingerprint57){delete cart.decisions60;delete cart.confirm61}
-        if(old.evidence!==evidence){delete cart.bank66;delete cart.tick66;verified=Math.min(verified,1)}
-        delete cart.choice59;cart.material46=updated;cart.rev46=(cart.rev46||0)+1;delete cart.lesson45
+        if(old.evidence!==evidence&&cart.bank66?.length&&!window.confirm('替换工程会解除其他板件及其单独记录。只补充文字时请保留原工程。继续替换？'))return
+        supplement80(cart,updated)
+        verified=Math.min(verified,1)
         spaceChanged();wizard()
       }
       $('make45')?.click()
@@ -971,7 +970,7 @@
         if(r.source67&&before?.source67===r.source67&&before.rev===rev&&before.provider===aiName()){
           r.steps.forEach((step,i)=>{
             const prior=before.steps?.[i]
-            if(step.local&&!step.ref&&prior?.ref&&!prior.local&&
+            if(!step.focus80&&step.local&&!step.ref&&prior?.ref&&!prior.local&&
                (step.fallback67||[0,5,6].includes(i)&&step.localRef||step.source==='本机核对 · 缺少直接引文')){
               r.steps[i]={...step,fallback67:false,localRef:undefined,action:prior.action,check:prior.check,ref:prior.ref,source:prior.source,local:false,retained67:true}
               retained++

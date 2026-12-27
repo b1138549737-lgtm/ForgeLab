@@ -74,6 +74,31 @@ function orders79(plan){
    '<select aria-label="按装配状态筛选物料组" onchange="filterOrders79(this.closest(\'.review79\'))"><option value="">全部物料组</option>'+states.map(s=>'<option value="'+s+'">含'+s+'项</option>').join('')+'</select></div>'+
    '<small role="status">点击位号定位焊盘 · 同组保留其他位号供对照</small><div class="orders66">'+rows+'</div></section>'
 }
+function overview80(){
+ const rows=m.boards80||[]
+ if(rows.length<2)return ''
+ const body=rows.map((row,i)=>{
+   const t=row.totals
+   const name=esc(row.name||'板名待核')
+   const action=i?btn('切换核对','host.pickBank66('+i+')'):'<small>当前板</small>'
+   return '<div class="order66"><div class="row66"><strong>'+name+'</strong>'+action+'</div>'+
+     '<small>'+row.points+' 个位号 · '+row.groups+' 组 BOM · 表列 '+(row.count??'数量待核')+(row.count==null?'':' 件')+'</small>'+
+     (t?'计入 '+t['计入']+'　留空 '+t['留空']+'　待核 '+t['待核']:'请单独核对装配方案')+
+     '<small>'+(row.lesson?'已关联教程':'未关联教程，选配待核')+'</small></div>'
+ }).join('')
+ return box('分板核对 · '+rows.length+' 块板图','<p>以下按每种板各一块预览。版本可能互斥，不自动相加。切板后下方明细同步切换。</p><div class="orders66">'+body+'</div>')
+}
+function focusPanel80(){
+ const focus=m.step?.focus80
+ if(!m.ai&&m.ev?.board66)return box('当前板 · '+m.ev.board66,'<p>本机先按工程资料核对。补充说明或切板后，请预览当前板的资料再生成教程。</p>'+tool('预览七步教程','lesson','blue'))
+ if(!focus||focus.board!==m.ev?.board66)return ''
+ const p=m.points.find(p=>p.ref===focus.ref)
+ const g=m.ev.groups61?.find(g=>g.group===focus.group&&g.refs.includes(focus.ref))
+ if(!p||!g||p.side!==focus.side)return ''
+ return box('本步核对 · '+focus.board+' / '+focus.ref,
+   '<p>第 '+esc(g.group)+' 组 · '+esc(g.label)+' · '+esc(p.side)+'</p>'+pinChip66(p)+
+   btn(m.pos===3?'对照焊接位置':'返回物料组','host.next('+(m.pos===3?4:3)+')'))
+}
 function purchase66(){
  const groups=m.ev?.groups61||[]
  const tools=tool('采购与选配','details','blue')+tool('补充物料','supply')
@@ -109,7 +134,7 @@ function configure66(){
  }else sel.onchange=()=>switchB(+sel.value)
  if(m.pos===4)ticked66()
  const step=m.step||{},material=m.materials[0],msg=[step.action,step.check].filter(Boolean).join(' ')
- if(m.ai&&material&&b&&msg){
+ if(m.ai&&material&&b&&msg&&!step.focus80){
    const refs=new Set(msg.toUpperCase().match(/[A-Z][A-Z0-9_]*\d+/g)||[])
    const chips=m.points.filter(p=>p.pads?.length&&refs.has(p.ref.toUpperCase())).slice(0,5)
    if(chips.length)document.querySelector('.source')?.insertAdjacentHTML('beforeend','<div class="stepRefs66">在 '+esc(material.name)+' 上查看　'+chips.map(pinChip66).join(' ')+'</div>')
@@ -121,15 +146,15 @@ function specific(k){
  case 0:return evidence66()+box('复刻准备',tool(m.ai?'更新 AI 教程':'生成 AI 教程','lesson','blue')+btn('关联 EDA','host.next(1)')+files+add)
  case 1:return boardPanel66()+metrics()+tool('多板与版本配置','boards')+tool(m.ai?'更新 AI 教程':'带上工程生成教程','lesson','blue')+box('位号与原理图关联',m.points.length?locations66():'先选中 PCB 或补充工程。')
  case 2:return box('制板资料 · '+p.items[1][1],'<p>板图只能帮助核对版本。下单前请在原工程核对层数、板厚、外形和钻孔。</p>'+(m.boards.length?list(m.boards.map(x=>[x.name||x.tag,...x.files||[]].join(' · '))):'<p>没有可核实的制板包，请回原页确认设计和发布版本。</p>')+pcb+files+add)
- case 3:return purchase66()+(!m.purchase79&&m.points.length?box('按位号查找',locations66()):'')
- case 4:return solder66()
+ case 3:return focusPanel80()+overview80()+purchase66()+(!m.purchase79&&m.points.length?box('按位号查找',locations66()):'')
+ case 4:return focusPanel80()+solder66()
  case 5:return box('程序与下载工具','<p>先核对主控、硬件版本和作者说明。文件名相似不能证明固件配套。</p>'+(m.files.length?list(m.files):'<p>尚未确认独立固件。先检查原页的发布说明和附件。</p>')+(m.esp?tool('ESP 烧录助手','espEntry','blue'):'')+files+add+btn('查看作者说明','host.source()'))
  case 6:return box('验收记录 · '+m.verified+' / 7','<p>按作者预期效果逐项核验，未实际操作的步骤请留空。</p>'+titles.map((s,i)=>btn((i<m.verified?'✓ ':'○ ')+s,'host.next('+i+')','item')).join('')+btn('描述异常，开始排查','host.ask()','blue'))
  }
 }
 function confirmSwitch66(name){
  const d=document.createElement('dialog');d.className='modal66';d.id='switch66'
- d.innerHTML='<b>切换到 '+esc(name)+'？</b><p>将使用新板图重新核对工程。旧教程、对照标记和本板选择会失效，采购与焊接等环节需重新自查。保留原有笔记。</p><div class="row66"><button onclick="this.closest(\'dialog\').close()">取消</button><button class="strong66" onclick="this.closest(\'dialog\').close(\'yes\')">切换并重核</button></div>'
+ d.innerHTML='<b>切换到 '+esc(name)+'？</b><p>将使用新板图重新核对工程。同组内切板按各板单独保留教程、补充和标记。替换板组或变更工程会移除旧板记录。项目笔记保留。</p><div class="row66"><button onclick="this.closest(\'dialog\').close()">取消</button><button class="strong66" onclick="this.closest(\'dialog\').close(\'yes\')">切换并重核</button></div>'
  document.body.append(d)
  return new Promise(resolve=>{d.onclose=()=>{resolve(d.returnValue==='yes');d.remove()};d.showModal()})
 }
@@ -145,6 +170,7 @@ function boardWait66(label){
 function boardError66(reason){
  if($('choice66'))$('choice66').innerHTML='<p>'+esc(reason)+'</p>'+btn('重新检测',"host.boards66('list')")+btn('手动补件',"finishBoards66(false);host.tool('supply')")
 }
+function keep80(){return !!$('keep80')?.checked}
 function keep66(){return !!$('keep66')?.checked}
 function boardResult66(action,r){
  const area=$('choice66')
@@ -160,6 +186,8 @@ function boardResult66(action,r){
  }else if(action==='identify'){
     if(!r.board){boardError66('当前页没有板图，请双击 PCB 直至看到焊盘。');return}
     area.innerHTML='<b>'+esc(r.title)+'</b><p>当前 PCB　'+esc(r.board)+'</p><p>请核对项目和版本。原工程只读，替换当前板图与快照列表，上传摘要前另行确认。</p>'
+    if(m.materials.length&&m.materials.every(x=>x.origin==='live'))
+      area.innerHTML+='<label><input type="checkbox" id="keep80">我已核实同一项目与版本，保留已读的其他板（同名板替换）</label>'
     choose('只读导入 '+r.board,()=>host.boards66('read',r.key,r.board))
  }else if(action==='snapshot'){
     window.cachePick66=r.items

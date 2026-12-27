@@ -138,3 +138,65 @@ function sheet61(host,ev,rows,cart,extras,card,intent){
     host.append(area)
   }
 }
+
+// Only restore scoped data for the same named PCB, evidence fingerprint and project revision.
+function key80(ev){
+ return ev?.board66&&ev.fingerprint57?JSON.stringify([ev.board66,ev.fingerprint57]):null
+}
+function revision80(cart){
+ const base=cart.extraRev44?(cart.revision?.n||0)+'/'+cart.extraRev44:cart.revision?.n||0
+ return cart.rev46?base+'#'+cart.rev46:base
+}
+function family80(cart,boards){
+ return JSON.stringify([cart.revision?.n||0,cart.extraRev44||0,boards.map(key80).sort()])
+}
+function supplement80(cart,updated){
+ const old=cart.material46||{}
+ for(const k of ['choice59','decisions60','confirm61','tick66','lesson45'])delete cart[k]
+ if(old.evidence!==updated.evidence){
+   delete cart.bank66
+   delete cart.boardStates80
+ }
+ cart.material46=updated
+ cart.rev46=(cart.rev46||0)+1
+}
+function change80(cart,boards,url){
+ const old=cart.material46||{},active=old.evidence,from=key80(active),to=key80(boards[0])
+ const before=family80(cart,[active,...cart.bank66||[]]),after=family80(cart,boards)
+ const cache={...cart.boardStates80}
+ const fields=['choice59','decisions60','confirm61','tick66']
+ if(from){
+   const lesson=cart.lesson45
+   cache[from]={note:old.note,vision:old.vision,stamp:before,
+     lesson:lesson?.url===url&&lesson.rev===revision80(cart)?lesson:null}
+   for(const k of fields)cache[from][k]=cart[k]
+ }
+ const state=to&&cache[to]
+ cart.boardStates80=Object.fromEntries(boards.slice(1).map(key80).filter(k=>k&&cache[k]).map(k=>[k,cache[k]]))
+ cart.material46={note:state?.note||(!active&&old.note)||'',vision:state?.vision||(!active&&old.vision)||'',evidence:boards[0]}
+ cart.bank66=boards.slice(1)
+ cart.rev46=(cart.rev46||0)+1
+ delete cart.lesson45
+ for(const k of fields)delete cart[k]
+ if(state?.stamp===after){
+   for(const k of fields)if(state[k])cart[k]=state[k]
+   if(state.lesson?.url===url&&state.lesson.steps?.length===7)
+     cart.lesson45={...state.lesson,rev:revision80(cart)}
+ }
+}
+function boardList80(cart,boards,url,current){
+ if(boards.length<2)return []
+ const stamp=family80(cart,boards)
+ return boards.map((ev,i)=>{
+   const saved=cart.boardStates80?.[key80(ev)]
+   const previous=saved?.stamp===stamp?saved:null
+   const lesson=i?(previous?.lesson?.url===url?previous.lesson:null):current
+   const sheet=lesson?.steps?.[3]
+   const plan=ev.groups61?.length&&ev.links57?.length&&!sheet?.mount59
+     ?reviewPlan79(ev,sheet?.choices60||[],i?previous||{}:cart,sheet?.intent62):null
+   const groups=ev.groups61||[]
+   return {name:ev.board66,groups:groups.length,totals:plan?.totals,
+     count:groups.length&&groups.every(g=>Number.isSafeInteger(g.qty)&&g.qty>0)?groups.reduce((n,g)=>n+g.qty,0):null,
+     lesson:!!sheet,points:ev.links57?.length||0}
+ })
+}
