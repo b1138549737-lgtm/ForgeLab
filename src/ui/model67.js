@@ -53,10 +53,25 @@ async function real67(auto=false){
   }
   geometry68={id:m.id,fp,result}
   const box=$('scene66'),old=scene66,previous=box.querySelector('canvas')
-  scene66=window.ForgeScene66.real(box,result.meshes,layer,()=>{if(ticket===sceneTicket66)close3D66()},still66)
+  scene66=window.ForgeScene66.real(box,result.meshes,layer,()=>{if(ticket===sceneTicket66)close3D66()},still66,b,$('svg').querySelector('path')?.getBBox())
   old.dispose();previous?.remove()
   busy.textContent='专业版 STEP · '+result.meshes.length+' 个网格 · '+result.faces.toLocaleString()+' 个三角面'
   $('steps66').innerHTML='<div class="row66">'+btn('重置视角','scene66.reset()')+btn('装配示意','open3D66()')+btn('返回 2D','close3D66()','blue')+'</div><small>库模型可能缺件 · 没有验证每个器件的实物尺寸和装配间隙</small>'
+  const layers=scene66.snapshot().skins
+  if(layers){
+    const tools=document.createElement('div');tools.id='skin71'
+    for(const [mode,label] of ['原模型','线路与丝印','透视器件'].entries()){
+      const button=document.createElement('button')
+      button.textContent=label
+      button.setAttribute('aria-pressed',String(mode===1))
+      button.onclick=()=>{
+        scene66.display71(mode)
+        for(const item of tools.children)item.setAttribute('aria-pressed',String(item===button))
+      }
+      tools.append(button)
+    }
+    $('steps66').append(tools)
+  }
   const names=new Map()
   for(const [key,indices] of result.nodes){
     if(!lookup64(key))continue
@@ -86,7 +101,7 @@ async function real67(auto=false){
   const zoom=document.createElement('button')
   zoom.textContent='局部放大';zoom.onclick=()=>{if(picker.value)select();else toast('先选择位号')}
   $('steps66').querySelector('.row66').prepend(zoom)
-  $('steps66').querySelector('small').textContent=(cached?'本次会话的 STEP 快照':'专业版 STEP')+' · '+refs.length+' 个位号可定位 · 模型仅供核对'
+  $('steps66').querySelector('small').textContent=(cached?'本次会话的 STEP 快照':'专业版 STEP')+' · '+refs.length+' 个位号可定位 · '+(layers?'工程图层增强色':'未匹配板面，查看 2D 线路')
   $('steps66').querySelector('.row66').prepend(picker)
   if(part&&refs.includes(part.ref.toUpperCase())){picker.value=part.ref.toUpperCase();select()}
   else if(part)busy.textContent=part.ref+' 无唯一模型，请返回 2D 核对焊盘'
