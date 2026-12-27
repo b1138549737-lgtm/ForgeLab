@@ -1,0 +1,164 @@
+/* Shared design tokens, with the physical board deliberately kept on a dark inspection surface. */
+body[data-palette]{--action66:#3d57e7;--accent66:#354dd6;--light66:#f0f3ff;--pen66:#17263f;--paper66:#fff;--base66:#f6f8fc;--weak66:#647491;--hair66:#e3e9f4;--glass66:#eff4ff}
+body[data-palette=jade]{--action66:#027767;--accent66:#007666;--light66:#e6f7f1;--glass66:#e1f6f2;--tint:#dbf4ee;--blue:#007768}
+body[data-palette=violet]{--action66:#773ad8;--accent66:#7135ca;--light66:#f4efff;--glass66:#f2ebff;--tint:#f1e7ff;--blue:#7634cd}
+body.dark[data-palette]{--accent66:#a2b9ff;--light66:#1d2d4c;--pen66:#edf3fe;--paper66:#141f33;--base66:#0f1829;--weak66:#a4b5cc;--hair66:#2d3c55;--glass66:#223455;--blue:var(--accent66);--mut:var(--weak66);--line:var(--hair66)}
+body.dark[data-palette=jade]{--accent66:#6fe1cc;--light66:#123439;--glass66:#16413e;--tint:#19413c}
+body.dark[data-palette=violet]{--accent66:#c9a9ff;--light66:#2e2650;--glass66:#392d5a;--tint:#332653}
+body[data-palette=jade] .hero{background:radial-gradient(ellipse at 77% 115%,#239c99,transparent 59%),linear-gradient(120deg,#003d46,#006d78 72%,#168698)}
+body[data-palette=violet] .hero{background:radial-gradient(ellipse at 82% 95%,#9c73ed,transparent 65%),linear-gradient(110deg,#38236f,#4f35a4 72%,#6e43bb)}
+body.dark .hero{box-shadow:inset 0 0 0 1px #c7e3ff24}
+.row66,.controls66{display:flex;align-items:center;gap:8px}.row66{flex-wrap:wrap}
+.controls66{gap:4px;flex:none}
+.controls66 button,button.heroControl66,.modal66 button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;gap:7px;border:none;border-radius:9px;font:600 13px/1.25 "Segoe UI","Microsoft YaHei UI",sans-serif}
+.controls66 button{color:var(--weak66);padding:8px;background:transparent;white-space:nowrap}
+.controls66 svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.controls66 button:hover,#rec66{background:var(--light66);color:var(--accent66)}
+#rec66[aria-pressed=true]{background:var(--action66);color:white}
+.modal66{width:min(490px,90vw);max-height:82vh;overflow:auto;border:1px solid var(--hair66);border-radius:20px;background:var(--paper66);padding:25px;color:var(--pen66);box-shadow:0 22px 90px #08183c33;font:14px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif}
+.modal66::backdrop{background:#09132d66;backdrop-filter:blur(5px)}
+.modal66 b{font-size:19px}.modal66 p{color:var(--weak66);margin:12px 0 16px}
+.modal66 button{padding:11px 15px;background:var(--base66);color:var(--pen66)}
+.modal66 button.x66{font-size:20px;margin-left:auto;width:32px;height:32px}
+.modal66 .strong66{color:white;background:var(--action66);width:100%;margin-top:9px}
+.modal66 label{display:flex;align-items:center;gap:9px;padding:11px 0}
+.modal66 input{accent-color:var(--action66);width:18px;height:18px;margin:0;flex:none}
+.colors66{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0 10px}
+.colors66 button:before{content:"";width:15px;height:15px;border-radius:50%;background:#4056ed}
+.colors66 button[data-key=jade]:before{background:#008272}.colors66 button[data-key=violet]:before{background:#8551df}
+.colors66 button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--action66)}
+.modal66 .refrow66{text-align:left;justify-content:space-between;overflow-wrap:anywhere}
+.modal66 button.refrow66:hover{color:var(--accent66);background:var(--light66)}
+.spin66:before{content:"";display:inline-block;vertical-align:middle;width:13px;height:13px;border:2px solid var(--hair66);border-top-color:var(--accent66);border-radius:50%;margin-right:9px;animation:spin66 .65s linear infinite}
+@keyframes spin66{to{transform:rotate(1turn)}}
+button.heroControl66{position:absolute;bottom:15px;right:20px;color:white;background:#08153950;border:1px solid #ffffff44;padding:7px 10px;font-weight:500;font-size:12px;z-index:3}
+.legend66{position:absolute;right:17px;top:49px;display:grid;gap:13px;color:white;font-size:12px;opacity:0;transform:translateX(10px);transition:.28s;pointer-events:none}
+.legend66 span{background:#0c205ba6;padding:5px 9px;border-radius:6px}
+.open66 .legend66{opacity:1;transform:none}
+.hero .float{transform-box:fill-box;transform-origin:center}
+.hero .float>g{transition:translate .55s cubic-bezier(.2,.75,.14,1)}
+.hero.open66 .float>g:last-child{translate:0 -27px}
+.hero.open66 .float>g:nth-child(-n+3){translate:0 13px}
+.hero .field{position:relative;z-index:1}
+.hero.open66 .art{scale:.94;translate:-4% 0}
+.hero .art{transition:scale .35s,translate .45s}
+@media(max-width:970px){.heroControl66,.legend66{display:none!important}#rec66 span{display:none}}
+body[data-step]{color:var(--pen66);background:var(--paper66);--mut:var(--weak66);--line:var(--hair66)}
+body[data-step] header,body[data-step] .end,body[data-step] textarea,body[data-step] header select{background:var(--paper66);color:var(--pen66)}
+body[data-step] nav{background:var(--base66)}
+body[data-step] .line.on,body[data-step] nav button.on,body[data-step] .jump,body[data-step] header #pin{background:var(--glass66);color:var(--accent66)}
+body[data-step] .line.on span,body[data-step] .bar .now,body[data-step] button.blue,body[data-palette] .rail .create{background:var(--action66);color:#fff}
+body[data-step] :is(.item,.refrow66,.solderLine66 button):hover,body[data-step] .activePart66{background:var(--light66);color:var(--accent66)}
+body[data-step] .source{color:var(--pen66);background:linear-gradient(115deg,var(--light66),color-mix(in srgb,var(--light66),var(--paper66) 36%));border-color:color-mix(in srgb,var(--accent66) 15%,var(--paper66));padding:15px 18px}
+body[data-step] .source>b,.kicker{color:var(--accent66)}
+body[data-step] .source p{font-size:15px;line-height:1.8;margin:7px 0}
+body[data-step] .ribbon{background:var(--base66);border:1px solid var(--hair66);padding:8px 12px}
+body[data-step] .stepRefs66{margin-top:10px;font-size:12px}
+body[data-step] .content h1{color:var(--pen66);line-height:1.25;margin:12px 0 18px;font-weight:680}
+body.dark[data-step] :is(.brief,.metrics button,.item,.panel66,.box,.mode,header select){color:var(--pen66);background:var(--paper66);border-color:var(--hair66)}
+body.dark[data-step] :is(.brief small,.mut,.box p,.item small,nav button:not(.on,.checked),.metrics small){color:var(--weak66)}
+body.dark[data-step] .metrics :is(b,small),body.dark[data-step] .brief strong,body.dark[data-step] .source p,body.dark[data-step] .box h3{color:var(--pen66)}
+body.dark[data-step] nav button:not(.on,.checked) span{background:var(--paper66);color:var(--weak66);border-color:var(--hair66)}
+body.dark[data-step] :is(nav,article,header) button:not(.on,.blue,.jump,.activePart66,.checked,.pin66,#rec66):hover{background:#233654;color:white}
+body.dark[data-step] button:not(.blue){border-color:var(--hair66)}
+body.dark[data-step] .box>button:not(.blue),body.dark[data-step] .end button,body.dark[data-step] header>button,body.dark[data-step] .panel66 button:not(.blue),body.dark[data-step] .ribbon button{color:var(--pen66);background:var(--base66)}
+body.dark .controls66 #rec66{color:var(--accent66);background:var(--light66)}
+body.dark .controls66 #rec66[aria-pressed=true]{color:white;background:var(--action66)}
+#rail .line{transition:background .18s,color .18s}
+#rail:not(.mini) .line{gap:12px;font-size:14px;margin-top:3px;position:relative;border-radius:12px;height:45px}
+#rail:not(.mini) .line span{border-radius:9px;font:600 13px "Segoe UI";width:26px;height:26px;flex:none}
+#rail .line.on{font-weight:650}
+#rail:not(.mini) .line.on:after{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;margin-left:auto}
+#rail .line:before{display:none}
+#rail .line.checked:not(.on){color:#118466}
+body.dark #rail .line.checked:not(.on){color:#63daba}
+#rail button[title]:hover{background:var(--glass66)}
+#rail .progress{font-size:12px;letter-spacing:.05em}
+#rail img{max-height:114px;object-fit:cover}
+#rail .bar{gap:3px;height:4px}
+.journey66{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.journey66 button,.panel66,.order66,.solderLine66,.facts66{border:1px solid var(--hair66);background:var(--paper66);color:var(--pen66);border-radius:15px}
+.panel66{padding:18px;margin:14px 0}.panel66 p,.facts66 p{line-height:1.8;color:var(--weak66)}
+.panel66 b,.order66 strong{font-size:15px}
+.panel66 small,.order66 small{color:var(--weak66);font-size:12px}
+.panel66 small,.order66 b{margin-left:auto}
+.journey66 button{position:relative;padding:16px;text-align:left;display:grid;gap:6px;box-shadow:0 4px 12px #07133204;transition:transform .24s,border-color .18s}
+.journey66 button:hover{border-color:var(--accent66);transform:translateY(-2px)}
+.journey66 button+button:before{content:'';position:absolute;top:52%;left:-13px;width:12px;height:2px;background:var(--hair66)}
+.journey66 button b{font-size:18px;letter-spacing:-.3px;line-height:1.5}
+.journey66 button span,.journey66 small{color:var(--weak66);font-size:12px}
+.journey66 button i{display:inline-block;color:var(--accent66);background:var(--light66);padding:3px 6px;border-radius:5px;margin-right:6px;font:700 12px "Segoe UI"}
+.facts66{padding:12px 15px;margin:13px 0 16px;font-size:13px;color:var(--weak66)}.facts66 summary{cursor:pointer}
+.refrow66{width:100%;display:flex;justify-content:space-between;padding:10px 12px;text-align:left;background:var(--base66);color:var(--pen66);margin-top:6px}
+.refrow66 span{color:var(--weak66);font-size:12px}
+.orders66{margin-top:14px;display:grid;gap:10px}.order66{padding:14px;background:var(--base66)}
+.order66 b{color:var(--accent66)}.order66 small{display:block;margin:4px 0 8px}
+button.pin66{background:var(--paper66);color:var(--accent66);border:1px solid var(--hair66);padding:6px 11px;margin:3px 2px 1px 0;border-radius:7px;font:600 13px "Segoe UI"}
+button.pin66:hover,button.pin66.activePart66{color:white!important;background:var(--action66)!important}
+.solder66{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:7px}
+.solderLine66{border-radius:10px;display:flex;gap:3px;align-items:center;padding:4px 6px}
+.solderLine66 button{flex:1;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:5px;padding:9px;color:inherit}
+.solderLine66 small{font-size:12px;color:var(--weak66)}
+.solderLine66 input{accent-color:#118568;width:16px;height:16px;flex:none}
+.solderLine66:has(:checked){border-color:#2ac4997a;background:#12b8900e}
+.locs66 small{white-space:nowrap}.locs66 .grow{flex:1}.locs66 b{min-width:45px}
+#dock{margin:10px 12px 12px 0;box-shadow:0 8px 26px #09153616;background:#111e30;color:#f0f6ff;min-height:0}
+#dock .row{padding:12px 13px;gap:6px}
+#dock .tools{background:#16253b;gap:6px;padding:9px 7px}
+#dock #pad{background:radial-gradient(#698ab438 1px,transparent 1px) center/19px 19px,radial-gradient(ellipse,#24394b,#071326)}
+#dock .tools button,#dock .row button,#dock #steps66 button,#dock #answer66 button{background:#24354b;color:#dceafa;border:1px solid #344863;border-radius:8px;padding:6px 11px;font-size:13px}
+#dock .tools button:hover,#dock #steps66 button:hover{background:#354c6b}
+#dock .tools button.on,#dock #steps66 button.on{background:#3260cc;color:#fff;border-color:#577eee}
+#dock #angle,#dock #steps66 button.blue{background:#79e3cd;color:#042922;border-color:transparent;font-weight:600}
+#dock #ref66{width:88px;border:1px solid #3e5576;background:#0c1b31;color:#f2f7ff;border-radius:8px;padding:7px 9px;font-size:13px}
+#ref66::placeholder{color:#a1b5cb}
+#dock #info,#answer66{background:#111e30;color:#c2d3e8;font:13px/1.7 "Segoe UI","Microsoft YaHei UI";padding:12px 15px;max-height:118px;scrollbar-width:thin}
+#answer66{border-top:1px solid #2d405b;overflow:auto;max-height:110px}
+#answer66 b{color:#8ee6d8;margin-right:4px}
+#stamp66,#modelLabel66{position:absolute;pointer-events:none;z-index:2;padding:6px 9px;left:10px;top:9px;color:#caf6eb;background:#071625d9;border-radius:7px;white-space:pre;font:600 12px "Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.04em}
+#modelLabel66{top:auto;bottom:10px;white-space:normal;right:9px;text-align:center;font-size:12px}
+#reticle66{pointer-events:none;position:absolute;left:50%;top:50%;width:32%;aspect-ratio:1;translate:-50% -50%;border:2px solid #ffdf71;border-radius:50%;animation:ping66 .72s ease-out both}
+@keyframes ping66{from{scale:.35;opacity:1}to{opacity:0;scale:1.25}}
+#scene66{position:absolute;inset:0;z-index:1;display:grid;place-items:center;cursor:grab;touch-action:none;overflow:hidden}
+#scene66 canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#scene66:active{cursor:grabbing}#steps66{padding:9px;background:#16253b}
+#steps66 .row66{justify-content:center;gap:5px;padding:3px}
+#steps66 small{display:block;text-align:center;color:#c2d3ec;margin:7px 0 0;font-size:12px}
+#dock.mode3D66 :is(.tools,#info,#stamp66,#reticle66,#answer66){display:none!important}
+#dock.mode3D66 #pad{min-height:170px}
+#dock.expand{width:calc(100vw - 28px)!important;left:14px;bottom:8px;right:auto;top:62px;position:fixed;z-index:10}
+body.present66 #rail img,body.present66 .profile,body.present66 .rail .pin,body.present66 .rail .cap,body.present66 .mode,body.present66 #notes,body.present66 .crumb,body.present66 .status{display:none!important}
+body.present66 #top{justify-content:flex-end}
+body.present66 .content{max-width:1110px}
+body.present66[data-step] .content h1{font-size:31px}
+body.present66[data-step] .content :is(p,.ribbon,button,small),body.present66 #dock #info,body.present66 #answer66{font-size:16px}
+body.present66 #dock{width:48%}
+body.present66 #rail:not(.mini){width:171px;padding:15px 9px}
+body.present66 .card p{font-size:15px}
+@media(min-width:1450px){body[data-step] .content{padding-left:34px;padding-right:34px}#dock{width:45%}body[data-step] .source p{font-size:16px}}
+@media(max-width:1180px){.journey66 button{padding:12px 9px}.journey66 button b{font-size:16px}#rail:not(.mini) .line{font-size:13px}body.present66[data-step] .content :is(button,small){font-size:13px}}
+@media(max-width:1100px){body.integrated65 #dock{top:48px}body.present66 #dock{width:min(72%,590px)}}
+@media(max-width:970px){#rail:not(.mini) .line{gap:7px}.content{padding-left:15px;padding-right:15px}body[data-step] #name{display:none}.integrated65 header:before{display:none}}
+@media(max-height:680px){#dock #info,#answer66{max-height:80px}.content{padding-top:14px}#dock{overflow-y:auto}#rail img{display:none}#rail:not(.mini) .line{height:37px}}
+@media(prefers-reduced-motion:reduce){#reticle66{display:none!important}}
+body.still66 #reticle66{display:none}body.still66 *,body.still66 *:before,body.still66 *:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+
+#dock.mode3D66 #svg{visibility:hidden}
+#dock.mode3D66 #scene66{background:radial-gradient(#7087a338 1px,transparent 1px) center/22px 22px,radial-gradient(ellipse,#273d52,#0d1b2d)}
+#dock.mode3D66 #pad{touch-action:none}
+#dock #stamp66{max-width:90%;white-space:normal}
+#dock #faces wa-switch{color:#d9e4f5}
+body.present66 .end{padding:9px 0}
+body.present66 .content{padding-top:19px}
+body.present66 #rail:not(.mini) button.line{gap:9px}
+body.present66 #rail img{display:none}
+body.present66 .solderLine66 button{font-size:14px!important}
+#info{font-variant-numeric:tabular-nums}
+@media(max-width:1300px){body.present66 #rail:not(.mini){width:148px}body.present66 .content{padding-left:14px;padding-right:14px}}
+
+#dock.expand{height:auto;max-height:calc(100dvh - 78px);margin-bottom:0}
+#dock.mode3D66{overflow:hidden}
+#dock:not(.mode3D66):has(#answer66:not([hidden])) #info{display:none}
+#dock #answer66{max-height:175px}
+#dock #answer66 button{display:block;margin-top:6px}
+#dock:has(#answer66:not([hidden])) #pad{min-height:120px}

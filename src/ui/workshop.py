@@ -360,6 +360,32 @@ class Bridge:
                 return dict(error=str(exc)[:100])
             return dict(error='读取未完成。检查当前 PCB、CLI 版本与工程下载权限，也可手动补件。')
 
+    def load_snapshot66(self,number):
+        import webview
+        from src.eda.coach66 import load_boards
+        if self.state.get('id')!=number:return dict(error='请重新打开项目')
+        try:
+            paths=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=False,
+                                                file_types=('ForgeLab 板图快照 (*.json)',))
+            if not paths:return dict(cancel=True)
+            boards=load_boards(paths[0])
+            if self.state.get('id')!=number:return dict(error='项目已切换')
+            return dict(items=boards)
+        except Exception:
+            return dict(error='请选择本机导出的 coach-data.json，检查格式、位号、板名和大小（不超过 3 MB）。普通 PCB 源文件请用「补充工程」。')
+
+    def scene66(self):
+        from pathlib import Path
+        return Path(__file__).with_name('three66.js').read_text('utf8')
+
+    def read_progress66(self,url):
+        from .project_window import target
+        try:
+            page=self._portal
+            if target(url.strip())==page.url:return dict(page.progress66)
+        except Exception:pass
+        return {}
+
     def board47(self,number):
         import webview
         from src.providers.board47 import review,read_local_bytes
@@ -480,8 +506,11 @@ class Bridge:
                         document.querySelectorAll('[class*="detail_attachments"] [data-href]').length,
                         document.querySelectorAll('[class*="pcb-opera"] a[href]').length]:null
                     })()""")
+                    if size:
+                        page.progress66=dict(stage='page',chars=size[0],pictures=size[1],links=size[2],designs=size[3])
                     steady=steady+1 if size and size==prior else 0
                     if size and steady>=2 and ((size[2] and size[3]) or attempt>=12):
+                        if getattr(self._main,'_chrome65',None):self._main.show()
                         result=self.preview_project()
                         result['url']=url
                         if not result.get('error'):
@@ -705,6 +734,15 @@ class Bridge:
         except Exception:
             return {}
 
+    def appearance66(self,dark,palette):
+        if not isinstance(dark,bool) or palette not in ('blue','jade','violet'):return False
+        self._palette66=(dark,palette)
+        for window in [self._main,getattr(getattr(self,'_portal',None),'win',None)]:
+            if hasattr(window,'_appearance66'):
+                try:window._appearance66(dark,palette)
+                except Exception:pass
+        return True
+
     def title65(self,title,step):
         from src.ui.chrome65 import update
         if isinstance(title,str) and type(step) is int:
@@ -884,7 +922,7 @@ class Bridge:
             text=page.preview(choose)
             import secrets
             page.token=secrets.token_hex(12)
-            return dict(text=text,images=page.cached[1].pics,flash=getattr(page.cached[1],'flash_ids',[]),token=page.token)
+            return dict(text=text,metrics66=getattr(page,'progress66',{}),images=page.cached[1].pics,flash=getattr(page.cached[1],'flash_ids',[]),token=page.token)
         except Exception:
             return dict(error="请保持原项目页打开，完成验证并等正文加载后再读。")
 
@@ -1225,7 +1263,7 @@ class Bridge:
                 from src.agent_lab.vision import prepare as cover_images
                 cover_url=getattr(lib,'cover64','').split('?')[0]
                 cover=cover_images([cover_url]).get('I1','') if cover_url else ''
-                update(title=title,cover=cover,groups=base,**author_indexes(lib,url),kit40=kit40(lib),assembly33=assembly,partialMaterials=getattr(lib,'partial_bom_rows',{}),firmware=getattr(lib,'fw_plan',None),kit=calculate(lib,{}),coverage=coverage(lib),msg="基础清单已就绪。"+("AI 正在补充…" if key else "可在设置中启用 AI。"))
+                update(title=title,cover=cover,metrics66=getattr(lib,"metrics66",{}),groups=base,**author_indexes(lib,url),kit40=kit40(lib),assembly33=assembly,partialMaterials=getattr(lib,'partial_bom_rows',{}),firmware=getattr(lib,'fw_plan',None),kit=calculate(lib,{}),coverage=coverage(lib),msg="基础清单已就绪。"+("AI 正在补充…" if key else "可在设置中启用 AI。"))
                 if not stop.is_set():
                     try:
                         from src.agent_lab.plan39 import build
@@ -1394,16 +1432,21 @@ def launch(proof=None):
         page=page.replace(at49,(here/'guide63.js').read_text('utf8')+'\n'+(here/'workspace56.js').read_text('utf8')+'\n'+at49+'setup56();',1)
         if __import__('os').environ.get('FL64','1')!='0':
             import json as json64
-            script64=(here/'studio64.js').read_text('utf8')
+            script64=(here/'flow66.js').read_text('utf8')+'\n'+(here/'studio64.js').read_text('utf8')
             for key,file in [('HOME64','home64.html'),('GUIDE64','guide64.html')]:
                 template=(here/file).read_text('utf8')
+                insert=template.rfind('<script>')
+                template=template[:insert]+'<style>'+(here/'theme66.css').read_text('utf8')+'</style>'+template[insert:]
+                scripts=['common66.js']+(['lens66.js','board66.js','stages66.js'] if key=='GUIDE64' else [])
+                addons='\n'.join((here/js).read_text('utf8') for js in scripts)
+                template=template.replace('host.loaded(window,',addons+'\nhost.loaded(window,')
                 template=template.replace('/*WA_THEME*/',(here/'components64.css').read_text('utf8'))
                 template=template.replace('/*WA_JS*/',(here/'components64.js').read_text('utf8'))
                 script64=script64.replace(key,json64.dumps(template,ensure_ascii=False).replace('</',r'<\/'))
             hook64=at49+'setup56();'
             page=page.replace('listSpaces(true)','listSpaces(false)')
             page=page.replace(hook64,script64+'\n'+hook64+'window.studio64.boot();',1)
-            page=page.replace('</style>',(here/'studio64.css').read_text('utf8')+'</style>',1)
+            page=page.replace('</style>',(here/'studio64.css').read_text('utf8')+(here/'flow66.css').read_text('utf8')+'</style>',1)
     win=webview.create_window("ForgeLab   /   开源硬件复刻助手" if __import__('os').environ.get('FL55')=='1' else "ForgeLab   /   复刻向导 54" if __import__("os").environ.get("FL54")=="1" else "ForgeLab   /   复刻向导 53" if __import__('os').environ.get('FL53')=='1' else "ForgeLab   /   复刻向导 52" if __import__('os').environ.get('FL52')=='1' else "ForgeLab   /   复刻向导 51" if __import__('os').environ.get('FL51')=='1' else "ForgeLab   /   复刻向导 50" if __import__('os').environ.get('FL50')=='1' else "ForgeLab   /   复刻向导 49" if __import__('os').environ.get('FL49')=='1' else (("ForgeLab   /   复刻向导 48" if __import__('os').environ.get('FL48')=='1' else "ForgeLab   /   复刻向导 47") if __import__('os').environ.get('FL47')=='1' else "ForgeLab   /   复刻向导 46") if studio46 else "ForgeLab   /   硬件复刻工作室",html=page,js_api=api,width=1190,height=790,
         min_size=(880,610),background_color="#f5f6fa",text_select=True)
     from src.ui.caption64 import style

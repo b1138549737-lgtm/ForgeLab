@@ -100,7 +100,7 @@ class Projects:
 
     def preference64(self, name, value=None):
         import re
-        if not re.fullmatch('fold|star:[a-f0-9]{32}',name):
+        if not re.fullmatch('fold|star:[a-f0-9]{32}|look66:(dark|motion|jade|violet)',name):
             raise ValueError
         with self.lock,closing(self.connect()) as db,db:
             db.execute('CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value INTEGER)')

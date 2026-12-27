@@ -1,0 +1,143 @@
+function showPick66(i){
+ const p=m.points[i]
+ if(p)pick(p)
+}
+function pinChip66(p){
+ const i=m.points.indexOf(p)
+ return '<button class="pin66" data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')" '+(!p.pads?.length?'disabled':'')+'>'+esc(p.ref)+'</button>'
+}
+function evidence66(){
+ const t=m.metrics,lesson=m.lesson,rows=lesson?.steps||[],n=rows.filter(s=>!s.local).length
+ const groups=m.ev?.groups61?.length||0
+ const cards=[
+   ['作者原文',t.chars?Number(t.chars).toLocaleString()+' 字符':'查看来源',t.links!=null?t.links+' 个附件入口':'打开原页核对',0],
+   ['工程与物料',m.points.length?m.points.length+' 个位号':'待关联',groups?groups+' 组 BOM':'读取 PCB 与 BOM',1],
+   ['复刻教程',lesson?n+' 步 AI 建议':'本机预习',lesson?(7-n)+' 步本机补充':'预览后发送',2]
+ ]
+ return '<div class="journey66">'+cards.map(([t,x,y,i])=>'<button onclick="'+['host.source()','host.next(1)',"host.tool('lesson')"][i]+'"><small><i>0'+(i+1)+'</i>'+esc(t)+'</small><b>'+esc(x)+'</b><span>'+esc(y)+' ↗</span></button>').join('')+'</div>'+
+ '<details class="facts66"><summary>查看分析依据'+(t.partial?' · 资料可能不完整':'')+'</summary>'+
+ '<p>'+(t.chars?'正文 '+t.chars+' 字符，发现 '+t.links+' 个附件入口，文件报告 '+t.reports+' 条，网页表格或文件 BOM '+t.boms+' 份，程序线索 '+t.programs+' 条。'+t.pictures+' 个图位中取得 '+t.images+' 张候选图。资料缺口记录 '+t.gaps+' 条。':'此工作区没有保存采集统计，可查看原文和相关资料。')+'</p>'+
+ '<p>发现入口不代表已解析文件。图片仅在识图确认后送审，板图留在本机。教程只使用预览确认的文字。'+esc(lesson?lesson.provider+' · '+(lesson.tokens?lesson.tokens+' tokens':'用量未返回'):'尚未生成当前版本的 AI 教程。')+'</p>'+
+ rows.map((r,i)=>'<button class="refrow66" onclick="host.next('+i+')"><b>0'+(i+1)+' '+titles[i]+'</b><span>'+esc(r.local?'本机补充':r.source||r.ref||'AI 建议')+'</span></button>').join('')+'</details>'
+}
+function boardTag66(){
+ const x=m.materials[0]
+ if(!x)return m.proof.name||m.name
+ return (x.origin==='live'?'EDA 已读取':x.origin==='snapshot'?'板图快照':'补充资料')+'  ·  '+x.name
+}
+function boardPanel66(){
+ const e=m.ev,x=m.materials[0]
+ const linked=e?.links57?.filter(p=>p.linked).length||0
+ return '<section class="panel66"><div class="row66"><b>嘉立创 EDA 专业版</b><small>'+esc(x?boardTag66():'等待关联')+'</small></div><p>在桌面专业版打开作者工程，双击 PCB 页看到铜线。选中对应窗口后，再核对板名和版本。</p>'+
+ '<div class="row66">'+tool('读取已打开的 PCB','scan','blue')+tool('补充工程与 BOM','supply')+btn('导入板图快照',"host.boards66('snapshot')")+'</div>'+
+ (e?'<p>'+esc(e.head)+' · '+(linked?linked+' 个位号有原理图关联':'原理图关联待核')+'</p>':'')+'</section>'
+}
+function locations66(){
+ return '<div class="scroll locs66">'+m.points.map((p,i)=>'<button class="item" data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')"><b>'+esc(p.ref)+'</b><span class="grow">'+esc(p.label||p.bom||'规格待核')+'</span><small>'+esc(p.side||'待核')+(p.pads?.length?' ↗':'')+'</small></button>').join('')+'</div>'
+}
+function purchase66(){
+ const groups=m.ev?.groups61||[]
+ const lines=groups.length?'<div class="orders66">'+groups.map((g,i)=>{
+   const entries=(g.refs||[]).map(ref=>m.points.find(p=>p.ref===ref)).filter(Boolean)
+   return '<div class="order66"><div class="row66"><strong>'+esc(g.label||'未标型号')+'</strong><b>× '+esc(g.qty??'待核')+'</b></div>'+
+     '<small>'+esc(g.status||'核对装配条件')+'</small><div>'+entries.map(pinChip66).join(' ')+'</div></div>'
+ }).join('')+'</div>':list(m.lines.length?m.lines:m.kit?.lines||[])
+ const amount=groups.filter(g=>Number.isSafeInteger(g.qty)&&g.qty>0).reduce((v,g)=>v+g.qty,0)
+ return box(groups.length?'BOM 表列 · '+groups.length+' 组 / '+amount+' 件':'核对作者用料',
+    '<p>点击位号查看焊盘。表列数量按当前板统计，选配、辅料和其他板件需另核对。</p>'+tool('采购与选配','details','blue')+tool('补充物料','supply')+
+    (m.proof.issues?'<p>有 '+m.proof.issues+' 项待核对，先查看补件疑点。</p>':'')+lines)
+}
+function solder66(){
+ const rows=m.points.filter(p=>p.pads?.length)
+ const line=p=>{
+   const i=m.points.indexOf(p)
+   return '<div class="solderLine66">'+(m.ev?'<input type="checkbox" aria-label="已核对 '+esc(p.ref)+'" '+(m.tick[p.ref]?'checked':'')+' onchange="ticked66('+i+',this.checked)">':'')+
+   '<button data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')"><b>'+esc(p.ref)+'</b> <small>'+esc(p.side||'待核')+' · '+p.pads.length+' 焊盘</small> ↗</button></div>'
+ }
+ return box('焊盘定位 · '+rows.length+' 个位号',btn('全板视图','dock(true)')+(b?btn('3D 装配示意','open3D66()','blue'):'')+tool('照片复核','coach')+
+    '<p id="checked66"></p><div class="solder66">'+rows.map(line).join('')+'</div>'+(rows.length?'':boardPanel66()))
+}
+function ticked66(i,checked){
+ if(i!=null){
+   const ref=m.points[i].ref
+   if(checked)m.tick[ref]=true;else delete m.tick[ref]
+   host.tick66(ref,checked)
+ }
+ if($('checked66'))$('checked66').textContent=(m.ev?'已对照 '+m.points.filter(x=>m.tick[x.ref]).length+' 个位号。':'')+'先看板面、丝印和 1 脚，再核实极性。对照标记不代表焊接验收通过。'
+}
+function configure66(){
+ const sel=$('boardSel')
+ if(m.materials.length){
+   sel.hidden=false
+   sel.innerHTML=m.materials.map((x,i)=>'<option value="'+i+'">'+esc(x.name)+' · '+x.refs+' 个</option>').join('')
+   sel.onchange=()=>{const i=+sel.value;sel.value='0';host.pickBank66(i)}
+   if(m.materials.length===1)sel.hidden=true
+ }else sel.onchange=()=>switchB(+sel.value)
+ if(m.pos===4)ticked66()
+ const step=m.step||{},material=m.materials[0],msg=[step.action,step.check].filter(Boolean).join(' ')
+ if(m.ai&&material&&b&&msg){
+   const refs=new Set(msg.toUpperCase().match(/[A-Z][A-Z0-9_]*\d+/g)||[])
+   const chips=m.points.filter(p=>p.pads?.length&&refs.has(p.ref.toUpperCase())).slice(0,5)
+   if(chips.length)document.querySelector('.source')?.insertAdjacentHTML('beforeend','<div class="stepRefs66">在 '+esc(material.name)+' 上查看　'+chips.map(pinChip66).join(' ')+'</div>')
+ }
+}
+function specific(k){
+ const p=m.proof,add=tool('补充工程与 BOM','supply'),pcb=btn('查看板图','dock(true)'),files=tool('全部资料','details')
+ switch(k){
+ case 0:return evidence66()+box('复刻准备',tool(m.ai?'更新 AI 教程':'生成 AI 教程','lesson','blue')+btn('关联 EDA','host.next(1)')+files+add)
+ case 1:return boardPanel66()+metrics()+tool('多板与版本配置','boards')+tool(m.ai?'更新 AI 教程':'带上工程生成教程','lesson','blue')+box('位号与原理图关联',m.points.length?locations66():'先选中 PCB 或补充工程。')
+ case 2:return box('制板资料 · '+p.items[1][1],'<p>板图只能帮助核对版本。下单前请在原工程核对层数、板厚、外形和钻孔。</p>'+(m.boards.length?list(m.boards.map(x=>[x.name||x.tag,...x.files||[]].join(' · '))):'<p>没有可核实的制板包，请回原页确认设计和发布版本。</p>')+pcb+files+add)
+ case 3:return purchase66()+(m.points.length?box('按位号查找',locations66()):'')
+ case 4:return solder66()
+ case 5:return box('程序与下载工具','<p>先核对主控、硬件版本和作者说明。文件名相似不能证明固件配套。</p>'+(m.files.length?list(m.files):'<p>尚未确认独立固件。先检查原页的发布说明和附件。</p>')+(m.esp?tool('ESP 烧录助手','espEntry','blue'):'')+files+add+btn('查看作者说明','host.source()'))
+ case 6:return box('验收记录 · '+m.verified+' / 7','<p>按作者预期效果逐项核验，未实际操作的步骤请留空。</p>'+titles.map((s,i)=>btn((i<m.verified?'✓ ':'○ ')+s,'host.next('+i+')','item')).join('')+btn('描述异常，开始排查','host.ask()','blue'))
+ }
+}
+function confirmSwitch66(name){
+ const d=document.createElement('dialog');d.className='modal66';d.id='switch66'
+ d.innerHTML='<b>切换到 '+esc(name)+'？</b><p>将使用新板图重新核对工程。旧教程、对照标记和本板选择会失效，采购与焊接等环节需重新自查。保留原有笔记。</p><div class="row66"><button onclick="this.closest(\'dialog\').close()">取消</button><button class="strong66" onclick="this.closest(\'dialog\').close(\'yes\')">切换并重核</button></div>'
+ document.body.append(d)
+ return new Promise(resolve=>{d.onclose=()=>{resolve(d.returnValue==='yes');d.remove()};d.showModal()})
+}
+function boardWait66(label){
+ let d=$('boardDlg66')
+ if(!d){
+   d=document.createElement('dialog');d.className='modal66';d.id='boardDlg66';d.onclose=()=>{window.cachePick66=null;d.remove()}
+   document.body.append(d)
+ }
+ d.innerHTML='<div class="row66"><b>关联 PCB</b><button class="x66" aria-label="关闭" onclick="this.closest(\'dialog\').close()">×</button></div><p>'+esc(m.title)+'</p><div id="choice66"><p class="spin66">'+esc(label)+'…</p></div>'
+ if(!d.open)d.showModal()
+}
+function boardError66(reason){
+ if($('choice66'))$('choice66').innerHTML='<p>'+esc(reason)+'</p>'+btn('重新检测',"host.boards66('list')")+btn('手动补件',"finishBoards66(false);host.tool('supply')")
+}
+function keep66(){return !!$('keep66')?.checked}
+function boardResult66(action,r){
+ const area=$('choice66')
+ if(!area)return
+ area.replaceChildren()
+ const choose=(text,fn)=>{
+   const next=document.createElement('button');next.className='refrow66';next.textContent=text+'  →';next.onclick=fn;area.append(next)
+ }
+ if(action==='list'){
+    if(!r.items?.length){boardError66('没有可见工程，请打开专业版并双击 PCB 页。');return}
+    area.innerHTML='<p>仅选择与当前项目相同的工程。下一步核对活动板名。</p>'
+    for(const x of r.items)choose(x.title,()=>host.boards66('identify',x.key))
+ }else if(action==='identify'){
+    if(!r.board){boardError66('当前页没有板图，请双击 PCB 直至看到焊盘。');return}
+    area.innerHTML='<b>'+esc(r.title)+'</b><p>当前 PCB　'+esc(r.board)+'</p><p>请核对项目和版本。原工程只读，替换当前板图与快照列表，上传摘要前另行确认。</p>'
+    choose('只读导入 '+r.board,()=>host.boards66('read',r.key,r.board))
+ }else if(action==='snapshot'){
+    window.cachePick66=r.items
+    area.innerHTML='<p>这是先前导出的板图，请核对是否属于同一项目。选择起始板，其他板可从顶栏切换。</p>'
+    const active=m.materials[0]
+    if(active?.origin==='live'&&r.items.some(x=>x.board66===active.name)){
+      area.innerHTML+='<label><input type="checkbox" id="keep66"> 选择其他板时，保留此前读取的同版 '+esc(active.name)+'，替代同名快照</label>'
+    }
+    r.items.forEach((x,i)=>choose(x.board66+'　'+x.links57.length+' 个位号 · '+x.groups61.length+' 组 BOM',()=>host.boards66('use',i)))
+ }
+}
+function finishBoards66(done=true){
+ $('boardDlg66')?.close()
+ if(done)toast('已保存这块板，可以在本机定位或重新生成教程。')
+}

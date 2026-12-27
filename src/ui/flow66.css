@@ -1,0 +1,18 @@
+#pulse66{position:fixed;right:26px;bottom:25px;padding:17px 20px;z-index:2147483600;width:min(390px,92vw);border-radius:19px;color:#f7faff;background:linear-gradient(123deg,#192744,#101a2b);box-shadow:0 16px 60px #0a142b46;border:1px solid #52678b6e;font:14px/1.55 "Microsoft YaHei UI",sans-serif;animation:float66 .3s ease-out}
+@keyframes float66{from{opacity:.25;transform:translateY(9px)}}#pulse66[hidden],#pulse66.mini :is(.pulse-stream,p){display:none}
+#pulse66 .pulse-head,#pulse66 .pulse-stream>div{display:flex;align-items:center;gap:11px}#pulse66 time,#pulse66 .pulse-stream span{margin-left:auto;color:#aebfdd;font:12px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#pulse66 button{border:0;color:#d6dfee;background:#ffffff12;font-size:12px;min-height:27px;border-radius:7px;padding:5px 9px}
+#pulse66 .pulse-head i{width:10px;height:10px;background:#5be0c1;border-radius:50%;box-shadow:0 0 0 5px #50d5dc13}
+#pulse66 .pulse-stream>div{margin-top:14px;color:#d3def0;font-size:13px}
+#pulse66 .pulse-stream i{color:#72ead2;background:#133e42;border-radius:50%;display:grid;place-items:center;width:22px;height:22px;font:12px "Segoe UI"}
+#pulse66[data-state=running] .pulse-stream>div:last-child{color:white}
+#pulse66[data-state=running] .pulse-stream>div:last-child i{font-size:0;background:transparent;border:2px solid #476283;border-right-color:#6ce1fa;animation:working66 .85s linear infinite}
+@keyframes working66{to{transform:rotate(360deg)}}#pulse66 p{margin:12px 0 0;font-size:13px;color:#9cebdc}
+#pulse66[data-state=error] :is(p,.pulse-head strong){color:#ffd19b}
+body.flowDark66 #qa,body.flowDark66 .confirm44,body.flowDark66 dialog#deepPreview,body.flowDark66 #peek{background:#172336;color:#ebf3ff;border-color:#36455e;color-scheme:dark;--muted:#a8bad0;--ink:#ebf3ff;--line:#394660;--paper:#182439}
+body.flowDark66 :is(#qa,#deepPreview,.confirm44,#peek) :is(button,textarea,input,select,.answer,.reply,.bubble,small,p,#qaEvidence,#qaout>*){color:#e3eefa;background-color:#22304a;border-color:#43536d}
+body.flowDark66 :is(#qa,#deepPreview,.confirm44,#peek) button.primary{background:#415fe9;color:#fff}
+body.present66 #qa{font-size:16px}body.present66 #qaout{line-height:1.85}
+#assistPins64:empty{display:none}#assistPins64{display:flex;gap:7px;flex-wrap:wrap;padding:9px 0}#assistPins64 button{color:#254cb7;background:#e9f0ff;border-radius:11px;font-weight:600;min-height:34px}
+body.flowStill66 #pulse66,body.flowStill66 #pulse66 .pulse-stream i{animation:none!important}
+@media(prefers-reduced-motion:reduce){#pulse66,#pulse66 .pulse-stream i{animation:none!important}}

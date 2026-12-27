@@ -18,6 +18,8 @@
    }
  }
  function tool(id){
+   if(id==='lesson'&&$('make45')){if($('make45').disabled||window.lessonBusy66)child?.toast('正在生成，请稍候');else $('make45').click();return}
+   if(id==='scan'&&screen==='guide'&&$('make45')){boards66('list');return}
    if(id==='details'||id==='coach'){
      tools()
      if(id==='details')window.guide63.actions.details()
@@ -43,7 +45,10 @@
    const local=data.guide39?.[pos]||{}
    const proof=proof55(data,publicTag,linkedBoard,cart,pos,verified,localDocs())
    const confirm=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
-   return {id:liveId,url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
+   const extra=cart.bank66||[],bank=ev?[ev,...extra]:[]
+   return {id:liveId,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
+     materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,origin:x.origin66||'file'})),
+     tick:cart.tick66||{},url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
      title:(data.title||'本机项目').split(' - 立创')[0].slice(0,90),route:route[pos],proof,
      step:sheet||local,ai:!!sheet,ev,points,board:view||(!ev&&board?.border?board:null),
      lines:ev?.lines||(!ev&&board?.lines)||[],name:ev?.head||board?.name||publicTag||'未关联 PCB',
@@ -65,7 +70,7 @@
      }
    }else if(data.groups&&guided)child.paint(status())
  }
- function loaded(w,kind){if(kind===screen){child=w;child.document.body.classList.toggle('integrated65',integrated);refresh()}}
+ function loaded(w,kind){if(kind===screen){child=w;child.applyLook66?.(look);child.document.body.classList.toggle('integrated65',integrated);refresh()}}
  async function navigate(){
    if(active||switching||spaceLoading||espRunning||monActive){child?.toast('请等待当前操作完成并停止串口监视');return}
    if($('qa').open)$('qa').close()
@@ -75,13 +80,13 @@
    refresh()
  }
  async function home(){
-   if(active||switching||spaceLoading||espRunning||monActive||chatBusy){child?.toast('请等待当前操作完成');return}
+   if(window.lessonBusy66||active||switching||spaceLoading||espRunning||monActive||chatBusy||boardBusy66){child?.toast('请等待当前操作完成');return}
    await $('spaceNew').onclick()
    if(data.groups){tools($('spaceStatus'));return}
    await navigate()
  }
  async function open(key){
-   if(active||reading||spaceLoading)return
+   if(active||reading||spaceLoading||boardBusy66||window.lessonBusy66)return
    await openSpace(key)
    if(!data.groups||spaceKey!==key){child?.toast($('spaceStatus').textContent);return}
    await navigate()
@@ -89,6 +94,7 @@
  async function analyze(url,plain=false){
    if(active||reading||$('go').disabled){child?.toast('项目正在准备，请稍后重试');return}
    reading=true;child?.pending?.(true)
+   const pulse=plain?flow66.begin('整理项目','读取公开文字','本机'):flow66.read(url)
    child?.toast(plain?'正在读取公开文字…':'正在打开立创原页，请等待资料预览…')
    $('url').value=url
    try{
@@ -96,6 +102,7 @@
      else await readLink(false)
    }finally{
      reading=false;child?.pending?.(false)
+     flow66.finishRead(pulse,!!(active||data.groups||$('peek').open||document.getElementById('resume38')?.open))
      if(!active&&!$('peek').open&&!data.groups&&!document.getElementById('resume38')?.open)child?.retry(url,$('msg').textContent)
      else if(!active&&data.groups)navigate()
    }
@@ -127,7 +134,7 @@
    })
  }
  async function command65(action){
-   if(document.querySelector('dialog[open]:not(#qa)')||!child||active||reading||spaceLoading||switching||chatBusy)return
+   if(boardBusy66||window.lessonBusy66||document.querySelector('dialog[open]:not(#qa)')||!child||active||reading||spaceLoading||switching||chatBusy)return
    if(legacy){await navigate();return}
    if(child.document.querySelector('dialog[open]'))return
    if(action==='brand'){if(screen==='guide')await home();else child.nav('home')}
@@ -151,8 +158,147 @@
      else {$('qa').close();child.toggleSteps65()}
    }
  }
+ const look={dark:false,motion:false,accent:'blue',present:false}
+ let lookVersion=0,boardBusy66=false
+ function applyLook(){
+   document.body.classList.toggle('flowDark66',look.dark)
+   document.body.classList.toggle('flowStill66',look.motion)
+   document.body.classList.toggle('present66',look.present)
+   child?.applyLook66(look)
+   api.appearance66?.(look.dark,look.accent)?.catch(()=>{})
+ }
+ async function readLook66(){
+   const v=lookVersion
+   try{
+     const [dark,motion,jade,violet]=await Promise.all(['dark','motion','jade','violet'].map(k=>api.preference64('look66:'+k,null)))
+     if(v!==lookVersion)return
+     Object.assign(look,{dark,motion,accent:jade?'jade':violet?'violet':'blue'});applyLook()
+   }catch{}
+ }
+ let prefChange=Promise.resolve()
+ function setLook66(k,v){
+   if(['dark','motion','present'].includes(k))look[k]=!!v
+   else if(k==='accent'&&['blue','jade','violet'].includes(v))look[k]=v
+   else return
+   if(k!=='present')lookVersion++
+   applyLook()
+   if(k!=='present'){
+     const changes=k==='accent'?[['jade',v==='jade'],['violet',v==='violet']]:[[k,!!v]]
+     prefChange=prefChange.then(async()=>{for(const [key,val] of changes)await api.preference64('look66:'+key,val)}).catch(()=>child?.toast('外观暂时只在当前窗口生效'))
+   }
+ }
+ const refs=el('div','','prompts')
+ const boardName=e=>e?.board66||e?.head?.split(' · ').at(-1)||'当前 PCB'
+ function replyPins(turn,live=false){
+   refs.replaceChildren()
+   if(!turn||legacy||screen!=='guide'||!child||!$('qa').open||!data.groups)return
+   const vm=status(),reply=turn.reply,desc=[reply.answer,reply.action,reply.follow].filter(x=>typeof x==='string').join(' ')
+   if(!vm.board||!desc)return
+   const matches=(text,ref)=>new RegExp('(?:^|[^A-Z0-9_])'+ref.replace(/[.*+?^$()|[\]\\]/g,'\\$&')+'(?![A-Z0-9_])','i').test(text)
+   const candidates=vm.points.filter(p=>p.pads?.length&&matches(desc,p.ref))
+   const chosen=candidates.filter(p=>matches(turn.q,p.ref))
+   const now=vm.ev, name=boardName(now), targets=[...new Set([...chosen,...candidates])].slice(0,6)
+   const conflict=vm.materials.slice(1).some(x=>[desc,turn.q].some(s=>s.toLowerCase().includes(x.name.toLowerCase())))
+   const unique=p=>candidates.filter(x=>x.ref===p.ref).length===1
+   for(const p of targets.filter(unique)){
+     const btn=el('button',(conflict?'仅查看当前板 ':'定位 ')+p.ref+' · '+p.side+' ↗')
+     btn.title=name+' · '+p.ref
+     btn.onclick=()=>{
+       if(!child||vm.id!==liveId||vm.pos!==pos||vm.tag!==publicTag||now!==cart.material46?.evidence)return
+       const current=child.lookup64(p.ref)
+       if(current)child.pick(current,true,desc)
+     }
+     refs.append(btn)
+   }
+   // Only an explicit request to show one known part may replace the chat with the board.
+   if(live&&!conflict&&!turn.localOnly&&chosen.length===1&&unique(chosen[0])&&/定位|高亮|带我看|指出位置|在板上找|显示位置/.test(turn.q)){
+     const p=chosen[0],others=(cart.bank66||[]).filter(x=>x.links57?.some(o=>o.ref===p.ref))
+     if(others.length&&!turn.q.toLowerCase().includes(name.toLowerCase()))return
+     requestAnimationFrame(()=>{
+       if($('qa').open&&vm.id===liveId&&vm.pos===pos&&now===cart.material46?.evidence&&child?.lookup64(p.ref)){
+         flow66.close();child.pick(child.lookup64(p.ref),true,desc)
+       }
+     })
+   }
+ }
+ function tick66(ref,checked){
+   if(!cart.material46?.evidence?.links57?.some(x=>x.ref===ref))return
+   cart.tick66??={}
+   if(checked)cart.tick66[ref]=true
+   else delete cart.tick66[ref]
+   spaceChanged()
+ }
+ async function activateBoard66(all){
+   if(!all?.[0]||!data.groups||window.lessonBusy66||chatBusy||active||spaceLoading||switching)return false
+   if(JSON.stringify(all).length>3300000){child.toast('板图总量较大，请分别导入单板。已保留当前资料。');return false}
+   const id=liveId,owner=cart
+   $('qa').close()
+   const previous={...cart},done=verified
+   cart.material46={...cart.material46,evidence:all[0]}
+   cart.bank66=all.slice(1)
+   cart.rev46=(cart.rev46||0)+1
+   for(const k of ['lesson45','choice59','decisions60','confirm61','tick66'])delete cart[k]
+   verified=Math.min(verified,1)
+   if(!await saveSpace()){
+     if(owner===cart&&liveId===id){
+       for(const k of Object.keys(cart))delete cart[k]
+       Object.assign(cart,previous);verified=done
+       child.toast('板图保存失败，保留原有进度。请检查工作区容量。')
+     }
+     return false
+   }
+   if(owner!==cart||id!==liveId)return false
+   wizard();refresh()
+   return true
+ }
+ async function pickBank66(i){
+   if(boardBusy66||i<=0||!cart.bank66?.[i-1])return
+   const all=[cart.material46.evidence,...cart.bank66], owner=cart,rev=cart.rev46
+   if(!await child.confirmSwitch66(all[i].board66)||owner!==cart||rev!==cart.rev46)return
+   boardBusy66=true
+   try{
+     if(await activateBoard66([all[i],...all.filter((x,j)=>i!==j)]))child.toast('已切换板件，请重新生成教程并核对本板。')
+   }finally{boardBusy66=false}
+ }
+ async function boards66(action,key='',name=''){
+   if(boardBusy66||window.lessonBusy66||chatBusy||active||switching||spaceLoading||!child)return
+   const owner=cart,id=liveId,stamp=cart.rev46,origin=child
+   const valid=()=>owner===cart&&id===liveId&&child===origin&&stamp===cart.rev46&&!active&&!spaceLoading&&!switching
+   if(action==='use'){
+     if(!origin.cachePick66?.[key])return
+     const items=origin.cachePick66,board=items[key]
+     if(cart.material46?.evidence&&!await origin.confirmSwitch66(board.board66)||!valid())return
+     boardBusy66=true
+     try{
+       const old=cart.material46?.evidence
+       const others=items.filter(x=>x!==board).map(x=>old?.origin66==='live'&&x.board66===old.board66&&origin.keep66()?old:x)
+       if(await activateBoard66([board,...others]))origin.finishBoards66()
+     }finally{boardBusy66=false}
+     return
+   }
+   if(action==='read'&&cart.material46?.evidence&&!await origin.confirmSwitch66(name)||!valid())return
+   boardBusy66=true
+   const pick=action==='snapshot'
+   const label=pick?'选取本机板图':action==='list'?'查找可见工程':action==='identify'?'核对活动 PCB':'只读获取工程与物料'
+   origin.boardWait66(label)
+   try{
+     const v=pick?await api.load_snapshot66(id):await api.eda57(id,action,key)
+     if(!valid()||!origin.document.getElementById('boardDlg66')?.open)return
+     if(v.cancel){origin.finishBoards66(false);return}
+     if(v.error){origin.boardError66(v.error);return}
+     if(action==='read'){
+       if(!v.view59?.border||!v.fingerprint57||!v.links57?.length){origin.boardError66('未读到有效板图。先检查活动页和工程权限。');return}
+       v.board66=name;v.origin66='live'
+       // A new live project must not silently inherit the previous board list.
+       if(await activateBoard66([v]))origin.finishBoards66()
+       else origin.boardError66('未能保存板图，请检查空间或重试。')
+     }else origin.boardResult66(action,v)
+   }catch{if(valid())origin.boardError66('未能获取这块板。检查专业版窗口或重新选择快照。')}
+   finally{boardBusy66=false}
+ }
  function boot(){
-   api.preference64('fold',null).then(v=>window.studio64.folded=v)
+   api.preference64('fold',null).then(v=>{window.studio64.folded=v;child?.setRail66?.(v)})
+   readLook66()
    document.body.append(frame,back)
    back.onclick=navigate
    toggle(false);show('home')
@@ -163,36 +309,23 @@
    $('qa').addEventListener('close',()=>child?.chatState?.(false))
    new MutationObserver(()=>child?.chatState?.($('qa').open)).observe($('qa'),{attributes:true,attributeFilter:['open']})
    $('peek').addEventListener('close',()=>{if(!active&&!data.groups)child?.toast('已关闭资料预览')})
-   const refs=el('div','','prompts')
    refs.id='assistPins64'
    $('qaout').after(refs)
-   new MutationObserver(()=>{
-     refs.replaceChildren()
-     if(legacy||!$('qa').open||screen!=='guide'||!child||!data.groups)return
-     const vm=status()
-     if(!vm.board)return
-     const words=new Set(($('qaout').innerText.toUpperCase().match(/[A-Z][A-Z0-9_]*\d+/g)||[]))
-     for(const point of vm.points.filter(p=>p.pads?.length&&words.has(p.ref.toUpperCase())).slice(0,5)){
-       const action=el('button','定位 '+point.ref)
-       action.onclick=()=>{
-         if(!child||vm.id!==liveId||vm.tag!==publicTag||vm.ev!==cart.material46?.evidence)return
-         const current=child.lookup64(point.ref)
-         if(current)child.pick(current)
-       }
-       refs.append(action)
-     }
-   }).observe($('qaout'),{childList:true,subtree:true})
+   $('qa').addEventListener('close',()=>refs.replaceChildren())
    const oldBusy=busy
+   let workId
    busy=function(v){
      oldBusy(v)
-     if(v)child?.toast('正在整理项目资料…')
+     if(v&&screen==='home')workId=flow66.begin('生成本机预习','建立资料索引','本机')
+     else if(v)child?.toast('正在整理项目资料…')
      else setTimeout(()=>{if(legacy||active)return
+       if(workId){flow66.end(workId,'','dismiss');workId=0}
        if(data.groups&&screen==='home')navigate()
        else if(data.groups)refresh()
        else child?.retry($('url').value,$('msg').textContent)
      },80)
    }
  }
- return {command65,pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+ return {command65,replyPins,look,setLook66,boards66,pickBank66,tick66,scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

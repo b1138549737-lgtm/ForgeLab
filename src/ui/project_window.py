@@ -321,6 +321,7 @@ class Portal:
         self.files=[]
         self.bound=False
         self.cached=None
+        self.progress66={}
         self.win=webview.create_window('ForgeLab   /   立创原页 · 验证后返回工作台',self.url,
             width=1060,height=730,text_select=True)
         from src.ui.caption64 import style
@@ -363,10 +364,17 @@ class Portal:
             picked=self.main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=True)
             if picked:
                 self.files=list(picked)
+        self.progress66=dict(stage='files',chars=sum(len(str(t)) for t in raw.get('lines', [])),
+                             links=len(raw.get('downloads', [])), pictures=len(raw.get('images', [])))
         self.cached=snapshot(self.url,raw,self.files)
+        lib=self.cached[1]
+        self.progress66=dict(self.progress66,stage='images',boms=len(lib.boms),gaps=len(lib.gaps),
+                             reports=len(lib.file_report), programs=len(lib.programs))
         from src.agent_lab.vision import prepare
         urls=list(dict.fromkeys(raw.get("images",[])))
         priority=raw.get('flashImages',[])
         self.cached[1].flash_ids=['I'+str(i+1) for i,u in enumerate(urls) if u in priority]
         self.cached[1].pics=prepare(urls,priority) if choose!='clear' else {}
+        self.progress66=dict(self.progress66,stage='review',images=len(lib.pics),partial=bool(lib.partial))
+        lib.metrics66=self.progress66.copy()
         return self.cached[-1]

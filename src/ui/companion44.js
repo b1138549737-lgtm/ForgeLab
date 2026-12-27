@@ -313,7 +313,7 @@
     $('qatitle').textContent='复刻助手 · '+label()
     const status=$('qaEvidence')
     status.hidden=false;status.replaceChildren()
-    status.append(el('b',pageTitle(step)),el('div',(step>verified?'仅预习':'已确认 '+verified+'/7')+' · '+(data.hasBoard?'已有工程资料':'网页资料，缺工程核对')))
+    status.append(el('b',pageTitle(step)),el('div',(step>verified?'仅预习':'已确认 '+verified+'/7')+' · '+(cart.material46?.evidence?.head|| (data.hasBoard?'已有工程资料':'网页资料，缺工程核对'))))
     const local=localFacts(step)
     if(local)status.append(el('div','仅本机 · '+local,'local44'))
     const other=openIssues().find(n=>n!==step&&!(tracing()&&n===6))
@@ -329,8 +329,9 @@
     recap45()
     if(tracing())messages.append(tracePanel(caseTurn()))
     const last=history().at(-1)
+    window.studio64?.replyPins(!mine&&!notice&&last?.step===step&&last.rev===revision()&&!last.closed?last:null)
     if(!tracing()&&(!last||last.step!==step||last.closed||last.rev!==revision())){
-      const need=!data.hasBoard&&step>0?'现在只有网页资料，不能确认板件配套。':''
+      const need=!data.hasBoard&&!cart.material46?.evidence&&step>0?'现在只有网页资料，不能确认板件配套。':''
       const variant=matrix()&&step===5?(version()==='M412'?'未标版本的旧 HEX 暂不能认定适用。':version()==='F421'?'带 F421 标记的程序仅是候选。':'请先说明主控丝印。'):''
       messages.append(el('div',need+variant+'你可以描述「'+route[step][0]+'」遇到的现象和已经试过的办法。','reply'))
     }
@@ -420,6 +421,7 @@
       if(!result.local){
         if(!active44()||!dialog.open||!result.preview)return
         if(!await preview(result.preview,request.history.length)||!current())return
+        job.pulse=window.flow66?.begin(aiName()+' · 复刻助手','已确认发送','等待回答')
         result=await api.companion44(id,request,result.preview)
         if(!current())return
       }
@@ -427,6 +429,7 @@
       if(!reply){notice=result.error||'没有取得建议，请稍后重试。';return}
       const log=changed()
       log.turns=[...log.turns.slice(-23),{q,reply,step,rev:revision(),localOnly:!!result.local,tokens:result.tokens||0}]
+      job.answer=log.turns.at(-1)
       if(reply.trace){
         log.open[6]=true
         log.tracePage=step
@@ -436,10 +439,14 @@
     }catch{
       if(current())notice='请求中断，请检查网络。原有对话和进度未改变。'
     }finally{
+      if(job.pulse)window.flow66?.end(job.pulse,!current()?'':job.answer?'已更新当前步骤的建议':notice,!current()?'dismiss':job.answer?'ok':'error')
       if(pending===job){
         if(!current()&&owner===cart)notice='步骤或版本已改变，迟到的答复已丢弃。'
         pending=null;sync()
-        if(active44()&&dialog.open)input.focus()
+        if(active44()&&dialog.open){
+          input.focus()
+          if(job.answer&&scope()===stamp)window.studio64?.replyPins(job.answer,true)
+        }
       }
     }
   }
@@ -778,6 +785,7 @@
       const updated={note:note.value.trim(),vision:vision.value.trim(),evidence}
       if(JSON.stringify(updated)!==JSON.stringify(old)){
         if(old.evidence?.fingerprint57&&old.evidence.fingerprint57!==evidence?.fingerprint57){delete cart.decisions60;delete cart.confirm61}
+        if(old.evidence!==evidence){delete cart.bank66;delete cart.tick66;verified=Math.min(verified,1)}
         delete cart.choice59;cart.material46=updated;cart.rev46=(cart.rev46||0)+1;delete cart.lesson45
         spaceChanged();wizard()
       }
@@ -930,12 +938,15 @@
       if(loading45||pending)return
       const valid=()=>ready()&&owner===cart&&id===liveId&&rev===revision()&&url===data.url
       loading45=true;make.disabled=true
-      let msg=''
+      let msg='',made=false
+      const flow=window.flow66, pulse=flow?.begin('准备七步教程','整理公开摘录和已选资料','本机')
+      window.lessonBusy66=true
       try{
         const material={...cart.material46,vendor:vendor46}
         const a=await api.deep42(id,'general','',material)
         if(!valid())return
         if(!a.preview){msg=a.error;return}
+        flow?.mark(pulse,'请检查发送范围','等待确认')
         const d=el('dialog','');d.id='deepPreview';d.style.width='min(680px,85vw)'
         const text=el('textarea','');text.readOnly=true;text.value=a.preview;text.style.height='38vh';text.style.width='100%'
         d.append(el('h3','七步预习 · '+aiName()),el('p','按量计费。仅发送下方可见的公开摘录、已保存的补充和识图文字及任务说明。'+coverage45(a.preview)),text,control('取消',()=>d.close()),control('确认发送',()=>d.close('send'),'primary'))
@@ -944,13 +955,20 @@
         d.remove()
         if(!yes||!valid())return
         make.textContent='正在对照原文…'
+        flow?.mark(pulse,'请求 '+aiName(),'等待返回')
         const r=await api.deep42(id,'general',a.preview,material)
         if(!valid())return
         if(r.steps?.length!==7){msg=r.error||'无法生成，请重试。';return}
+        made=true
+        flow?.mark(pulse,'核对步骤和来源',r.steps.filter(s=>!s.local).length+' 步 AI 建议')
         cart.lesson45={url,rev,provider:aiName(),steps:r.steps,scope:r.scope,alerts:r.alerts,tokens:r.tokens}
         spaceChanged()
       }catch{msg='生成失败，原有进度已保留。'}
-      finally{loading45=false;if(ready()){wizard();if(msg&&valid()&&$('lesson45'))$('lesson45').append(el('p',msg))}}
+      finally{
+        loading45=false;window.lessonBusy66=false
+        flow?.end(pulse,made?'本机自查进度保持不变。':msg,!valid()||(!made&&!msg)?'dismiss':made?'ok':'error')
+        if(ready()){wizard();if(msg&&valid()&&$('lesson45'))$('lesson45').append(el('p',msg))}
+      }
     },p?'':'primary')
     make.id='make45';make.disabled=loading45;card.append(make)
     host.append(card)

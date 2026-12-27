@@ -56,11 +56,11 @@ function draw(){
  '<hr><div class="cap">最近打开</div>'+projects.slice(0,5).map(p=>'<button class="pin '+(page==='detail'&&id===p.id?'sel':'')+'" onclick="openP('+p.id+')"><i class="dot" style="background:'+p.c+'"></i>'+p.name+'</button>').join('')+
  '<div class="grow"></div>'+btn('help','使用指南','guide()')+btn('set','偏好设置','settings()')+'<div class="profile row"><div class="avatar">FL</div><div><b>本地工作区</b><br><small>0.3.0　·　开发预览</small></div></div>'
  $('top').innerHTML='<button class="tool" id="collapse" aria-label="切换侧栏" onclick="toggleRail()">'+I('bars')+'</button><div class="crumb">'+(page==='detail'?'<button onclick="nav(\'home\')">工作台</button>'+I('arrow')+p.name:'<span>个人空间</span>'+I('arrow')+({home:'工作台',all:'我的项目',fav:'已收藏'})[page])+'</div><button class="search tool push" onclick="searchBox()">'+I('search')+'<span>搜索项目</span><kbd>Ctrl K</kbd></button><div class="status"><i class="dot"></i>本地工作区</div>'+icon(document.body.classList.contains('dark')?'sun':'moon','切换明暗主题','theme()')
- $('main').innerHTML='<div class="enter">'+(page==='detail'?detail(p):home())+'</div>'
- if(page!=='detail'){cards();const artEl=document.querySelector('.art');if(artEl)artEl.parentElement.onpointermove=e=>{if(motions&&!matchMedia('(prefers-reduced-motion:reduce)').matches)artEl.style.transform='translate('+((e.clientX/innerWidth-.55)*14)+'px,'+((e.clientY/innerHeight-.25)*12)+'px)'}}
+ mountLook66();$('main').innerHTML='<div class="enter">'+(page==='detail'?detail(p):home())+'</div>'
+ if(page!=='detail'){cards();const artEl=document.querySelector('.art');if(artEl)hero66(artEl);if(artEl)artEl.parentElement.onpointermove=e=>{if(motions&&!still66()&&!matchMedia('(prefers-reduced-motion:reduce)').matches)artEl.style.transform='translate('+((e.clientX/innerWidth-.55)*14)+'px,'+((e.clientY/innerHeight-.25)*12)+'px)'}}
 }
 function toggleRail(){$('rail').classList.toggle('compact')}
-function theme(){document.body.classList.toggle('dark');draw();toast(document.body.classList.contains('dark')?'已切换至深色外观':'已切换至浅色外观')}
+function theme(){host.setLook66('dark',!host.look.dark);draw();toast(document.body.classList.contains('dark')?'已切换至深色外观':'已切换至浅色外观')}
 function field(n){return '<form class="field" onsubmit="event.preventDefault();analyze(\''+n+'\')">'+I('link')+'<input aria-label="立创开源硬件项目链接" autocomplete="off" id="'+n+'" placeholder="粘贴立创开源硬件项目链接…" required><wa-button variant="brand" type="submit">开始复刻 '+I('right')+'</wa-button></form>'}
 function home(){let h=page==='home'
  return '<div class="row titleBar"><h1>'+(h?'复刻工作台':page==='all'?'我的项目':'已收藏')+'</h1><div class="push"></div>'+(h?'<span class="muted miniHide">'+projects.length+' 个项目　·　进度自动保存</span>':btn('plus','新建复刻','start()','primary'))+'</div>'+
@@ -106,6 +106,5 @@ function searchBox(){modal('搜索项目','<br><div class="field">'+I('search')+
  const q=$('query');q.oninput=()=>{$('found').innerHTML=projects.filter(p=>(p.name+p.tag).toLowerCase().includes(q.value.trim().toLowerCase())).map(p=>btn('chip',p.name.replaceAll("'",'&#39;'),'closeD();openP('+p.id+')','op',I('arrow'))).join('')||'<p>没有匹配项目</p>'};q.onkeydown=e=>{if(e.key==='Enter')$('found').querySelector('button')?.click()};q.oninput();q.focus()}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();closeD();searchBox()}})
 $('dlg').onkeydown=e=>{if(e.key==='Escape')anim++}
-draw()
 host.loaded(window,'home')
 </script></body></html>

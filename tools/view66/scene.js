@@ -1,0 +1,151 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+
+// Only the actual board outline, layer exports and land patterns are authoritative.
+// Package envelopes and stack-up are explanatory approximations in board units.
+function surface(board,box,side,limit) {
+  const canvas=document.createElement('canvas')
+  const scale=limit/Math.max(box.width,box.height)
+  canvas.width=Math.max(2,Math.ceil(box.width*scale));canvas.height=Math.max(2,Math.ceil(box.height*scale))
+  const c=canvas.getContext('2d')
+  const sy=board.std?1:-1
+  c.setTransform(scale,0,0,sy*scale,-box.x*scale,board.std?-box.y*scale:(box.y+box.height)*scale)
+  const border=new Path2D(board.border)
+  c.fillStyle='#0d584b';c.fill(border,'evenodd');c.clip(border,'evenodd')
+  function paint(k,color){
+    c.lineJoin='round';c.lineCap='round';c.fillStyle=c.strokeStyle=color
+    for(const [size,d] of board.layers[k]||[]){
+      const path=new Path2D(d)
+      if(size<0)c.fill(path,'evenodd')
+      else {c.lineWidth=Math.max(size,.11);c.stroke(path)}
+    }
+  }
+  paint(side,'#247667');paint(side+2,'#e7f6e6');paint(12,'#132738')
+  for(const p of board.points)for(const [,layer,x,y,kind,w,h,angle,hole] of p.pads){
+    if(layer!==12&&layer!==side)continue
+    c.save();c.translate(x,y);c.rotate(angle*Math.PI/180)
+    c.fillStyle='#efb966';c.beginPath()
+    c.roundRect(-w/2,-h/2,w,h,kind==='RECT'?0:Math.min(w,h)*.48);c.fill()
+    if(hole){c.fillStyle='#09211e';c.beginPath();c.arc(0,0,hole[1]/20,0,2*Math.PI);c.fill()}
+    c.restore()
+  }
+  const tex=new T.CanvasTexture(canvas)
+  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+  return tex
+}
+
+function edges(board,box,z){
+  const xyz=[],path=document.createElementNS('http://www.w3.org/2000/svg','path')
+  const cx=box.x+box.width/2,cy=box.y+box.height/2
+  for(const d of board.border.split(/(?=[Mm])/).slice(0,60)){
+    if(!d.trim())continue
+    path.setAttribute('d',d)
+    const length=path.getTotalLength()
+    if(!Number.isFinite(length)||!length)continue
+    const n=Math.min(1400,Math.max(12,Math.ceil(length*420/Math.max(box.width,box.height))))
+    let last
+    for(let i=0;i<=n;i++){
+      const pt=path.getPointAtLength(length*i/n)
+      const x=pt.x-cx,y=(pt.y-cy)*(board.std?-1:1)
+      if(last){
+        const [a,b]=last
+        xyz.push(a,b,z,a,b,-z,x,y,-z,a,b,z,x,y,-z,x,y,z)
+      }
+      last=[x,y]
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.computeVertexNormals()
+  return g
+}
+
+function envelope(p,box,z,std){
+  const pads=p.pads
+  const side=/底|背|^B$/i.test(p.side)?-1:/顶|正|^T$/i.test(p.side)?1:0
+  if(!side||!pads.length||!pads.some(a=>a[1]===12||a[1]===(side===1?1:2)))return
+  const cx=box.x+box.width/2,cy=box.y+box.height/2,sy=std?-1:1
+  let l=Infinity,r=-Infinity,t=-Infinity,b=Infinity
+  for(const [,,x,y,,w,h,a] of pads){
+    const theta=a*Math.PI/180,c=Math.abs(Math.cos(theta)),s=Math.abs(Math.sin(theta))
+    const dx=(w*c+h*s)*.5,dy=(h*c+w*s)*.5
+    l=Math.min(l,x-dx);r=Math.max(r,x+dx);t=Math.max(t,y+dy);b=Math.min(b,y-dy)
+  }
+  const x=(l+r)/2-cx,y=sy*((b+t)/2-cy),w=r-l,h=t-b
+  const ref=p.ref.toUpperCase()
+  if(!Number.isFinite(x+y+w+h)||w<=0||h<=0||/^(TP|MH|FID)\d/.test(ref))return
+  const tiny=/^(R|C|L|FB|D|LED)\d/.test(ref)&&pads.length<=3
+  const ic=/^(Q|U|IC|LDO)\d/.test(ref)
+  const category=tiny?1:ic?2:3,depth=Math.max(.6,Math.min(w,h)*(.42+(category-1)*.09))
+  const metal=0xd4dbe1,dark=0x192433,gold=0xe7b568
+  const cubes=[]
+  const add=(col,x,y,offset,dx,dy,dz)=>cubes.push([col,x,y,side*(z+offset),dx,dy,dz,p.ref])
+  const color=tiny?(/^C/.test(ref)?0xbf9060:/^LED/.test(ref)?0xffdb70:dark):/^(USB|TYPE)/.test(ref)?metal:dark
+  add(color,x,y,depth/2,w*(ic?.82:.74),h*(ic?.82:.74),depth)
+  if(tiny||ic){
+    for(const [,,u,v,,pw,ph] of pads){
+      add(metal,u-cx,sy*(v-cy),depth*.24,pw*.65,ph*.65,depth*.45)
+    }
+    if(ic)add(0xa9b7c9,x-w*.3,y+h*.29,depth*1.01,w*.06,h*.06,depth*.04)
+  }else{
+    if(/^SW/.test(ref))add(0xb6bdc9,x,y,depth*1.2,w*.36,h*.36,depth*.5)
+    else add(gold,x,y,depth*1.02,w*.58,h*.16,depth*.08)
+  }
+  return {category,side,cubes}
+}
+export function mount(host,board,box,side,still,lost){
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
+ host.append(renderer.domElement)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(37,1,.01,100000)
+ const group=new T.Group(),size=Math.max(box.width,box.height),z=size*.006
+ scene.add(group,new T.HemisphereLight(0xffffff,0xb5d6ff,1.85))
+ const sun=new T.DirectionalLight(0xfff0d8,2);sun.position.set(2,5,4);scene.add(sun)
+ group.add(new T.Mesh(edges(board,box,z),new T.MeshStandardMaterial({color:0x175248,side:T.DoubleSide})))
+ for(const i of [1,2]){
+  const tex=surface(board,box,i,2048)
+  const mesh=new T.Mesh(new T.PlaneGeometry(box.width,box.height),new T.MeshBasicMaterial({map:tex,alphaTest:.42,side:i===1?T.FrontSide:T.BackSide}))
+  mesh.position.z=i===1?z:-z;group.add(mesh)
+ }
+ const parts=board.points.map(p=>envelope(p,box,z,board.std)).filter(Boolean)
+ const layers=[]
+ for(const sign of [1,-1])for(const n of [1,2,3]){
+  const list=parts.filter(p=>p.category===n&&p.side===sign).flatMap(p=>p.cubes)
+  if(!list.length)continue
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({metalness:.22,roughness:.58}),list.length)
+  list.forEach(([color,x,y,h,w,d,t],i)=>{mesh.setMatrixAt(i,new T.Matrix4().makeScale(w,d,t).setPosition(x,y,h));mesh.setColorAt(i,new T.Color(color))})
+  layers.push({mesh,n,sign});group.add(mesh)
+ }
+ const ctl=new OrbitControls(camera,renderer.domElement)
+ let step=3,spread=false,job=0,disposed=false
+ const paint=()=>{if(!disposed)renderer.render(scene,camera)}
+ const reset=()=>{
+  camera.position.set(0,-.65,side===2?-1:1).normalize().multiplyScalar(Math.max((box.height*.53+size*.13),box.width*.56/camera.aspect)/Math.tan(.5*camera.fov*Math.PI/180)+box.height*.27+size*.07)
+  camera.up.set(0,1,0);ctl.target.set(0,0,0);ctl.update();paint()
+ }
+ function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return
+ renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();reset()}
+ ctl.addEventListener('change',paint)
+ const ro=new ResizeObserver(resize);ro.observe(host);resize()
+ renderer.domElement.addEventListener('webglcontextlost',lost)
+ function animate(){
+  cancelAnimationFrame(job)
+  const start=performance.now()
+  for(const l of layers)l.start=l.mesh.position.z
+  function draw(t){
+   const a=still()?1:Math.min(1,Math.max(0,(t-start)/570))
+   for(const l of layers){
+    const visible=l.n<=step
+    const end=size*l.sign*(visible?(spread?.052*l.n:0):.45)
+    l.mesh.visible=visible||a<1&&l.mesh.visible
+    l.mesh.position.z=end+(l.start-end)*(1-a)**3
+   }
+   paint();if(a<1)job=requestAnimationFrame(draw)
+  }
+  draw(start)
+ }
+ const snapshot=()=>({step,spread,total:parts.length,count:parts.filter(p=>p.category<=step).length})
+ return {snapshot,reset,stage(n){step=n;animate();return snapshot()},explode(){spread=!spread;animate();return spread},
+ dispose(){disposed=true;ro.disconnect();cancelAnimationFrame(job);ctl.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost)
+ group.children.forEach(m=>{m.geometry.dispose();m.material.map?.dispose();m.material.dispose();m.dispose?.()})
+ renderer.dispose();renderer.forceContextLoss()}}
+}
