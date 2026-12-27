@@ -13,7 +13,7 @@ class Setup {
         string parent = test ? Path.GetTempPath() : Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
         string work = Path.Combine(parent, "ForgeLab-preview-" + Guid.NewGuid().ToString("N"));
-        string target = Path.Combine(parent, "ForgeLab-0.3.0-preview65");
+        string target = Path.Combine(parent, "ForgeLab-0.3.0-preview66");
         try {
             if (!test) {
                 if (Directory.Exists(target)) throw new IOException("该预览版已安装，请先核对现有安装目录。");
@@ -21,7 +21,7 @@ class Setup {
             }
             Directory.CreateDirectory(work);
             string root = Path.GetFullPath(work)+Path.DirectorySeparatorChar;
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("studio65.zip"))
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("studio66.zip"))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
                 foreach(var file in zip.Entries) {
                     string path=Path.GetFullPath(Path.Combine(root,file.FullName));
@@ -36,7 +36,7 @@ class Setup {
             Directory.Move(work,target);
             string exe = Path.Combine(target,"ForgeLab.exe");
             string menu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-            var link = Path.Combine(menu,"ForgeLab 0.3.0 Preview 65.lnk");
+            var link = Path.Combine(menu,"ForgeLab 0.3.0 Preview 66.lnk");
             if(!File.Exists(link)){
                 dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                 dynamic shortcut=shell.CreateShortcut(link);

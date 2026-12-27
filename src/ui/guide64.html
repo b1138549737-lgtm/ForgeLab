@@ -20,7 +20,7 @@ body{background:#fff}nav{width:214px;padding:21px 16px;background:#f7f9fc}nav bu
 </style>
 <header><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22forge%22%20x2%3D%22.74%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%235c80ff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23253add%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2217%22%20fill%3D%22url(%23forge)%22%2F%3E%3Cpath%20d%3D%22M15%2024%2033%2013h20L42%2024H26v21L15%2052Z%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M30%2029h19L38%2040h-8z%22%20fill%3D%22%23a8fce1%22%2F%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2247%22%20r%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E"><button onclick="parent.studio64.home()">← 首页</button><b id=name></b><select id=boardSel onchange="switchB(+this.value)"></select><div class=grow></div><div class=mode><button id=rep class=on>复刻向导</button><button id=des disabled title="后续开放">AI 设计 · 预留</button></div><div class=grow></div><small class=mut></small><button onclick="host.advanced()">全部工具</button><wa-button variant="brand" size="small" onclick="host.ask()">✦ 助手</wa-button><wa-tooltip for="pin">查看真实焊盘 · 焊接时自动打开</wa-tooltip><button id=pin onclick="dock($('dock').hidden)"></button></header>
 <main><nav id=rail></nav><article><div id=flow><div class=content id=content></div></div></article>
-<aside id=dock hidden><div class=row><strong>PCB</strong><small id=bname></small><span class=grow></span><button title="展开或还原" onclick="$('dock').classList.toggle('expand')">⛶</button><button onclick="dock(false)">✕</button></div><div class=tools id=faces></div><div id=pad><svg id=svg></svg></div><div class=tools><button onclick="mag(1.3)">−</button><button onclick="viewport(fit)">全板</button><button onclick="center()">定位</button><button onclick="mag(.76)">＋</button><button onclick="angle()" id=angle>立体视角</button></div><div id=info></div></aside></main>
+<aside id=dock hidden><div class=row><strong>PCB</strong><small id=bname></small><span class=grow></span><button title="展开或还原" onclick="$('dock').classList.toggle('expand')">⛶</button><button onclick="dock(false)">✕</button></div><div class=tools id=faces></div><div id=pad><svg id=svg></svg><div id="reticle66" hidden></div><div id="stamp66"></div><div id="scene66" hidden></div><div id="modelLabel66" hidden>焊盘实坐标 · 器件尺寸、高度与装配顺序为示意</div></div><div class=tools><button onclick="mag(1.3)">−</button><button onclick="move66(fit)">全板</button><button onclick="center()">定位</button><button onclick="mag(.76)">＋</button><button onclick="open3D66()" id=angle>3D 装配 ↗</button></div><div id="steps66" hidden></div><div id=info></div><div id="answer66" hidden></div></aside></main>
 <style>
 [hidden]{display:none!important}nav{flex:none;overflow:auto;transition:width .2s}nav.mini{width:68px;padding:15px 8px}nav.mini button{justify-content:center}nav.mini button:before{display:none!important}nav svg{width:19px;height:19px}header #name{max-width:18vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .verify{display:flex;gap:10px;align-items:center;line-height:1.7}.verify input{accent-color:var(--blue);width:17px;height:17px;flex:none}
@@ -40,11 +40,6 @@ let b,idx=0,part,layer=1,mirror=false,silk=true,copper=true,marked=new Set(),qty
 const key=p=>idx+'-'+p.ref
 const order=()=>[...b.points].sort((a,b)=>a.stage-b.stage||a.ref.localeCompare(b.ref,'en',{numeric:true}))
 function viewport(v){scope=v;st.view=v;$('svg').setAttribute('viewBox',v.join(' '))}
-function center(){if(!part)return;
- let x=part.pads.map(p=>p[2]*(mirror?-1:1)),y=part.pads.map(p=>b.std?p[3]:-p[3])
- let w=Math.max(...x)-Math.min(...x)+20,h=Math.max(...y)-Math.min(...y)+20
- viewport([(Math.min(...x)+Math.max(...x)-w)/2,(Math.min(...y)+Math.max(...y)-h)/2,w,h])
-}
 function draw(reset=true){
  let root=$('svg');root.replaceChildren()
  let g=svg('g',{transform:'scale('+(mirror?-1:1)+(b.std?' 1)':' -1)')},root)
@@ -72,19 +67,16 @@ function draw(reset=true){
    if(selected)svg('rect',{x:-w/2-1,y:-h/2-1,width:w+2,height:h+2,rx:.65,fill:'#ffca4955',stroke:'#ffe779','stroke-width':.38,'pointer-events':'none'},group)
    let pad=svg('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:type==='RECT'?0:Math.min(w,h)/2,fill:pathEnds.length?(inPath?'#ffdf55':'#9a937e'):selected?'#ffdd37':functionRefs.has(p.ref)?'#00ffff':marked.has(key(p))?'#5bd3bf':'#dbab72',class:'pad','data-ref':p.ref},group)
    svg('title',{},pad).textContent=p.ref+' · '+pin
-   pad.onclick=()=>pick(p,false)
+   pad.onclick=()=>pick(p,true,'',true)
    if(hole){let a=hole[1]/10,b=(hole[2]||hole[1])/10;svg('rect',{x:-a/2,y:-b/2,width:a,height:b,rx:Math.min(a,b)/2,fill:'#071822','pointer-events':'none'},group)}
   }
  }
 }
-function mag(k){let [x,y,w,h]=scope;if(w*k>fit[2]*1.6||w*k<fit[2]/25)return;viewport([x+w*(1-k)/2,y+h*(1-k)/2,w*k,h*k])}
+function mag(k){halt66();$('reticle66').hidden=true;let [x,y,w,h]=scope;if(w*k>fit[2]*1.6||w*k<fit[2]/25)return;viewport([x+w*(1-k)/2,y+h*(1-k)/2,w*k,h*k])}
 $('svg').onwheel=e=>{e.preventDefault();mag(e.deltaY>0?1.15:.87)}
-$('svg').onpointerdown=e=>{if(e.target.closest('.pad'))return;drag=[e.clientX,e.clientY,scope.slice()];$('svg').setPointerCapture(e.pointerId)}
+$('svg').onpointerdown=e=>{halt66();if(e.target.closest('.pad'))return;drag=[e.clientX,e.clientY,scope.slice()];$('svg').setPointerCapture(e.pointerId)}
 $('svg').onlostpointercapture=()=>drag=null
 $('svg').onpointermove=e=>{if(!drag)return;let [x,y,w,h]=drag[2],k=Math.max(w/$('svg').clientWidth,h/$('svg').clientHeight);viewport([x-(e.clientX-drag[0])*k,y-(e.clientY-drag[1])*k,w,h])}
-function angle(){st.angle=!st.angle;persp()}
-function persp(){$('svg').style.transform=st.angle?'perspective(950px) rotateX(37deg) rotateZ(-12deg) scale(.91)':'none';$('angle').className=st.angle?'on':'';$('angle').innerText=st.angle?'立体投影 · 无模型':'立体视角'}
-
 const icons=['M3 5h7l2 3h9v12H3Z','M4 4h16v16H4z M8 8h8v8H8z M2 9h2m16 6h2','M2 8l10-5 10 5-10 5z M3 13l9 5 9-5M3 17l9 5 9-5','M3 4h3l3 12h10l2-8H7M10 20h1m6 0h1','M4 20l5-2 12-12-4-4L5 14z M12 7l5 5','M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6','M21 12a9 9 0 1 1-9-9M8 11l4 4 9-10']
 const headlines=['这次要做什么？','找到对应的 EDA 工程','核对制板资料','按板卡核对物料','找到焊接位置','确认固件与工具','核对预期效果']
 const titles=['了解项目','工程核对','PCB 打样','元件采购','焊接装配','固件烧录','通电验收']
@@ -105,23 +97,6 @@ function rail(){
  titles.map((s,i)=>'<button title="'+s+'" class="line '+(i===k?'on ':'')+(i<n?'checked ':'')+(i===6?'last':'')+'" onclick="host.next('+i+')">'+(mini?'<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="'+icons[i]+'"/></svg>':'<span>'+(i<n?'✓':'0'+(i+1))+'</span>'+s)+'</button>').join('')+
  btn(mini?'★':m.star?'★ 已收藏':'☆ 收藏项目','host.favorite()')
 }
-function dock(on,byHand=true){
- if(byHand)manual=on
- if(on&&!b){toast('先关联真实 PCB 文件，再查看焊盘。');if(byHand)host.next(1);on=false}
- if(on)host.closeChat()
- $('dock').hidden=!on;$('pin').textContent=on?'收起板图':'查看 PCB'
- if(!on)return
- $('bname').textContent=m.name
- $('faces').innerHTML=btn('正面','face(1)',layer===1?'on':'')+btn('背面','face(2)',layer===2?'on':'')+'<wa-switch size=small '+(silk?'checked':'')+' onchange="silk=this.checked;draw(false)">丝印</wa-switch> <wa-switch size=small '+(copper?'checked':'')+' onchange="copper=this.checked;draw(false)">铜层</wa-switch>'
- $('info').textContent=(part?[part.ref,part.side,part.label||part.bom,part.issue].filter(Boolean).join(' · '):'选择焊盘查看位号')+'　'+(b.warning||'滚轮缩放 · 拖动平移 · 立体为斜视投影')
- draw()
-}
-function face(l){layer=l;mirror=l===2;dock(true)}
-function lookup64(ref){return b?.points.find(p=>p.ref===ref)}
-function pick(p,zoom=true){
- if(!p?.pads?.length||!b){toast('此位号缺少可定位的焊盘，请核对工程。');return}
- part=p;face(/底|背|^B/i.test(p.side)?2:1);if(zoom)center()
-}
 function guard(){if($('advance'))$('advance').disabled=!$('check64').checked||!host.snapshot().can}
 function note(t){host.note(t);const r=host.snapshot();guard();$('lock').textContent=r.lock}
 function metrics(){
@@ -132,42 +107,34 @@ function metrics(){
  return '<div class=metrics>'+m.proof.items.map(([s,v,n])=>'<button onclick="host.next('+n+')"><b>'+esc(s)+'</b><small>'+esc(v)+'</small></button>').join('')+'</div>'}
 function list(rows){return '<div class=scroll>'+rows.map(x=>'<div class=item>'+esc(typeof x==='string'?x:x.name||x.title||x.label||x.text||x.value||x.ref||[x.model,x.spec,x.pkg,x.qty?'× '+x.qty:'',x.refs?.join('、')].filter(Boolean).join(' · '))+'</div>').join('')+'</div>'}
 function box(title,body){return '<section class=box><h3>'+esc(title)+'</h3>'+body+'</section>'}
-function specific(k){
- const p=m.proof,add=tool('补充工程与 BOM','supply'),pcb=btn('查看板图','dock(true)'),files=tool('全部资料','details')
- const locs=m.points.map((x,i)=>'<button class=item onclick="pick(m.points['+i+'])"><b>'+esc(x.ref)+'</b><span class=grow>'+esc(x.label||x.bom||x.value||x.model||'待核规格')+'</span>'+esc(x.side)+'　'+(x.pads?.length?'定位 ↗':'待核')+'</button>').join('')
- switch(k){
- case 0:return metrics()+box('复刻准备',btn('查看作者原页 ↗','host.source()')+tool('生成 AI 教程','lesson','blue')+files+add)
- case 1:return box('嘉立创 EDA','<p>在桌面专业版打开目标工程，双击 PCB 页，看到铜线后选择对应窗口。标准版可直接补充 PCB JSON 和物料表。</p>'+tool('选择已打开的 PCB','scan','blue')+add+pcb+'<p>'+esc(p.head||p.name)+'</p>')+metrics()+tool('多板与版本配置','boards')+box('位号与工程关联','<div class=scroll>'+(locs||'请先选中 PCB 或补充工程。')+'</div>')
- case 2:return box('制板资料 · '+p.items[1][1],list(m.boards.map(x=>[x.name||x.tag,...x.files||[]].join(' · ')))+files+pcb+add)
- case 3:return metrics()+box('物料清单 · '+m.lines.length+' 组',tool('采购与选配','details','blue')+add+list(m.lines.length?m.lines:m.kit?.lines||[])+(p.issues?'<p>有 '+p.issues+' 项待核对，请先查看补件疑点。</p>':''))+box('按位号查找','<div class=scroll>'+locs+'</div>')
- case 4:return box('装配定位 · '+m.points.length+' 个位置',pcb+tool('焊接教练与照片复核','coach')+'<div class=scroll>'+(locs||add)+'</div>')
- case 5:return box('程序与下载工具',list(m.files)+(m.esp?tool('ESP 烧录助手','espEntry','blue'):'')+files+add)
- case 6:return box('验收记录 · '+m.verified+' / 7',titles.map((s,i)=>btn((i<m.verified?'✓ ':'○ ')+s,'host.next('+i+')','item')).join(''))
- }
-}
 function paint(model){
  const changed=!m||m.id!==model.id,move=changed||model.pos!==m.pos
- if(changed||m.tag!==model.tag||m.name!==model.name){manual=null;part=null;mirror=false;layer=1}
+ const swap=changed||m.tag!==model.tag||m.name!==model.name||m.ev?.fingerprint57!==model.ev?.fingerprint57
+ if(swap){clear66();manual=null;part=null;mirror=false;layer=1}
+ if(move&&!swap){manual=null;clear66()}
+ document.body.dataset.step=model.pos
  const ref=part?.ref
  m=model;b=m.board?.border?{...m.board,points:m.points.filter(x=>x.pads?.length)}:null
- part=b?.points.find(x=>x.ref===ref)||b?.points[0]
+ part=b?.points.find(x=>x.ref===ref)
  const k=m.pos,step=m.step||{},p=m.proof,r=m.route
  $('name').textContent=m.title;$('name').title=m.title
  $('boardSel').hidden=!m.boards.length
  $('boardSel').innerHTML='<option value="-1">选择板件</option>'+m.boards.map((x,i)=>'<option value="'+i+'" '+(x.tag===m.tag?'selected':'')+'>'+esc(x.name||x.tag)+'</option>').join('')
  rail()
  const target=$('content')
- const keep=!move&&m.tag===previousTag&&$('check64')?.checked&&m.verified===k;previousTag=m.tag;const draft=$('notes')&&document.activeElement===$('notes')&&!move?[$('notes').selectionStart,$('notes').selectionEnd]:null
+ const keep=!move&&!swap&&m.tag===previousTag&&$('check64')?.checked&&m.verified===k;previousTag=m.tag;const draft=$('notes')&&document.activeElement===$('notes')&&!move?[$('notes').selectionStart,$('notes').selectionEnd]:null
  target.innerHTML='<div class=kicker>STEP 0'+(k+1)+' / 07　 ·　'+titles[k]+'<span class=grow></span>'+btn('✦ 询问这一步','host.ask(m.route[1])','jump')+'</div><h1>'+esc(headlines[k])+'</h1>'+
- (k===0?'<div class=brief>'+(m.cover?'<img src="'+m.cover+'">':'')+'<div><small>作者项目　/　立创开源硬件</small><strong>'+esc(m.title)+'</strong>'+btn('查看原项目 ↗','host.source()')+'</div></div>':'<div class=ribbon><wa-badge appearance=outlined variant=brand>当前板</wa-badge><span class=grow>'+esc(p.name)+'</span>'+btn('板图 ↗','dock(true)')+'</div>')+
+ (k===0?'<div class=brief>'+(m.cover?'<img src="'+m.cover+'">':'')+'<div><small>作者项目　/　立创开源硬件</small><strong>'+esc(m.title)+'</strong>'+btn('查看原项目 ↗','host.source()')+'</div></div>':'<div class=ribbon><wa-badge appearance=outlined variant=brand>当前板</wa-badge><span class=grow>'+esc(boardTag66())+'</span>'+btn('板图 ↗','dock(true)')+'</div>')+
  '<div class=source><b>'+(m.ai&&!step.local?'AI 教程':'本机向导')+'　·　'+esc(p.next)+'</b><p>'+esc(m.ai?step.action||r[2]:r[2])+'</p>'+esc(step.source||step.ref)+'</div>'+
  specific(k)+(m.group.length?'<details class=box><summary>相关资料 · '+m.group.length+' 条</summary>'+m.group.map(x=>'<p><b>'+esc(x.name)+'</b><br>'+esc(x.text)+'</p>').join('')+'</details>':'')+box('本步自查','<label class=verify><input type=checkbox id=check64 onchange="guard()" '+(k<m.verified?'checked disabled':'')+'>'+esc(r[3])+'</label>'+(m.ai?'<p>'+esc(step.check)+'</p>':'')+'<p class=mut>'+esc(step.missing||r[4])+'</p><textarea id=notes placeholder="记录本步依据、结果或疑问" oninput="note(this.value)"></textarea><div class=mut id=lock>'+esc(m.lock)+'</div>')+
  '<div class=end>'+(k?btn('← 上一步','host.next('+(k-1)+')'):'')+'<span class=grow></span>'+tool('详细检查','note')+(k<6?btn('先预习','host.next('+(k+1)+')'):'')+(k===m.verified?'<wa-button variant=brand id=advance onclick="if(document.getElementById(&quot;check64&quot;).checked)host.confirmStep()" '+'disabled'+'>确认'+(k===6?'自查完成':'并继续 →')+'</wa-button>':m.verified===7?btn('回到首页','host.home()','blue'):btn('回到第 '+(m.verified+1)+' 步','host.next(m.verified)','blue'))+'</div>'
  $('notes').value=m.notes;if(keep){$('check64').checked=true;guard()}
  if(draft){$('notes').focus();$('notes').setSelectionRange(...draft)}
  if(move)$('flow').scrollTop=0
- dock(!!b&&(manual??k===4)&&!document.body.classList.contains('chat'),false)
+ mountLook66()
+ configure66()
+ if(move||swap||$('dock').hidden)dock(!!b&&(manual??k===4)&&!document.body.classList.contains('chat'),false)
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape')dock(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(scene66)close3D66();else dock(false)}})
 host.loaded(window,'guide')
 </script></html>

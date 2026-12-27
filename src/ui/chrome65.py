@@ -171,6 +171,26 @@ def attach(window, owner=None):
     user.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x37)
     window._chrome65 = (bar, nodes, tip)
 
+    def appearance(dark, palette):
+        def apply():
+            nonlocal ink
+            if bar.IsDisposed:return
+            ink=color('dbe6fc' if dark else '273454')
+            fill=color('101a2c' if dark else 'f6f8fe')
+            accent=color({'blue':('3854ed','acc1ff'),'jade':('007962','72dec9'),
+                          'violet':('7134cc','d2b2ff')}[palette][int(dark)])
+            bar.BackColor=fill
+            divider.BackColor=edge.BackColor=color('344059' if dark else 'dfe5f4')
+            for key,node in nodes.items():
+                node.BackColor=fill
+                node.ForeColor=accent if key in ('project','more') else ink
+                if key!='close':
+                    node.FlatAppearance.MouseOverBackColor=color('29374f' if dark else 'e5ebfc')
+                    node.FlatAppearance.MouseDownBackColor=color('314666' if dark else 'd3defb')
+            project.BackColor=color('21304b' if dark else 'e9eeff')
+        form.BeginInvoke(System.Action(apply))
+    window._appearance66=appearance
+
 
 def update(window, title, step):
     if not getattr(window, '_chrome65', None):
