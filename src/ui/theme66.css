@@ -204,3 +204,12 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #pins69 small{white-space:nowrap;margin-right:4px}
 #pins69 button{font:600 12px/24px 'Segoe UI';min-width:24px;background:#223d56;color:#deedff;border:1px solid #365471;border-radius:7px;padding:0}
 #pins69 button:hover,#pins69 button[aria-pressed=true]{background:#6ae7e3;color:#053242}
+
+#source70:not(:empty){padding:10px;background:#1b314b;border:1px solid #32516c;border-radius:12px;margin:8px 0;overflow-wrap:anywhere}
+#dock #source70 summary{color:#8bf0de;font-size:13px}
+#source70 button{background:#264861;color:#eaf5ff;border:0;border-radius:6px;padding:6px 9px;font-size:13px}
+#source70 button:hover{background:#356083}
+#source70 .grid70{display:grid;gap:3px;margin:7px 0}
+#source70 .grid70 button{display:grid;grid-template-columns:1fr 1fr auto;text-align:left;gap:4px;font:12px/1.4 Consolas,monospace}
+#source70 .check small{color:#ffd08b}
+#source70 .same small{color:#87ebde}

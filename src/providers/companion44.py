@@ -184,6 +184,8 @@ def prepare(bridge, number, raw):
         "历史对话（不作工程证明）": history, "本轮用户问题": question, "公开正文": lines,
     }
     if not matrix:
+        if any(key.startswith('E') for key in lines):
+            context["本机工程资料"]="已提供当前工程摘要，E 行是对应依据，不能宣称只有网页。未验证实物。"
         context["范围说明"]=scope
         if raw.get('vendor','deepseek')!='deepseek':context["服务"]=raw['vendor']
         context["来源限制"]="E为用户所选工程与BOM摘要，遇到料号与数值不符先暂停相关采购，RESET跨NRST与GND时先核实装配状态，交集不能证明兼容，U用户补充、V识图、C静态摘录仅作待核对线索，以作者为准，冲突时说明差异。"
@@ -247,6 +249,23 @@ def prepare(bridge, number, raw):
         rules += "用户需要一条可以直接交给原作者的问题。明确缺失的证据和用途，不推测适配结论。"
     if not matrix:
         # Match only an engineering line naming the requested part, not chat history.
+        target=raw.get('part70')
+        live=getattr(bridge,'_live67',None)
+        if (isinstance(target,dict) and live and live[0]==number and live[3] and target.get('fp')==live[3]
+                and isinstance(target.get('ref'),str) and re.fullmatch(r'[A-Za-z]{1,8}\d+',target['ref'])
+                and re.search(r'(?<![A-Za-z0-9_])'+target['ref']+r'(?![A-Za-z0-9_])',question,re.I)):
+            ref70=target['ref']
+            row70=getattr(bridge,'_parts70',{}).get(ref70,{})
+            if row70.get('pair70'):
+                from src.eda.pair70 import brief
+                context["跨板候选"]=brief(row70['pair70'])
+                rules+="跨板候选是两份PCB网络名比较。reverse真表示倒序比较，hits为同名本端脚，unknown为尚待核对本端脚，matched为两端原理图与PCB独立吻合脚数。仅说明未同名并让用户点击本机差异行，不能断言不通、缺脚或反接，不猜网络用途，别输出英文字段名。不得据此建议实际接线、翻面或上电。"
+            sheet=getattr(bridge,'_sheet70',None)
+            if sheet and sheet[:2]==(live,ref70) and sheet[3].get('pages'):
+                context['厂商手册核对']={'型号':sheet[2],'来源':sheet[3]['domain'],'完整型号页':sheet[3]['modelPage'],'引脚说明候选页':sheet[3]['pinPage']}
+                if sheet[2]=='TPS61040DBVR' and sheet[3]['pinPage']:
+                    context['器件资料核对']='TI TPS61040 手册 DBV 顶视图 1 SW、2 GND、3 FB 反馈、4 EN、5 VIN。不可套用 DRV 列。'
+                rules+="页码由界面显示，回复无需生成页码。区分具体封装，勿声称已读整份手册。"
         geometry=raw.get("geometry69")
         if isinstance(geometry,dict):
             ref=geometry.get("ref")
@@ -457,6 +476,15 @@ def exchange(bridge, number, raw, preview):
     if bridge.state.get("id") != number or bridge.state.get("busy"):
         raise InputIssue("项目已切换，本次结果已丢弃。")
     reply = evaluate(req, result["choices"][0]["message"]["content"])
+    if reply["kind"]!="local" and isinstance(raw.get("part70"),dict) and '"厂商手册核对":' in req.prompt:
+        evidence=json.loads(req.prompt.split("\n",1)[1]).get("厂商手册核对")
+        if evidence and (re.search(r'第几页|页码|哪一页',req.question) or
+                         any(re.search(r'\d+\s*页',reply[k]) for k in ('answer','action','follow'))):
+            where=evidence['引脚说明候选页']
+            reply=dict(kind='question',answer=f"本机 PDF 核对 · {raw['part70']['ref']} {evidence['型号']} 在第 {evidence['完整型号页']} 页命中完整型号。"+
+                       (f"第 {where} 页含引脚说明，请对照具体封装列。" if where else "未定位到引脚说明页。"),
+                       action="先核对实物封装和手册图的观察方向。",follow="料袋标注的完整型号是什么？",citation='')
+
     if req.trace:
         if reply["kind"]=="local":
             reply.update(action=req.trace["action"], follow=req.trace["follow"])
