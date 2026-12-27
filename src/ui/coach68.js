@@ -60,11 +60,12 @@ async function teach68(p,desc,q){
  $('dock').append(node);$('dock').classList.add('coaching68')
  coachPage68(initial)
  if(host.look.sheet70&&p.manual70)search70()
- if(host.look.manual3d||m.ev?.origin66!=='live'||/只看\s*2D|仅用二维|不要三维|不要\s*3D/i.test(q)){const n=pinRequest69(q);if(n)pinOne68(n);return}
+ if(host.look.manual3d||m.ev?.origin66!=='live'||/只看\s*2D|仅用二维|不要三维|不要\s*3D/i.test(q)){if(!pathStart72(q)){const n=pinRequest69(q);if(n)pinOne68(n)}return}
  await open3D66()
  if(owner!==coach68||!scene66||!$('load67'))return
  await real67(true)
  if(owner!==coach68)return
+ if(pathStart72(q))return
  if($('stepRefs67')?.value){
    const n=pinRequest69(q);if(n)setPin69(n)
  }else{

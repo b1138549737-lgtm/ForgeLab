@@ -255,6 +255,14 @@ def prepare(bridge, number, raw):
                 and isinstance(target.get('ref'),str) and re.fullmatch(r'[A-Za-z]{1,8}\d+',target['ref'])
                 and re.search(r'(?<![A-Za-z0-9_])'+target['ref']+r'(?![A-Za-z0-9_])',question,re.I)):
             ref70=target['ref']
+            from src.eda.routes72 import select
+            net=select(getattr(bridge,'_routes72',{}),ref70,question)
+            if net:
+                context['同板网络核对']=net
+                rules+=('按同板网络核对回答。若有多路供电，分别列出脚号和网络名。用“同网”说明关系，避免使用操作口吻。只用位号和物理脚号，如 U3 的 21 脚，禁止换算 GPIO、猜芯片型号或断言固件行为。先点明接口脚号和对应端点。多电源分开说明，区分同网分支与串联。'
+                        '如有升压候选，说明VCC、电感、开关节点、二极管、输出和反馈分压的分工，SW脚不是直流输出。'
+                        '网络名不是测量值，MOSI、SCLK等仅按总线常规说明，未核固件不能断言实际发送方向。'
+                        '只解释，不给接线指令。网络是否完整、过孔和铺铜由本机界面核对。')
             row70=getattr(bridge,'_parts70',{}).get(ref70,{})
             if row70.get('pair70'):
                 from src.eda.pair70 import brief

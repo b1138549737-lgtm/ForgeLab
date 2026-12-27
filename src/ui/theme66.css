@@ -218,3 +218,11 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #dock #steps66 #skin71 button{border:none;flex:1;font-size:12px;border-radius:7px;line-height:26px;color:#b7c8e0;background:transparent;padding:0 5px}
 #dock #steps66 #skin71 button:hover{background:#213751}
 #dock #steps66 #skin71 button[aria-pressed=true]{background:#95f1d8;color:#0b3931;font-weight:600}
+
+#nets72{max-width:49%;color:#a5f3df;background:#102135;border:1px solid #39566c;border-radius:8px;padding:5px 8px}
+#coach68 .legend72{font-size:12px;color:#b6c7db;padding-top:6px}
+#coach68:has(#nets72) .actions68 button{padding:7px 8px;white-space:nowrap}
+
+#coach68 .rails72{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+#coach68 .rails72 button{border:1px solid #415468;border-radius:6px;background:#20354b;color:#d6e7fa;font-size:12px;padding:3px 8px}
+#coach68 .rails72 [aria-pressed=true]{border-color:#62e1ca;color:#80fae1;background:#133e40}

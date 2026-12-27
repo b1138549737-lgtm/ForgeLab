@@ -106,7 +106,7 @@ def link(board,rows):
     if len(text)>50000 or len(links)>1500:raise ValueError('单板摘要过大，请分开补充。')
     return dict(duplicates62=duplicate,groups61=groups,head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
 
-def evidence(target,project,bom,pins=None):
+def evidence(target,project,bom,pins=None,art=None):
     import hashlib
     boards=fusion52.read(project,isolate=True)['boards']
     found=[b for b in boards if b['pcb']==target['board']]
@@ -117,6 +117,7 @@ def evidence(target,project,bom,pins=None):
     enrich(found[0],result)
     from .pair70 import attach
     attach(boards,found[0],result['links57'])
+    if art is not None:art.update(found[0])
     if pins is not None:pins.update({r:d['pins'] for r,d in found[0]['parts'].items()})
     result['fingerprint57']=hashlib.sha256(project+bom).hexdigest()
     return result
@@ -185,7 +186,8 @@ def request(bridge,number,op,key,board_name=None):
     if op=='read' and t and not t.get('design60') and identify(s['id'])==t and valid():
         project,bom=capture(s['id'],t)
         pins={}
-        r=evidence(t,project,bom,pins)
+        art={}
+        r=evidence(t,project,bom,pins,art)
         if r.get('duplicates62'):
             r['checks'].append('重号位置已隔离，仅对唯一位号显示位置示意。')
         elif len(r['links57'])>300:
@@ -195,8 +197,16 @@ def request(bridge,number,op,key,board_name=None):
                 r['view59']=geometry(s['id'],t,bom,r['links57'],pins)
             except Exception:
                 r['checks'].append('真实板图未对齐或接口不可用，保留位号示意。请检查当前板后重读。')
+        if r.get('view59'):
+            from .routes72 import collect
+            try:
+                routes=collect(art,r['view59'])
+                if routes:r['view59']['routes72']=routes
+            except (ValueError,KeyError,TypeError,IndexError,OverflowError):
+                r['checks'].append('网络坐标核对未通过，仅保留板图。')
         if identify(s['id'])!=t:return dict(error='窗口已变化，请重新检测。')
         if valid():
+            bridge._routes72=r.get('view59',{}).get('routes72',{})
             bridge._parts70={p['ref']:p for p in r['links57'] if p.get('manual70') or p.get('pair70')}
             bridge._live67=(number,s['id'],t,r.get('fingerprint57'))
             return r

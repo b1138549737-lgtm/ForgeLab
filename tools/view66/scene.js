@@ -173,6 +173,7 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
  let coat=null,mode=0
  try{coat=coat71(board,artBox,meshData,group,renderer);if(coat)mode=1}catch{}
  function display71(value){if(coat){mode=value;coat.show(mode);draw()}}
+ let path72=null,frame72=0,shown72=0
  let flying=0,selection=[],face=side,detail=false
  const stop=()=>{cancelAnimationFrame(flying);flying=0}
  ctl.addEventListener('start',stop)
@@ -192,16 +193,18 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
  const ro=new ResizeObserver(resize);ro.observe(host);resize()
  function focus(indices=selection,layer=face,instant=false){
   stop();selection=indices;face=layer
-  if(!indices.length){reset();return}
+  if(!indices.length&&!path72){reset();return}
   const bounds=new T.Box3()
   group.updateMatrixWorld(true)
   for(const id of indices){
     if(!meshData[id])return
     bounds.expandByObject(meshData[id])
   }
+  if(path72)bounds.expandByObject(path72)
   const dim=bounds.getSize(new T.Vector3()),target=bounds.getCenter(new T.Vector3())
   if(!Number.isFinite(dim.length())||!dim.length())return
-  const dist=Math.max((dim.y+dim.z)*.83,dim.x*.83/camera.aspect,size.length()*.023)/Math.tan(camera.fov*Math.PI/360)+dim.z
+  const fill=path72?.62:.83
+  const dist=Math.max((dim.y+dim.z)*fill,dim.x*fill/camera.aspect,size.length()*.023)/Math.tan(camera.fov*Math.PI/360)+dim.z
   const end=target.clone().add(new T.Vector3(0,-.63,layer===2?-1:1).normalize().multiplyScalar(dist))
   const from=camera.position.clone(),origin=ctl.target.clone(),start=performance.now()
   detail=true
@@ -218,7 +221,62 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
  // Translucent contact silhouette keeps buried leads legible.
  const ink=new T.MeshBasicMaterial({color:0x00eeff,transparent:true,opacity:.62,depthTest:false,depthWrite:false})
  let ghost=null,highlighted=0
+ function clear72(){
+  cancelAnimationFrame(frame72);shown72=0;coat?.shade(1)
+  if(!path72)return
+  group.remove(path72)
+  for(const o of path72.children){o.material.dispose();o.geometry.dispose()}
+  path72=null
+ }
+ function trace72(row,indices,layer,play=true){
+  highlight(indices)
+  if(!coat||!row)return
+  coat.shade(.32)
+  const z=meshData[coat.index].geometry.boundingBox
+  const spread=new T.Box2()
+  for(const [,,s,x,y] of row.ends)spread.expandByPoint(new T.Vector2(x,y))
+  const mag=Math.max(1,Math.min(4,spread.getSize(new T.Vector2()).length()/105))
+  const root=path72=new T.Group()
+  group.add(root)
+  function add(geometry,side,color,opacity=1){
+    const obj=new T.Mesh(geometry,new T.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false,side:T.DoubleSide}))
+    obj.position.z=side===1?z.max.z+.02:z.min.z-.02
+    obj.renderOrder=opacity<1?51:52
+    root.add(obj)
+    return obj
+  }
+  for(const [s,pts] of row.areas){
+    const shape=new T.Shape(pts.map(([x,y])=>new T.Vector2(x*.254,y*.254)))
+    add(new T.ShapeGeometry(shape),s,s===1?0xffbf28:0x39eaff,.7)
+  }
+  for(const [s,x,y,u,v] of row.lines){
+    const len=Math.hypot(u-x,v-y)*.254
+    const line=add(new T.PlaneGeometry(len+.07*mag,.21*mag),s,s===1?0xffbf28:0x39eaff)
+    line.position.x=(x+u)*.127;line.position.y=(y+v)*.127
+    line.rotation.z=Math.atan2(v-y,u-x)
+  }
+  const count=root.children.length
+  for(const [x,y] of row.vias){
+    const via=add(new T.RingGeometry(.11*mag,.34*mag,16),1,0xff83df)
+    via.position.x=x*.254;via.position.y=y*.254;via.renderOrder=53
+  }
+  for(const [,,s,x,y] of row.ends){
+    const pad=add(new T.RingGeometry(.21*mag,.37*mag,20),s,0xffffff)
+    pad.position.x=x*.254;pad.position.y=y*.254;pad.renderOrder=54
+  }
+  focus(indices,layer)
+  const start=performance.now()
+  function step(now){
+    const amount=still()||!play?1:Math.min(1,Math.max(0,(now-start-450)/Math.min(3900,Math.max(800,count*138))))
+    shown72=Math.min(count,1+Math.floor(amount*count))
+    for(let i=0;i<count;i++)root.children[i].visible=i<shown72
+    draw()
+    if(shown72<count)frame72=requestAnimationFrame(step)
+  }
+  step(start)
+ }
  function highlight(indices,pin=false){
+  clear72()
   if(ghost){group.remove(ghost);ghost=null}
   if(pin&&indices.length===1&&meshData[indices[0]]){
     ghost=new T.Mesh(meshData[indices[0]].geometry,ink);ghost.renderOrder=50;group.add(ghost)
@@ -234,9 +292,9 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
   })
   draw()
  }
- return {reset,highlight,focus,display71,snapshot:()=>({real:true,mode,skins:coat?.sides||0,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
+ return {reset,highlight,focus,display71,trace72,snapshot:()=>({real:true,mode,shown72,skins:coat?.sides||0,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
    stop();ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);ctl.dispose()
-   coat?.dispose();ink.dispose()
+   clear72();coat?.dispose();ink.dispose()
    for(const m of meshData){m.material.dispose();m.geometry.dispose()}
    renderer.dispose();renderer.forceContextLoss()
  }}
@@ -279,7 +337,7 @@ function coat71(data,box,parts,group,renderer){
    group.add(skin);overlays.push(skin)
  }
  if(!overlays.length)return null
- return {index,sides:overlays.length,show(mode){
+ return {index,sides:overlays.length,shade(v){for(const o of overlays)o.material.color.setScalar(v)},show(mode){
    overlays.forEach(o=>o.visible=mode!==0)
    parts.forEach((m,i)=>{
      if(i===index)return
