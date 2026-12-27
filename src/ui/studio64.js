@@ -53,6 +53,7 @@
  }
  async function refresh(){
    if(legacy||!child||active||reading||spaceLoading)return
+   sync65()
    const token=++serial
    if(screen==='home'){
      const result=await api.workspace_list()
@@ -64,7 +65,7 @@
      }
    }else if(data.groups&&guided)child.paint(status())
  }
- function loaded(w,kind){if(kind===screen){child=w;refresh()}}
+ function loaded(w,kind){if(kind===screen){child=w;child.document.body.classList.toggle('integrated65',integrated);refresh()}}
  async function navigate(){
    if(active||switching||spaceLoading||espRunning||monActive){child?.toast('请等待当前操作完成并停止串口监视');return}
    if($('qa').open)$('qa').close()
@@ -114,6 +115,42 @@
    if(!await saveSpace()||!spaceKey)return
    try{const key=spaceKey;if(await api.preference64('star:'+key,!star(key)))starred.add(key);else starred.delete(key);refresh()}catch{child?.toast('当前环境无法保存收藏')}
  }
+ let caption='',integrated=false
+ function sync65(){
+   const step=data.groups?pos:-1
+   const title=(data.title||'').split(' - 立创')[0]
+   if(caption===title+'#'+step)return
+   caption=title+'#'+step
+   api.title65?.(title,step)?.then(ok=>{
+     integrated=!!ok
+     child?.document.body.classList.toggle('integrated65',integrated)
+   })
+ }
+ async function command65(action){
+   if(document.querySelector('dialog[open]:not(#qa)')||!child||active||reading||spaceLoading||switching||chatBusy)return
+   if(legacy){await navigate();return}
+   if(child.document.querySelector('dialog[open]'))return
+   if(action==='brand'){if(screen==='guide')await home();else child.nav('home')}
+   if(action==='project'){
+     if(screen==='home')child.searchBox()
+     else{
+       const d=$('spaceDialog')
+       const resume=()=>{if(data.groups)navigate()}
+       d.addEventListener('close',resume,{once:true})
+       await listSpaces(false)
+     }
+   }
+   if(action==='more'){
+     if(screen==='home')child.start()
+     else if($('qa').open)$('qa').close()
+     else ask()
+   }
+   if(action==='settings')tool('config')
+   if(action==='stage'){
+     if(screen==='home')child.nav('all')
+     else {$('qa').close();child.toggleSteps65()}
+   }
+ }
  function boot(){
    api.preference64('fold',null).then(v=>window.studio64.folded=v)
    document.body.append(frame,back)
@@ -156,6 +193,6 @@
      },80)
    }
  }
- return {pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+ return {command65,pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

@@ -1,11 +1,17 @@
 """Use the native window controls and follow the light workspace palette."""
-def style(win):
+def style(win, owner=None, custom=True):
     def apply():
         import System
         def update():
             import ctypes as c
             form = win.native
             form.ShowIcon = False
+            if custom:
+                from src.ui.chrome65 import attach
+                try:
+                    attach(win, owner)
+                except Exception as exc:
+                    win._chrome_error = str(exc)
             from System.Windows.Forms import SystemInformation
             if SystemInformation.HighContrast:
                 return
