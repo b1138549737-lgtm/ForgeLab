@@ -173,7 +173,7 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
  let coat=null,mode=0
  try{coat=coat71(board,artBox,meshData,group,renderer);if(coat)mode=1}catch{}
  function display71(value){if(coat){mode=value;coat.show(mode);draw()}}
- let path72=null,frame72=0,shown72=0
+ let probes73=0,path72=null,frame72=0,shown72=0
  let flying=0,selection=[],face=side,detail=false
  const stop=()=>{cancelAnimationFrame(flying);flying=0}
  ctl.addEventListener('start',stop)
@@ -222,7 +222,7 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
  const ink=new T.MeshBasicMaterial({color:0x00eeff,transparent:true,opacity:.62,depthTest:false,depthWrite:false})
  let ghost=null,highlighted=0
  function clear72(){
-  cancelAnimationFrame(frame72);shown72=0;coat?.shade(1)
+  cancelAnimationFrame(frame72);shown72=0;probes73=0;coat?.shade(1)
   if(!path72)return
   group.remove(path72)
   for(const o of path72.children){o.material.dispose();o.geometry.dispose()}
@@ -260,11 +260,25 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
     const via=add(new T.RingGeometry(.11*mag,.34*mag,16),1,0xff83df)
     via.position.x=x*.254;via.position.y=y*.254;via.renderOrder=53
   }
-  for(const [,,s,x,y] of row.ends){
+  if(row.meter){
+    for(const [i,[,,s,x,y]] of row.ends.entries()){
+      const color=i?0x10192d:0xff2846
+      for(const [a,b,ink] of [[.22,.52,0xffffff],[.26,.47,color]]){
+        const ring=add(new T.RingGeometry(a,b,48),layer,ink)
+        ring.position.x=x*.254;ring.position.y=y*.254;ring.renderOrder=ink===color?56:55
+      }
+      for(let j=0;j<(i?1:2);j++){
+        const mark=add(new T.PlaneGeometry(j?.07:.38,j?.38:.07),layer,0xffffff)
+        mark.position.x=x*.254;mark.position.y=y*.254;mark.renderOrder=57
+      }
+      probes73++
+    }
+  }
+  for(const [,,s,x,y] of row.meter?[]:row.ends){
     const pad=add(new T.RingGeometry(.21*mag,.37*mag,20),s,0xffffff)
     pad.position.x=x*.254;pad.position.y=y*.254;pad.renderOrder=54
   }
-  focus(indices,layer)
+  focus(row.meter?[]:indices,layer)
   const start=performance.now()
   function step(now){
     const amount=still()||!play?1:Math.min(1,Math.max(0,(now-start-450)/Math.min(3900,Math.max(800,count*138))))
@@ -292,7 +306,7 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
   })
   draw()
  }
- return {reset,highlight,focus,display71,trace72,snapshot:()=>({real:true,mode,shown72,skins:coat?.sides||0,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
+ return {reset,highlight,focus,display71,trace72,snapshot:()=>({real:true,mode,shown72,probes73,skins:coat?.sides||0,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
    stop();ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);ctl.dispose()
    clear72();coat?.dispose();ink.dispose()
    for(const m of meshData){m.material.dispose();m.geometry.dispose()}

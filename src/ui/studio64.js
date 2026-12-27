@@ -202,6 +202,17 @@
    const note=inspect?'本地工程定位 · '+reply.answer+' 请先核对实物和封装图，下面仅供断电预习。':desc
    const candidates=vm.points.filter(p=>p.pads?.length&&(matches(desc,p.ref)||matches(turn.q,p.ref)))
    const requested=vm.points.filter(p=>matches(turn.q,p.ref))
+   const meter=child.symptom73?.(turn.q)
+   if(meter&&!requested.length&&vm.ev?.origin66==='live'&&!/显示板|子板|副板|不要定位|只回答/.test(turn.q)){
+     for(const point of vm.points.filter(p=>child.plan73(vm.board.routes72,p.ref)).slice(0,6)){
+       const btn=el('button','模拟排查 · '+point.ref)
+       btn.onclick=()=>{
+         if(!child||vm.id!==liveId||vm.pos!==pos||now!==cart.material46?.evidence)return
+         remember69(point.ref);flow66.close();child.teach68(child.lookup64(point.ref),note,turn.q)
+       }
+       refs.append(btn)
+     }
+   }
    const chosen=candidates.filter(p=>matches(turn.q,p.ref))
    const now=vm.ev, name=boardName(now), targets=[...new Set([...chosen,...candidates])].slice(0,6)
    const conflict=vm.materials.slice(1).some(x=>[desc,turn.q].some(s=>s.toLowerCase().includes(x.name.toLowerCase())))
@@ -218,7 +229,7 @@
    }
    // Only an explicit request to show one known part may replace the chat with the board.
    if(live&&!look.staychat&&!conflict&&!turn.localOnly&&(reply.kind!=='local'||inspect)&&chosen.length===1&&requested.length===1&&unique(chosen[0])&&
-        !/不要定位|不用定位|别定位|不打开|只回答|只说/.test(turn.q)&&/定位|高亮|带我看|指出位置|在板上找|显示位置|在哪|哪里|哪边|怎么焊|如何焊|方向|朝向|装配|怎么装|极性|怎么判断|哪个面|哪一面|\d+\s*脚|引脚|焊盘|排线|线序|试放|焊接|放大|手册|跨板|两端|另一端|信号|供电|电源|电压|走线|路径|到哪|去哪|升压|反馈|MOSI|SCLK|VCC/i.test(turn.q)){
+        !/不要定位|不用定位|别定位|不打开|只回答|只说/.test(turn.q)&&/屏幕不亮|黑屏|不显示|万用表|测点|定位|高亮|带我看|指出位置|在板上找|显示位置|在哪|哪里|哪边|怎么焊|如何焊|方向|朝向|装配|怎么装|极性|怎么判断|哪个面|哪一面|\d+\s*脚|引脚|焊盘|排线|线序|试放|焊接|放大|手册|跨板|两端|另一端|信号|供电|电源|电压|走线|路径|到哪|去哪|升压|反馈|MOSI|SCLK|VCC/i.test(turn.q)){
      if(/显示板|子板|副板/.test(turn.q)&&!/显示板|子板|副板|disp/i.test(name))return
      if(/主板/.test(turn.q)&&!/主板|main/i.test(name))return
      const mentioned=turn.q.match(/\bpcb_[\w.-]+/ig)||[]

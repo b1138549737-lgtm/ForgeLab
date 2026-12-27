@@ -226,3 +226,11 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #coach68 .rails72{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
 #coach68 .rails72 button{border:1px solid #415468;border-radius:6px;background:#20354b;color:#d6e7fa;font-size:12px;padding:3px 8px}
 #coach68 .rails72 [aria-pressed=true]{border-color:#62e1ca;color:#80fae1;background:#133e40}
+
+#coach68:has(.probe73){max-height:44%;padding-top:9px}
+.probe73,#meterForm73{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0}
+.probe73 b{font-size:13px;padding:3px 9px;border-radius:7px;background:#10192d;box-shadow:inset 0 0 0 1px #8896ae;color:white}
+.probe73 b:first-child{background:#8f1937;box-shadow:inset 0 0 0 1px #ff7385}
+#meterForm73 input{flex:1;width:120px;color:#102239;background:white;border:0;border-radius:7px;padding:7px 10px}
+#meterForm73 button{background:#86e6d1;color:#123439;border:0;border-radius:7px;padding:7px 13px;cursor:pointer}
+#meterForm73 small{color:#ffc7bf}

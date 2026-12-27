@@ -85,6 +85,7 @@ async function real67(auto=false){
   for(const key of refs)picker.add(new Option(key,key))
   const select=()=>{
     const key=picker.value,indices=names.get(key)||[]
+    if(coach68?.meter){coach68.meter=null;coachPage68(coach68.i)}
     if(coach68?.path){coach68.path=null;coachPage68(coach68.i)}
     scene66.highlight(indices)
     const hit=lookup64(key)
@@ -98,10 +99,11 @@ async function real67(auto=false){
     }else{scene66.reset();hideCoach68()}
     busy.textContent=key?'STEP  /  '+key+' · '+lookup64(key).side+' · '+indices.length+' 个网格':'专业版 STEP · '+result.meshes.length+' 个网格 · '+result.faces.toLocaleString()+' 个三角面'
   }
-  scene66.net72=(row,refs,play)=>scene66.trace72(row,refs.flatMap(ref=>names.get(ref)||[]),layer,play)
+  scene66.focus73=(ref,side)=>scene66.focus(names.get(ref)||[],side||layer)
+  scene66.net72=(row,refs,play,side=layer)=>scene66.trace72(row,refs.flatMap(ref=>names.get(ref)||[]),side,play)
   picker.onchange=select
   const zoom=document.createElement('button')
-  zoom.textContent='局部放大';zoom.onclick=()=>{if(picker.value)select();else toast('先选择位号')}
+  zoom.textContent='局部放大';zoom.onclick=()=>{if(coach68?.meter){show73();return}if(picker.value)select();else toast('先选择位号')}
   $('steps66').querySelector('.row66').prepend(zoom)
   $('steps66').querySelector('small').textContent=(cached?'本次会话的 STEP 快照':'专业版 STEP')+' · '+refs.length+' 个位号可定位 · '+(layers?'工程图层增强色':'未匹配板面，查看 2D 线路')
   $('steps66').querySelector('.row66').prepend(picker)

@@ -1,6 +1,6 @@
 // Draw exported objects only. Display order is not a proof of connectivity.
 function pathQuestion72(q){
- return /供电|电源|电压|信号|走线|路径|哪里来|去哪|到哪|升压|反馈|MOSI|SCLK|VCC/i.test(q)
+ return (typeof symptom73==='function'&&symptom73(q))||/供电|电源|电压|信号|走线|路径|哪里来|去哪|到哪|升压|反馈|MOSI|SCLK|VCC/i.test(q)
 }
 function order72(row,seed){
  const lines=row.lines.slice()
@@ -23,6 +23,7 @@ function order72(row,seed){
 function pathStart72(q){
  const c=coach68,data=b?.routes72
  if(!c||!data||!pathQuestion72(q))return false
+ if(typeof begin73==='function'&&begin73(c,q))return true
  const list=[]
  for(const [name,row] of Object.entries(data.nets)){
    for(const [r,pin] of row.ends)if(r===c.p.ref)list.push({name,pin})
@@ -78,7 +79,7 @@ function show72(i,play=true){
  '<div class="legend72">'+(drawable?'<i style="color:#ffbf28">●</i> 顶层　<i style="color:#39eaff">●</i> 底层　<i style="color:#ff83df">●</i> 过孔　·　透视展示':'仅列端点，未绘制路径')+'</div>'+
  '<p>'+esc(note)+'</p><details><summary>'+esc(head)+' · '+row.ends.length+' 个端点</summary><p>'+esc(nodes)+'</p><small>按几何邻近依次展示，含同网分支。未检查全部铺铜、导通或电流方向。</small></details>'+
  '<details><summary>'+(c.desc.startsWith('本地工程定位')?'本机复核提示':'助手讲解')+'</summary><p>'+esc(c.desc)+'</p></details>'+
- '<div class="actions68">'+btn('装配','exit72()')+btn('追问','askMore68()')+(drawable?btn('重播','show72('+i+')'):'')+(i?btn('上段','show72('+(i-1)+')'):'')+
+ '<div class="actions68">'+btn('装配','exit72()')+(plan73(s.data,c.p.ref)?btn('万用表','begin73(coach68,\'万用表\')'):'')+btn('追问','askMore68()')+(drawable?btn('重播','show72('+i+')'):'')+(i?btn('上段','show72('+(i-1)+')'):'')+
  (s.steps.length>1?btn((i===s.steps.length-1?'回到开头':'下段')+' '+(i+1)+'/'+s.steps.length,'show72('+((i+1)%s.steps.length)+')','next68'):'')+'</div>'
  box.scrollTop=0
  if(live){
