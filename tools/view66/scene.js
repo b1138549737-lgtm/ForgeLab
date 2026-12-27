@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 
 // Only the actual board outline, layer exports and land patterns are authoritative.
 // Package envelopes and stack-up are explanatory approximations in board units.
-function surface(board,box,side,limit) {
+function surface(board,box,side,limit,contrast=false) {
   const canvas=document.createElement('canvas')
   const scale=limit/Math.max(box.width,box.height)
   canvas.width=Math.max(2,Math.ceil(box.width*scale));canvas.height=Math.max(2,Math.ceil(box.height*scale))
@@ -11,7 +11,7 @@ function surface(board,box,side,limit) {
   const sy=board.std?1:-1
   c.setTransform(scale,0,0,sy*scale,-box.x*scale,board.std?-box.y*scale:(box.y+box.height)*scale)
   const border=new Path2D(board.border)
-  c.fillStyle='#0d584b';c.fill(border,'evenodd');c.clip(border,'evenodd')
+  c.fillStyle=contrast?'#083d39':'#0d584b';c.fill(border,'evenodd');c.clip(border,'evenodd')
   function paint(k,color){
     c.lineJoin='round';c.lineCap='round';c.fillStyle=c.strokeStyle=color
     for(const [size,d] of board.layers[k]||[]){
@@ -20,7 +20,7 @@ function surface(board,box,side,limit) {
       else {c.lineWidth=Math.max(size,.11);c.stroke(path)}
     }
   }
-  paint(side,'#247667');paint(side+2,'#e7f6e6');paint(12,'#132738')
+  paint(side,contrast?'#279678':'#247667');paint(side+2,contrast?'#fffefa':'#e7f6e6');paint(12,'#132738')
   for(const p of board.points)for(const [,layer,x,y,kind,w,h,angle,hole] of p.pads){
     if(layer!==12&&layer!==side)continue
     c.save();c.translate(x,y);c.rotate(angle*Math.PI/180)
@@ -150,7 +150,7 @@ export function mount(host,board,box,side,still,lost){
  renderer.dispose();renderer.forceContextLoss()}}
 }
 
-export function real(host,meshes,side,lost,still=()=>false){
+export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=null){
  const world=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.01,100000),group=new T.Group()
  world.add(group,new T.HemisphereLight(0xffffff,0xbfd7f9,1.85))
  const sun=new T.DirectionalLight(0xfff5e3,2);sun.position.set(-2,5,6);world.add(sun)
@@ -170,6 +170,9 @@ export function real(host,meshes,side,lost,still=()=>false){
  host.append(renderer.domElement)
  const ctl=new OrbitControls(camera,renderer.domElement)
  const draw=()=>renderer.render(world,camera)
+ let coat=null,mode=0
+ try{coat=coat71(board,artBox,meshData,group,renderer);if(coat)mode=1}catch{}
+ function display71(value){if(coat){mode=value;coat.show(mode);draw()}}
  let flying=0,selection=[],face=side,detail=false
  const stop=()=>{cancelAnimationFrame(flying);flying=0}
  ctl.addEventListener('start',stop)
@@ -231,10 +234,60 @@ export function real(host,meshes,side,lost,still=()=>false){
   })
   draw()
  }
- return {reset,highlight,focus,snapshot:()=>({real:true,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
+ return {reset,highlight,focus,display71,snapshot:()=>({real:true,mode,skins:coat?.sides||0,detail,travel:!!flying,distance:camera.position.distanceTo(ctl.target),highlighted,meshes:meshes.length,size:size.toArray()}),dispose(){
    stop();ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);ctl.dispose()
-   ink.dispose()
+   coat?.dispose();ink.dispose()
    for(const m of meshData){m.material.dispose();m.geometry.dispose()}
    renderer.dispose();renderer.forceContextLoss()
+ }}
+}
+
+// Live Pro export uses a common origin, XY in 10 mil for the artwork, mm for STEP.
+function boardIndex71(bounds,box){
+ const limits=[box.x,box.y,box.x+box.width,box.y+box.height].map(v=>v*.254)
+ const ok=bounds.map((b,i)=>b&&b[5]-b[2]>.12&&b[5]-b[2]<6&&
+    [0,1,3,4].every((j,k)=>Math.abs(b[j]-limits[k])<.13)?i:-1).filter(i=>i>=0)
+ return ok.length===1?ok[0]:-1
+}
+function coat71(data,box,parts,group,renderer){
+ if(!data||!box||data.std||data.warning||!data.layers)return null
+ const bounds=parts.map(m=>{m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;return [...b.min.toArray(),...b.max.toArray()]})
+ const index=boardIndex71(bounds,box)
+ if(index<0)return null
+ const [x,y,z,r,t,h]=bounds[index],g=parts[index].geometry,xyz=g.attributes.position,tri=g.index.array
+ const uv=new Float32Array(xyz.count*2)
+ for(let j=0;j<xyz.count;j++){
+   uv[2*j]=(xyz.getX(j)/.254-box.x)/box.width
+   uv[2*j+1]=(xyz.getY(j)/.254-box.y)/box.height
+ }
+ const overlays=[]
+ for(const side of [1,2]){
+   if(!(data.layers[side]?.length||data.layers[side+2]?.length))continue
+   const plane=side===1?h:z,ids=[]
+   for(let j=0;j<tri.length;j+=3){
+     const a=tri[j],b=tri[j+1],c=tri[j+2]
+     if(Math.abs(xyz.getZ(a)-plane)<.002&&Math.abs(xyz.getZ(b)-plane)<.002&&Math.abs(xyz.getZ(c)-plane)<.002)ids.push(a,b,c)
+   }
+   if(ids.length<3)continue
+   const geom=new T.BufferGeometry()
+   geom.setAttribute('position',xyz);geom.setAttribute('uv',new T.BufferAttribute(uv,2))
+   geom.setIndex(ids)
+   const tex=surface(data,box,side,Math.min(4096,renderer.capabilities.maxTextureSize),true)
+   const mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+   const skin=new T.Mesh(geom,mat)
+   skin.position.z=side===1?.004:-.004
+   group.add(skin);overlays.push(skin)
+ }
+ if(!overlays.length)return null
+ return {index,sides:overlays.length,show(mode){
+   overlays.forEach(o=>o.visible=mode!==0)
+   parts.forEach((m,i)=>{
+     if(i===index)return
+     const fade=mode===2
+     m.material.transparent=fade;m.material.opacity=fade?.17:1
+     m.material.depthWrite=!fade;m.material.needsUpdate=true
+   })
+ },dispose(){
+   for(const o of overlays){o.geometry.dispose();o.material.map.dispose();o.material.dispose()}
  }}
 }

@@ -213,3 +213,8 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #source70 .grid70 button{display:grid;grid-template-columns:1fr 1fr auto;text-align:left;gap:4px;font:12px/1.4 Consolas,monospace}
 #source70 .check small{color:#ffd08b}
 #source70 .same small{color:#87ebde}
+
+#dock #steps66 #skin71{display:flex;align-items:center;padding:3px;gap:3px;border-radius:10px;margin:4px auto;background:#08172a;max-width:360px}
+#dock #steps66 #skin71 button{border:none;flex:1;font-size:12px;border-radius:7px;line-height:26px;color:#b7c8e0;background:transparent;padding:0 5px}
+#dock #steps66 #skin71 button:hover{background:#213751}
+#dock #steps66 #skin71 button[aria-pressed=true]{background:#95f1d8;color:#0b3931;font-weight:600}
