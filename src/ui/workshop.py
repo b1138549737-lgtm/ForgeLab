@@ -374,6 +374,18 @@ class Bridge:
         except Exception:
             return dict(error='请选择本机导出的 coach-data.json，检查格式、位号、板名和大小（不超过 3 MB）。普通 PCB 源文件请用「补充工程」。')
 
+    def lookup70(self,number,fingerprint,ref):
+        from src.eda.pair70 import manual
+        live=getattr(self,'_live67',None)
+        if not live or live[0]!=number or not fingerprint or live[3]!=fingerprint or self.state.get('id')!=number:
+            return {}
+        model=getattr(self,'_parts70',{}).get(ref,{}).get('manual70')
+        if not model:return {}
+        result=manual(model)
+        if live!=self._live67 or self.state.get('id')!=number:return {}
+        self._sheet70=(live,ref,model,result)
+        return result
+
     def step67(self,number,fingerprint):
         import base64
         from src.eda import bridge57

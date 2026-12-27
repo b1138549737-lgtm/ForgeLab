@@ -115,6 +115,8 @@ def evidence(target,project,bom,pins=None):
     result=link(found[0],rows)
     from src.providers.choices60 import enrich
     enrich(found[0],result)
+    from .pair70 import attach
+    attach(boards,found[0],result['links57'])
     if pins is not None:pins.update({r:d['pins'] for r,d in found[0]['parts'].items()})
     result['fingerprint57']=hashlib.sha256(project+bom).hexdigest()
     return result
@@ -195,6 +197,7 @@ def request(bridge,number,op,key,board_name=None):
                 r['checks'].append('真实板图未对齐或接口不可用，保留位号示意。请检查当前板后重读。')
         if identify(s['id'])!=t:return dict(error='窗口已变化，请重新检测。')
         if valid():
+            bridge._parts70={p['ref']:p for p in r['links57'] if p.get('manual70') or p.get('pair70')}
             bridge._live67=(number,s['id'],t,r.get('fingerprint57'))
             return r
     return dict(error='选定工程或 PCB 已切换，请重新检测。')
