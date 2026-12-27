@@ -324,7 +324,7 @@ class Portal:
         self.win=webview.create_window('ForgeLab   /   立创原页 · 验证后返回工作台',self.url,
             width=1060,height=730,text_select=True)
         from src.ui.caption64 import style
-        style(self.win)
+        style(self.win,main)
         self.win.events.loaded+=self.bind
 
     def bind(self):

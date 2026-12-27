@@ -705,6 +705,12 @@ class Bridge:
         except Exception:
             return {}
 
+    def title65(self,title,step):
+        from src.ui.chrome65 import update
+        if isinstance(title,str) and type(step) is int:
+            update(self._main,title[:90],step)
+        return bool(getattr(self._main,'_chrome65',None))
+
     def preference64(self,name,value=None):
         return self._projects.preference64(name,value)
 
@@ -1401,7 +1407,7 @@ def launch(proof=None):
     win=webview.create_window("ForgeLab   /   开源硬件复刻助手" if __import__('os').environ.get('FL55')=='1' else "ForgeLab   /   复刻向导 54" if __import__("os").environ.get("FL54")=="1" else "ForgeLab   /   复刻向导 53" if __import__('os').environ.get('FL53')=='1' else "ForgeLab   /   复刻向导 52" if __import__('os').environ.get('FL52')=='1' else "ForgeLab   /   复刻向导 51" if __import__('os').environ.get('FL51')=='1' else "ForgeLab   /   复刻向导 50" if __import__('os').environ.get('FL50')=='1' else "ForgeLab   /   复刻向导 49" if __import__('os').environ.get('FL49')=='1' else (("ForgeLab   /   复刻向导 48" if __import__('os').environ.get('FL48')=='1' else "ForgeLab   /   复刻向导 47") if __import__('os').environ.get('FL47')=='1' else "ForgeLab   /   复刻向导 46") if studio46 else "ForgeLab   /   硬件复刻工作室",html=page,js_api=api,width=1190,height=790,
         min_size=(880,610),background_color="#f5f6fa",text_select=True)
     from src.ui.caption64 import style
-    style(win)
+    style(win,custom="window.studio64.boot();" in page)
     api._main=win
     closing=threading.Event()
     finished=threading.Event()

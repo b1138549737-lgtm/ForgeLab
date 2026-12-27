@@ -1,4 +1,10 @@
-<!doctype html><html lang=zh-CN><meta charset=utf-8><style>/*WA_THEME*/</style><script>/*WA_JS*/</script><style>
+<!doctype html><html lang=zh-CN><meta charset=utf-8><style>/*WA_THEME*/.integrated65 header>img,.integrated65 header>#name,.integrated65 header>wa-button,.integrated65 header .mode{display:none}
+.integrated65 header{height:48px;padding:0 16px;background:white}.integrated65 main{height:calc(100dvh - 48px)}
+.integrated65 header:before{content:'复刻向导';font-weight:650;font-size:15px}
+.integrated65 header>button:first-of-type{order:-1;color:#495c84}
+.integrated65 #pin{background:#edf1ff;color:#3955d8}
+.integrated65 #dock.expand{top:48px}
+</style><script>/*WA_JS*/</script><style>
 :root{--wa-font-family-body:'Segoe UI','Microsoft YaHei',sans-serif;--wa-color-brand-fill-loud:#4056ed;--wa-color-brand-on-loud:#fff;--wa-border-radius-m:10px}
 wa-button::part(base){font:600 14px 'Segoe UI','Microsoft YaHei',sans-serif;border-radius:10px;transition:transform .15s}
 wa-button:not([disabled]):active::part(base){transform:scale(.97)}
@@ -89,6 +95,7 @@ let m,previousTag,mini=!!host.folded,timer,manual=null
 function toast(t){$('notice').textContent=t;$('notice').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,3400)}
 function chatState(v){document.body.classList.toggle('chat',v);if(v)dock(false,false)}
 function switchB(i){if(i>=0)host.switchBoard(m.boards[i].tag).finally(()=>host.refresh())}
+function toggleSteps65(){if(mini)fold();else host.next(Math.min(m.verified,6))}
 function fold(){mini=!mini;host.folded=mini;host.pref(mini);rail()}
 function rail(){
  const k=m.pos,n=m.verified
