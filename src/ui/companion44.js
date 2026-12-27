@@ -400,12 +400,14 @@
     })
   }
   async function send(){
-    const q=input.value.trim()
+    const typed=input.value.trim()
+    const q=window.studio64?.follow69?.(typed)||typed
     if(!q||pending||!ready()||!active44())return
     const owner=cart,id=liveId,step=here(),v=version(),stamp=scope()
     const trouble=issue(step)||/卡住|看不懂|没找到|不确定|不能确定|不明|不清楚|缺少|不正常|怎么问|试过|还是不|仍|失败|无效|依然|没用|不行|找不到|报错|不亮|无法|异常|卡在/.test(q)
     const phase=cart.coach43?.[key()]?.[step]===2||/试过|仍未|依然|还是不|没用|不奏效/.test(q)?2:trouble?1:0
     const request={vendor:vendor46,material46:cart.material46,q,step,version:v,done:verified,phase,history:recent(),followDisplay:tracing()}
+    request.geometry69=window.studio64?.mapping69?.(q)||null
     // Keep only the bounded state derived from user observations on this version/revision.
     if(request.followDisplay&&caseTurn()?.reply.trace.snapshot){
       request.displayObservation=caseTurn().reply.trace.snapshot
@@ -434,7 +436,7 @@
         log.open[6]=true
         log.tracePage=step
       }else if(trouble||reply.kind==='local'||phase===2)log.open[step]=true
-      if(active44()&&input.value.trim()===q)input.value=''
+      if(active44()&&input.value.trim()===typed)input.value=''
       wizard();spaceChanged()
     }catch{
       if(current())notice='请求中断，请检查网络。原有对话和进度未改变。'

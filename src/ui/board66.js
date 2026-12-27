@@ -57,7 +57,7 @@ function pick(p,zoom=true,answer='',clicked=false){
  const flip=side!==layer
  close3D66();halt66()
  $('reticle66').hidden=true
- part=target;layer=side;mirror=side===2;infoAI66=answer
+ host.remember69?.(target.ref);part=target;layer=side;mirror=side===2;infoAI66=answer
  dock(true,true,!flip&&!!scope&&!!boardDrawn66)
  if(zoom)center()
  for(const node of document.querySelectorAll('[data-part66]'))node.classList.toggle('activePart66',node.dataset.part66===target.ref)
@@ -99,6 +99,7 @@ function liveView66(){
 function close3D66(){
  job67?.abort();job67=null
  sceneTicket66++;scene66?.dispose();scene66=null
+ if(coach68){coach68.map=null;coach68.pin='';pins69()}
  $('scene66').replaceChildren();$('scene66').hidden=true
  $('steps66').hidden=true;$('modelLabel66').hidden=true
  $('dock').classList.remove('mode3D66')

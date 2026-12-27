@@ -245,6 +245,32 @@ def prepare(bridge, number, raw):
         rules += "显示异常时先问位置分布、变化规律或换画面后异常是否移动，不要仅依据现象断定元件损坏。"
     if asks_author(question):
         rules += "用户需要一条可以直接交给原作者的问题。明确缺失的证据和用途，不推测适配结论。"
+    if not matrix:
+        # Match only an engineering line naming the requested part, not chat history.
+        geometry=raw.get("geometry69")
+        if isinstance(geometry,dict):
+            ref=geometry.get("ref")
+            pins=geometry.get("pins")
+            if (isinstance(ref,str) and re.fullmatch(r"[A-Za-z]{1,8}\d+",ref)
+                    and re.search(r"(?<![A-Za-z0-9_])"+ref+r"(?![A-Za-z0-9_])", question, re.I)
+                    and isinstance(pins,list) and 2<=len(pins)<=96
+                    and all(type(n) is int and 1<=n<=999 for n in pins)
+                    and sorted(set(pins))==pins):
+                context["本机几何核对"]={"位号":ref,"与STEP贴板部分一一匹配的焊盘号":pins}
+                rules+="已匹配的焊盘可在引脚栏点编号查看青色投影。引用本机几何核对，不将固定脚算作信号，不推断电气关系或实物方向。"
+        for key, line in lines.items():
+            if not key.startswith('E'):
+                continue
+            refs = re.findall(r"(?<![A-Za-z0-9_])[A-Za-z]{1,8}\d+(?![A-Za-z0-9_])", question)
+            if not any(re.search(r"(?<![A-Za-z0-9_])"+r+ r"(?![A-Za-z0-9_])",line,re.I) for r in refs):
+                continue
+            if re.search(r"\bAFC24-S10FIA-00\b",line,re.I):
+                context["器件资料核对"] = "嘉立创 C262680 商品规格 AFC24-S10FIA-00，10P、0.5 mm、无锁扣、双面触点，适配厚度0.3 mm。不能从单端推断整条排线同面异面，需核对另一端型号、两端1脚及线序。"
+            elif re.search(r"\bTP4054-42-SOT25-?R\b",line,re.I):
+                context["器件资料核对"] = "拓微 TP4054-42-SOT25-R 手册 Pin Functions，1 CHRG、2 GND、3 BAT、4 VCC、5 PROG；确认实物与顶视图，模型小圆点不能单独证明方向。"
+            if "器件资料核对" in context:
+                rules += "请按器件资料核对当前位号。仅给本步可观察的对照依据，避免给出实际操作指令。"
+                break
     prompt = rules + "\n" + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     return Request(prompt, question, step, variant, lines, matrix, tuple(t["上一条建议"] for t in history), tuple(t["步骤"] for t in history), len(files) if matrix else 0, trace)
 
