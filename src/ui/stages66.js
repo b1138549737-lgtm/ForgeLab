@@ -165,6 +165,7 @@ function planPanel83(){
  const here=p.step===m.pos
  const goto=here?'':btn('去第 '+(p.step+1)+' 步','host.next('+p.step+')','blue')
  return '<section class="plan83 active83"><div><b>当前重点 · '+esc(p.title)+'</b><p>'+esc(p.action)+'</p>'+
+   (p.fact?'<p>资料核对 · '+esc(p.fact)+'</p>':'')+
    (p.gaps?.length?'<p>待核对 · '+esc(p.gaps.join(' / '))+'</p>':'')+
    (p.citation?'<details><summary>作者依据</summary><p>'+esc(p.citation)+'</p></details>':'')+
    '<small>核对后 → '+esc(p.next)+'　·　未改变自查进度</small></div>'+goto+ask+'</section>'
@@ -231,4 +232,31 @@ function boardResult66(action,r){
 function finishBoards66(done=true){
  $('boardDlg66')?.close()
  if(done)toast('已保存这块板，可以在本机定位或重新生成教程。')
+}
+
+function tasks84(){
+ const rows=m.branches84||[],p=m.plan83,src=m.files84||{}
+ if(!rows.length||/music_spectrum_board_first_generation/.test(m.url))return ''
+ const labels={attachments:'附件',manuals:'手册',schematic:'原理图',source:'源码'}
+ const info=Object.entries(labels).map(([k,name])=>{
+   const values=[...new Set([...(src[k]||[]),...(p?.materials?.[k]||[])])]
+   return '<details><summary>'+name+' · '+(values.length?values.length+' 条线索':'待补')+'</summary>'+
+    values.map(s=>'<p>'+esc(s)+'</p>').join('')+'</details>'
+ }).join('')
+ const controls=[['circuit','关联原理图 .epro2'],['sheets','查官方手册'],['public','读取公开附件'],['source','补源码 / ZIP']].map(([op,label])=>
+  '<button id="acquire84-'+op+'" onclick="host.acquire84(&quot;'+op+'&quot;)">'+label+'</button>').join('')
+ const tree=rows.map((b,i)=>{
+   const focus=p?.branch===b.board
+   const checks=(p?.tasks?.find(t=>t.board===b.board)?.checks||[]).map(x=>'<li>'+esc(x)+'</li>').join('')
+   const tasks=m.labels84.map((item,n)=>{
+     const checked=b.done.includes(item)
+     return '<label><input type="checkbox" '+(checked?'checked':'')+' onchange="host.update84(m.branches84['+i+'].key,m.labels84['+n+'],this.checked)">'+esc(item)+'</label>'
+   }).join('')
+   return '<section class="branch84 '+(focus?'focus84':'')+'"><b>'+esc(b.board)+'</b>　<small>'+b.done.length+' 项记录'+(focus?' · 当前重点':'')+'</small>'+
+     (checks?'<ul>'+checks+'</ul>':'')+'<div class="checks84">'+tasks+'</div><input class="memo84" aria-label="本地进度备注" placeholder="本地备注 · 已买什么、缺什么、哪一步卡住了" maxlength="300" value="'+esc(b.note).replaceAll('"','&quot;')+'" onchange="host.update84(m.branches84['+i+'].key,&quot;note&quot;,this.value)"></section>'
+ }).join('')
+ return '<details id="tree84" class="box tree84" '+(window.expanded84?'open':'')+' ontoggle="if(this.isConnected)window.expanded84=this.open"><summary>项目任务树 · '+rows.length+' 个分支　'+rows.reduce((s,b)=>s+b.done.length,0)+' 项自记</summary>'+
+ '<p>按实际情况勾选，仅记录本机进度。备注不发送，勾选状态随规划预览。并非每块板都需要烧录。</p>'+tree+
+ '<div class="checks84">'+controls+btn('按进度生成任务树','host.gather84()','blue')+'</div>'+
+ '<small>工程摘要及源码索引只在本机解析，确认预览后才发送。新文件替换同类资料。</small>'+info+'</details>'
 }
