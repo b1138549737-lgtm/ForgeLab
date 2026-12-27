@@ -50,7 +50,9 @@
      materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,origin:x.origin66||'file'})),
      tick:cart.tick66||{},url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
      title:(data.title||'本机项目').split(' - 立创')[0].slice(0,90),route:route[pos],proof,
-     step:sheet||local,ai:!!sheet,ev,points,board:view||(!ev&&board?.border?board:null),
+     step:sheet||local,ai:!!sheet,ev,points,
+     purchase79:pos===3&&ev?.groups61?.length&&ev.links57?.length&&!sheet?.mount59
+       ?reviewPlan79(ev,sheet?.choices60||[],cart,sheet?.intent62):null,board:view||(!ev&&board?.border?board:null),
      lines:ev?.lines||(!ev&&board?.lines)||[],name:ev?.head||board?.name||publicTag||'未关联 PCB',
      boards:data.coverage?.boards||[],tag:publicTag,kit:data.kit,files:data.firmware?.entries||[],
      notes:notes[pos]||'',lock:document.querySelector('#wizard .wStatus')?.textContent||'',

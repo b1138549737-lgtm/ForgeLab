@@ -20,6 +20,11 @@ function ledger61(ev,rows,decisions,confirmed,hold=false,review=new Set()){
       }
     }
   }
+  const listed=new Set(),repeated=new Set()
+  for(const group of ev.groups61||[])for(const ref of group.refs){
+    if(listed.has(ref))repeated.add(ref)
+    listed.add(ref)
+  }
   const seen=new Set(),groups=[], totals={'计入':0,'留空':0,'待核':0}
   function append(group){
     const items=[]
@@ -30,9 +35,9 @@ function ledger61(ev,rows,decisions,confirmed,hold=false,review=new Set()){
       let status=states.get(ref)||'计入'
       if(!p||!group.valid||!p.linked||p.issue||!p.label||group.label==='规格待补')status='待核'
       if(p?.linked&&/^(NC|DNI|DNP)$/i.test(p.value60)&&states.get(ref)!=='待核')status='留空'
-      if(hold||review.has(ref))status='待核'
+      if(hold||review.has(ref)||repeated.has(ref))status='待核'
       totals[status]++
-      items.push({ref,status,side:p?.side||'板面未知',reason:hold?'作者提醒原表存疑':review.has(ref)?'正文与表内规格需对照':p?.issue||(!group.valid?'核对原表':status==='待核'?'核实选择与配套关系':'')})
+      items.push({ref,status,side:p?.side||'板面未知',reason:repeated.has(ref)?'BOM 位号重复，请查同版原表':hold?'作者提醒原表存疑':review.has(ref)?'正文与表内规格需对照':p?.issue||(!group.valid?'核对原表':status==='待核'?'核实选择与配套关系':'')})
     }
     groups.push({...group,items,count:items.filter(v=>v.status==='计入').length})
   }
@@ -63,9 +68,13 @@ function plan61(groups,totals,head,extras){
   return {sum,stages,text:text.join('\n')}
 }
 
+function reviewPlan79(ev,rows,cart,intent){
+  return ledger61(ev,rows,cart.decisions60,cart.confirm61,!!intent?.warnings?.length,new Set(intent?.notes?.flatMap(n=>n.refs||[])))
+}
+
 function sheet61(host,ev,rows,cart,extras,card,intent){
   if(ev?.links57?.length){
-    const {groups,totals}=ledger61(ev,rows,cart.decisions60,cart.confirm61,!!intent?.warnings.length,new Set(intent?.notes.flatMap(n=>n.refs||[])))
+    const {groups,totals}=reviewPlan79(ev,rows,cart,intent)
     const sheet=el('section','','sheet61')
     const plan=plan61(groups,totals,ev.head,extras)
     if(intent){
