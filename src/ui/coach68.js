@@ -34,12 +34,15 @@ function pinOne68(n='1'){
  const p=coach68.p
  close3D66();layer=side66(p);mirror=layer===2;part=p
  dock(true);center()
+ markPad81(p,n)
+ coach68.pin=n;pins69()
+}
+function markPad81(p,n){
  const one=[...$('svg').querySelectorAll('[data-ref]')].filter(el=>el.dataset.ref===p.ref&&el.querySelector('title')?.textContent===p.ref+' · '+n)
  if(one.length===1){
    one[0].setAttribute('fill','#19e6ff')
    $('stamp66').textContent=p.ref+'  /  青色为焊盘 '+n+' · '+p.side
  }else toast('当前面无法唯一定位焊盘 '+n)
- coach68.pin=n;pins69()
 }
 function askMore68(){
  if(coach68)host.ask((m.materials[0]?.name||'当前板')+' 的 '+coach68.p.ref+'，')

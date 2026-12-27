@@ -18,7 +18,7 @@ function evidence66(){
  '<details class="facts66"><summary>查看分析依据'+(t.partial?' · 资料可能不完整':'')+'</summary>'+
  '<p>'+(t.chars?'正文 '+t.chars+' 字符，发现 '+t.links+' 个附件入口，文件报告 '+t.reports+' 条，网页表格或文件 BOM '+t.boms+' 份，程序线索 '+t.programs+' 条。'+t.pictures+' 个图位中取得 '+t.images+' 张候选图。资料缺口记录 '+t.gaps+' 条。':'此工作区没有保存采集统计，可查看原文和相关资料。')+'</p>'+
  '<p>发现入口不代表已解析文件。图片仅在识图确认后送审，板图留在本机。教程只使用预览确认的文字。'+esc(lesson?lesson.provider+' · '+(lesson.tokens?lesson.tokens+' tokens':'用量未返回'):'尚未生成当前版本的 AI 教程。')+'</p>'+
- rows.map((r,i)=>'<button class="refrow66" onclick="host.next('+i+')"><b>0'+(i+1)+' '+titles[i]+'</b><span>'+esc(r.local?'本机补充':r.source||r.ref||'AI 建议')+'</span></button>').join('')+'</details>'
+ rows.map((r,i)=>'<button class="refrow66" onclick="host.next('+i+')"><b>0'+(i+1)+' '+titles[i]+'</b><span>'+esc(r.retained67?'沿用前次建议':r.local?r.review81||'本机补充':r.source||r.ref||'AI 建议')+'</span></button>').join('')+'</details>'
 }
 function boardTag66(){
  const x=m.materials[0]
@@ -88,6 +88,13 @@ function overview80(){
  }).join('')
  return box('分板核对 · '+rows.length+' 块板图','<p>以下按每种板各一块预览。版本可能互斥，不自动相加。切板后下方明细同步切换。</p><div class="orders66">'+body+'</div>')
 }
+function locate81(i){
+ const p=m.points[i],target=m.step?.focus80
+ if(!target?.pin81||!p||target.board!==m.ev?.board66||p.ref!==target.ref||p.side!==target.side||
+    p.pads?.filter(x=>String(x[0])==='1').length!==1||!side66(p))return toast('无法唯一核对 1 号焊盘，请回原图确认')
+ pick(p)
+ if(part===p)markPad81(p,'1')
+}
 function focusPanel80(){
  const focus=m.step?.focus80
  if(!m.ai&&m.ev?.board66)return box('当前板 · '+m.ev.board66,'<p>本机先按工程资料核对。补充说明或切板后，请预览当前板的资料再生成教程。</p>'+tool('预览七步教程','lesson','blue'))
@@ -97,7 +104,7 @@ function focusPanel80(){
  if(!p||!g||p.side!==focus.side)return ''
  return box('本步核对 · '+focus.board+' / '+focus.ref,
    '<p>第 '+esc(g.group)+' 组 · '+esc(g.label)+' · '+esc(p.side)+'</p>'+pinChip66(p)+
-   btn(m.pos===3?'对照焊接位置':'返回物料组','host.next('+(m.pos===3?4:3)+')'))
+   (focus.pin81&&m.pos===4?btn('定位 1 号焊盘','locate81('+m.points.indexOf(p)+')','blue')+'<p>青色标记显示板上 1 号焊盘。请对照封装图的视图方向和实物标记。仅凭板面不能确定排线接触面，缺图时请补接口近照或封装图。</p>':'')+btn(m.pos===3?'对照焊接位置':'返回物料组','host.next('+(m.pos===3?4:3)+')'))
 }
 function purchase66(){
  const groups=m.ev?.groups61||[]
