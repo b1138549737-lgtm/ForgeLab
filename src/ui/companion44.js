@@ -233,6 +233,12 @@
     const a=t.reply, bubble=el('div','','reply answer44')
     const kind={local:'本机提示',reference:'AI 建议 · 可核对来源',question:'AI 追问 · 缺少直接依据'}
     bubble.append(el('b',kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    if(a.plan83){
+      const info=a.plan83
+      if(info.gaps?.length)bubble.append(el('p','待核对 · '+info.gaps.join(' / ')))
+      bubble.append(el('small','规划 · '+[...new Set(info.calls)].join(' / ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
+      for(const reason of info.errors)bubble.append(el('p','已重试 · '+reason))
+    }
     if(a.agent82){
       const info=a.agent82
       bubble.append(el('small','工程助手 · '+info.calls.map(c=>c==='bom'?'物料':'焊盘').join(' → ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
@@ -400,6 +406,7 @@
     const d=el('dialog','','confirm44');d.id='confirm44'
     const area=el('textarea','');area.readOnly=true;area.value=prompt
     area.setAttribute('aria-label','将发送至 '+aiName()+' 的完整文字')
+    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','按进度和反馈查询以下阶段资料，最多 6 次模型请求。不会勾选进度、下单或写入设备。'))
     if(prompt.startsWith('你是只读复刻助手'))d.append(el('p','工程助手仅查询当前位号。最多 7 次模型请求，包含纠错。明确请求定位时会打开板图，不写入 EDA。'))
     d.append(el('h2','确认本轮对话'),el('p','发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)),area,
       control('返回修改',()=>d.close('cancel')),control('确认发送',()=>d.close('send'),'primary'))
@@ -419,6 +426,8 @@
     const request={vendor:vendor46,material46:cart.material46,q,step,version:v,done:verified,phase,history:recent(),followDisplay:tracing()}
     if(!matrix()&&vendor46==='deepseek'){
       request.agent82=true
+      request.plan83=true
+      request.followPlan83=cart.plan83?.rev===revision()&&cart.plan83.done===verified
       request.memory82=memory82(cart)
     }
     request.part70=window.studio64?.mapping69?.(q,true)||null
@@ -449,6 +458,8 @@
       const reply=result.reply||result.local
       if(!reply){notice=result.error||'没有取得建议，请稍后重试。';return}
       const log=changed()
+      if(reply.plan83)cart.plan83={...reply.plan83,rev:revision(),action:reply.action,citation:reply.citation,from:step}
+      else if(!result.local)delete cart.plan83
       const ev=cart.material46?.evidence,meta=reply.agent82
       if(meta&&meta.board===ev?.board66&&key80(ev)){
         cart.agent82={ref:meta.ref,board:meta.board,fp:ev.fingerprint57,step,
@@ -480,6 +491,7 @@
   $('clearChat').onclick=()=>{
     if(!active44())return oldClear()
     if(pending||!confirm('移除当前版本这一步的本机对话？实物进度不会改变。'))return
+    if(cart.plan83?.from===here())delete cart.plan83
     if(cart.agent82?.step===here())delete cart.agent82
     const log=changed();log.turns=log.turns.filter(t=>t.step!==here());delete log.open[here()]
     if(here()===6){

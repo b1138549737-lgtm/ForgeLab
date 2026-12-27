@@ -157,6 +157,18 @@ function configure66(){
    if(chips.length)document.querySelector('.source')?.insertAdjacentHTML('beforeend','<div class="stepRefs66">在 '+esc(material.name)+' 上查看　'+chips.map(pinChip66).join(' ')+'</div>')
  }
 }
+function planPanel83(){
+ const p=m.plan83
+ const ask=btn(p?'反馈并调整':'规划下一步','host.ask(&quot;'+(p?'请重新规划，我现在卡在':'请根据当前进度规划下一步，还缺什么资料？')+'&quot;)','jump')
+ if(/music_spectrum_board_first_generation/.test(m.url))return ''
+ if(!p)return '<div class="plan83"><b>下一步去哪？</b><span>检查当前资料和进度</span>'+ask+'</div>'
+ const here=p.step===m.pos
+ const goto=here?'':btn('去第 '+(p.step+1)+' 步','host.next('+p.step+')','blue')
+ return '<section class="plan83 active83"><div><b>当前重点 · '+esc(p.title)+'</b><p>'+esc(p.action)+'</p>'+
+   (p.gaps?.length?'<p>待核对 · '+esc(p.gaps.join(' / '))+'</p>':'')+
+   (p.citation?'<details><summary>作者依据</summary><p>'+esc(p.citation)+'</p></details>':'')+
+   '<small>核对后 → '+esc(p.next)+'　·　未改变自查进度</small></div>'+goto+ask+'</section>'
+}
 function specific(k){
  const p=m.proof,add=tool('补充工程与 BOM','supply'),pcb=btn('查看板图','dock(true)'),files=tool('全部资料','details')
  switch(k){
