@@ -80,10 +80,13 @@ def validate(card, decision, reads):
         return '请查询 pads，按板图逐字返回顶面或底面。'
 
 
-async def run_agent(message, card, *, simulate=False):
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def official_model():
     import httpx2 as httpx
     from openai import AsyncOpenAI
-    from pydantic_ai import Agent, ToolOutput, ModelRetry
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai import OpenAIProvider
     from pydantic_ai.usage import UsageLimits
@@ -92,11 +95,17 @@ async def run_agent(message, card, *, simulate=False):
     token = read('deepseek')
     if not token:
         raise ValueError('未找到 Windows DeepSeek 凭据')
-    reads, calls, errors = set(), [], []
     async with httpx.AsyncClient(timeout=35, trust_env=False) as http:
         client = AsyncOpenAI(http_client=http, base_url='https://api.deepseek.com',
                              api_key=token, max_retries=0)
         model = OpenAIChatModel('deepseek-flash', provider=OpenAIProvider(openai_client=client))
+        yield model
+
+
+async def run_agent(message, card, *, simulate=False):
+    from pydantic_ai import Agent, ToolOutput, ModelRetry
+    reads, calls, errors = set(), [], []
+    async with official_model() as model:
         agent = Agent(model, output_type=ToolOutput(Decision), retries=2,
                       model_settings={'extra_body': {'thinking': {'type': 'disabled'}}, 'max_tokens': 480})
 

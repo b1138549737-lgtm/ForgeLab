@@ -253,3 +253,9 @@ body.present66 .solderLine66 button{font-size:14px!important}
 .ref79{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:5px;margin-right:6px;max-width:100%}
 .ref79 small{margin:0}
 .ref79 .pin66{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+.plan83{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0;padding:12px 16px;border-radius:14px;background:rgba(68,113,242,.065);border:1px solid rgba(68,113,242,.18);font-size:13px}
+.plan83>span,.plan83>div{flex:1 1 145px;min-width:0;overflow-wrap:anywhere}
+.plan83 p{margin:6px 0;line-height:1.65}
+.plan83 small,.plan83>span{opacity:.78}
+.plan83 summary{cursor:pointer;font-size:12px;margin:6px 0}

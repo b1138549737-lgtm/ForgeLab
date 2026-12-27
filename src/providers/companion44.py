@@ -492,6 +492,19 @@ def exchange(bridge, number, raw, preview):
         return dict(local=dict(kind='local', answer='先暂停实物操作，不要继续测试。', action='请交由有经验的人现场检查。', follow='本次不会发送请求，也不会自动标为完成。', citation=''))
     if not req.matrix and req.step==5 and req.previous and asks_author(req.question) and "附件" in req.question and "名" in req.question:
         return dict(local=program_question(req))
+    if raw.get('plan83'):
+        from .planner83 import preview as plan83, execute as run83
+        proposal = plan83(req, raw, bridge.state)
+        if proposal:
+            message, state = proposal
+            if not preview:
+                return dict(preview=message, plan83=True)
+            if preview != message:
+                raise InputIssue('计划依据已变化，请重新预览。')
+            response = run83(state)
+            if plan83(prepare(bridge, number, raw), raw, bridge.state) != proposal:
+                raise InputIssue('资料已改变，旧规划已丢弃。')
+            return response
     if raw.get('agent82'):
         from .agent82 import preview as plan82, execute
         plan = plan82(req, raw)

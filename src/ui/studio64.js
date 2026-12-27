@@ -46,7 +46,7 @@
    const proof=proof55(data,publicTag,linkedBoard,cart,pos,verified,localDocs())
    const confirm=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
    const extra=cart.bank66||[],bank=ev?[ev,...extra]:[]
-   return {id:liveId,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
+   return {id:liveId,plan83:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
      boards80:pos===3?boardList80(cart,bank,data.url,sheet?cart.lesson45:null):[],
      materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,origin:x.origin66||'file'})),
      tick:cart.tick66||{},url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
@@ -197,6 +197,17 @@
    refs.replaceChildren()
    if(!turn||legacy||screen!=='guide'||!child||!$('qa').open||!data.groups)return
    const vm=status(),reply=turn.reply,desc=[reply.answer,reply.action,reply.follow].filter(x=>typeof x==='string').join(' ')
+   if(reply.plan83){
+     const plan=reply.plan83
+     if(turn.rev!==revision80(cart)||plan.done!==verified||!vm.plan83)return
+     const jump=el('button','查看第 '+(plan.step+1)+' 步 · '+plan.title)
+     jump.onclick=()=>{
+       if(vm.id!==liveId||turn.rev!==revision80(cart)||plan.done!==verified||chatBusy||vm.plan83!==cart.plan83)return
+       $('qa').close();goStep(plan.step)
+     }
+     refs.append(jump)
+     return
+   }
    if(!vm.board||!desc)return
    if(reply.agent82){
      const a=reply.agent82,ev=vm.ev
