@@ -7,7 +7,7 @@ from pathlib import Path
 from .standard_local import parse
 
 
-def combine(files):
+def combine(files, *, allow_single=False):
     from .bridge57 import link
 
     def number(value):
@@ -17,13 +17,14 @@ def combine(files):
         return value
 
     try:
-        if len(files) != 2:
+        single = allow_single and len(files)==1
+        if not single and len(files) != 2:
             raise ValueError
         inputs = {Path(name).suffix.lower(): (name, raw) for name, raw in files}
         name, raw = inputs[".json"]
-        table = next(inputs[x] for x in (".csv", ".xlsx", ".tsv") if x in inputs)
+        table = None if single else next(inputs[x] for x in (".csv", ".xlsx", ".tsv") if x in inputs)
         groups = parse(name, raw)["lines"]
-        rows = parse(*table)["lines"]
+        rows = groups if single else parse(*table)["lines"]
         if sum(x["qty"] for x in groups) > 300:
             raise ValueError
         indexed = {ref: g for g in groups for ref in g["refs"].split(",")}
@@ -47,7 +48,7 @@ def combine(files):
             ref = next(v.split("~")[10].strip().upper() for v in items if v.startswith("TEXT~P~"))
             if ref not in indexed or ref in parts:
                 raise ValueError
-            points = []
+            points,pins = [],{}
             for s in items:
                 if not s.startswith("PAD~"):
                     continue
@@ -55,13 +56,15 @@ def combine(files):
                 layer = int(f[6])
                 if layer not in (1, 2, 11):
                     continue
+                if f[8] in pins and pins[f[8]]!=f[7]:raise ValueError
+                pins[f[8]]=f[7]
                 points.append([f[8][:24], 12 if layer == 11 else layer, number(f[2]), -number(f[3]),
                                f[1], abs(number(f[4])), abs(number(f[5])), -number(f[11] or 0)])
                 count += 10
                 if count > 80000:
                     raise ValueError
             sides = {p[1] for p in points if p[1] != 12}
-            parts[ref] = dict(layer=next(iter(sides)) if len(sides) == 1 else 0,
+            parts[ref] = dict(pins=pins,layer=next(iter(sides)) if len(sides) == 1 else 0,
                               xy=points[0][2:4] if points else [])
             if points:
                 pads[ref] = points
@@ -76,5 +79,18 @@ def combine(files):
         raise ValueError("请同时选择同版标准版 PCB JSON 与独立 BOM，核对位号、数量和文件格式。") from exc
     result["view59"] = dict(border=border, layers=layers, pads=pads,
                             warning="虚拟范围框，仅显示部分走线及焊盘。焊盘层不代表发光方向，无原理图，不能用于制板。")
-    result["fingerprint57"] = hashlib.sha256(raw + table[1]).hexdigest()
+    result["fingerprint57"] = hashlib.sha256(raw + (b'' if single else table[1])).hexdigest()
+    from .rails74 import classify
+    nets={}
+    for ref,d in parts.items():
+        for n,side,u,v,*_ in pads.get(ref,[]):
+            name=d['pins'].get(n)
+            if name:nets.setdefault(name,dict(ends=[]))['ends'].append([ref,n,side,u,v])
+    models={r:dict(d,sch={'model':indexed[r]['name']}) for r,d in parts.items()}
+    rails=classify(models,nets)
+    if rails:result['view59']['routes72']=dict(nets={},boost=[],rails74=rails)
+    if single:
+        result['head']=f'标准版 PCB · {len(parts)} 个位号，物料取自板图，缺独立 BOM 与原理图'
+        result['text']=result['head']+'\n'+result['text'].partition('\n')[2]
+        result['issues'].insert(0,'仅 PCB 提取，不证明实际装配或采购数量。')
     return result

@@ -29,7 +29,7 @@ function boardPanel66(){
  const e=m.ev,x=m.materials[0]
  const linked=e?.links57?.filter(p=>p.linked).length||0
  return '<section class="panel66"><div class="row66"><b>嘉立创 EDA 专业版</b><small>'+esc(x?boardTag66():'等待关联')+'</small></div><p>在桌面专业版打开作者工程，双击 PCB 页看到铜线。选中对应窗口后，再核对板名和版本。</p>'+
- '<div class="row66">'+tool('读取已打开的 PCB','scan','blue')+tool('补充工程与 BOM','supply')+btn('导入板图快照',"host.boards66('snapshot')")+'</div>'+
+ '<div class="row66">'+tool('读取已打开的 PCB','scan','blue')+tool('补充工程与 BOM','supply')+btn('标准版 PCB JSON',"host.boards66('standard74','','标准版 PCB')")+btn('导入板图快照',"host.boards66('snapshot')")+'</div>'+
  (e?'<p>'+esc(e.head)+' · '+(linked?linked+' 个位号有原理图关联':'原理图关联待核')+'</p>':'')+'</section>'
 }
 function locations66(){

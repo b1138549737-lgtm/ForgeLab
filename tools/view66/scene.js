@@ -203,8 +203,8 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
   if(path72)bounds.expandByObject(path72)
   const dim=bounds.getSize(new T.Vector3()),target=bounds.getCenter(new T.Vector3())
   if(!Number.isFinite(dim.length())||!dim.length())return
-  const fill=path72?.62:.83
-  const dist=Math.max((dim.y+dim.z)*fill,dim.x*fill/camera.aspect,size.length()*.023)/Math.tan(camera.fov*Math.PI/360)+dim.z
+  const fill=probes73 ? .89 : path72 ? .62 : .83
+  const dist=Math.max((dim.y+dim.z)*fill,dim.x*fill/camera.aspect,size.length()*.023,probes73?Math.max(2.9,size.z*.46):0)/Math.tan(camera.fov*Math.PI/360)+dim.z
   const end=target.clone().add(new T.Vector3(0,-.63,layer===2?-1:1).normalize().multiplyScalar(dist))
   const from=camera.position.clone(),origin=ctl.target.clone(),start=performance.now()
   detail=true

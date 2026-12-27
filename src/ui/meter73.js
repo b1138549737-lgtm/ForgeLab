@@ -1,5 +1,5 @@
 // Offline diagnostic rehearsal. Only matched low-voltage topology and board coordinates.
-function symptom73(q){return /屏幕不亮|黑屏|不显示|万用表|电压排查|测点/.test(q)}
+function symptom73(q){return (typeof diagnosis74==="function"&&diagnosis74(q))||/屏幕不亮|黑屏|不显示|万用表|电压排查|测点/.test(q)}
 function plan73(data,ref){
  if(!data?.nets?.GND||!/^FPC\d+$/.test(ref))return null
  const ends=k=>data.nets[k]?.ends||[]
@@ -40,25 +40,26 @@ function branch73(values,t){
 }
 function begin73(c,q){
  if(!symptom73(q))return false
- const p=plan73(b.routes72,c.p.ref)
+ const p=plan74(b.routes72,c.p.ref)||plan73(b.routes72,c.p.ref)
  if(!p)return false
  c.path=null
  const match=q.match(/模拟读数 VCC=(-?[\d.]+)V(?:，输出=(-?[\d.]+)V)?。/)
  p.values=[]
- if(match){
+ if(p.rail)restore74(p,q)
+ else if(match){
    const a=read73(match[1])
    if(a!==null)p.values.push(a)
    const v=read73(match[2])
    if(p.values.length&&!branch73(p.values,p.t)&&v!==null)p.values.push(v)
  }
- p.review=!!match;c.meter=p
+ p.review=p.review||!!match;c.meter=p
  show73()
  return true
 }
 function show73(){
  const c=coach68,s=c?.meter
  if(!s)return
- const {points,values,t}=s,why=branch73(values,t)
+ const {points,values,t}=s,why=s.rail?judge74(values,s):branch73(values,t)
  const i=why?values.length-1:values.length
  const {red,black,net,port,face,gap}=points[i]
  const pos=x=>x[0]+'.'+x[1]
@@ -69,20 +70,22 @@ function show73(){
    scene66.net72({ends:[red,black],areas:[],lines:[],vias:[],meter:true},[red[0]],false,face)
    $('modelLabel66').textContent='模拟测点 · '+(face===1?'顶面':'底面')+'　'+pos(red)+' / '+pos(black)
  }
- const refs=values.length===2&&values[1]>=0&&values[1]<4?[t.ind,t.diode,t.ic]:values.length===2&&values[1]>=9&&values[1]<=11?[c.p.ref]:[]
+ else flat74(red,black,face)
+ const refs=s.rail?(why?s.rail.refs:[]):values.length===2&&values[1]>=0&&values[1]<4?[t.ind,t.diode,t.ic]:values.length===2&&values[1]>=9&&values[1]<=11?[c.p.ref]:[]
  s.refs=has?refs.filter(r=>Array.from($('stepRefs67')?.options||[]).some(o=>o.value===r)):[]
  const last=values.map((v,j)=>points[j].net+' '+v+' V').join('　→　')
- box.innerHTML='<div class="head68"><b>万用表练习 · '+(why?'复核':(i+1)+'/2 '+(i?'升压输出':'输入供电'))+'</b><small>模拟 · 不接实物</small></div>'+
- '<div class="probe73"><b>红 ＋ '+esc(pos(red))+' '+esc(net)+'</b><b>黑 − '+esc(pos(black))+' GND</b><small>'+esc(c.p.ref)+' 第 '+esc(port)+' 脚同网</small></div>'+
- (has?'':'<small>未取得三维板面，仅列焊盘。</small>')+
+ box.innerHTML='<div class="head68"><b>万用表练习 · '+(why?'复核':(i+1)+'/2 '+(i?(s.rail?'输出支路':'升压输出'):'输入供电'))+'</b><small>模拟 · 不接实物</small></div>'+
+ '<div class="probe73"><b>红 ＋ '+esc(pos(red))+' '+esc(net)+'</b><b>黑 − '+esc(pos(black))+' GND</b><small>'+(s.rail?esc(t.ic+' · '+t.kind+'候选'):esc(c.p.ref)+' 第 '+esc(port)+' 脚同网')+'</small></div>'+
+ (has?'':'<small>二维焊盘定位 · 无已配准 STEP。</small>')+
  (last?'<strong>'+esc(last)+'</strong>':'')+
- '<p>'+esc(why||(i?'输入符合练习设定。比较输出与 10 V 目标，观察是否升压。':'黑线接 COM，红线接 V，选直流电压 V⎓ 自动档或 20 V 档，并联读数。不要用电流孔、电阻或通断档。'))+'</p>'+
+ '<p>'+esc(why||(i?(s.rail?'记录输出与输入的差异，目标电压以当前版资料为准。':'输入符合练习设定。比较输出与 10 V 目标，观察是否升压。'):'黑线接 COM，红线接 V，选直流电压 V⎓ 自动档或高于预期的量程，并联读数。不要用电流孔、电阻或通断档。'))+'</p>'+
  (s.refs.length?'<div class="actions68">断电外观复核 '+s.refs.map((r,j)=>btn('看 '+r,'part73('+j+')')).join('')+btn('测点','show73()')+'</div>':'')+
  (why?'':'<form id="meterForm73"><input aria-label="模拟直流电压" id="volts73" maxlength="18" inputmode="decimal" placeholder="模拟读数 · V 或 mV" required><button class="next68">记录读数</button><small role="alert" id="err73"></small></form>')+
- '<details><summary>表笔与安全边界 · 间距 '+gap.toFixed(2)+' mm</summary><p>仅作模拟。场景假定屏幕应亮、VCC 约 3.3 V、升压目标 10 V，分支阈值仅用于练习。实板需另核板版、额定值、测试点可达性和绝缘条件。请勿直接探触细脚、开关节点或相邻小焊盘，无法可靠固定表笔就停止。断电再改接，异常发热立即停止。</p></details>'+
+ '<details><summary>表笔与安全边界 · 间距 '+gap.toFixed(2)+' mm</summary><p>仅作模拟。'+(s.rail?'未确认额定电压，':'场景假定屏幕应亮、VCC 约 3.3 V、升压目标 10 V，')+'分支阈值仅用于练习。实板需另核板版、额定值、测试点可达性和绝缘条件。请勿直接探触细脚、开关节点或相邻小焊盘，无法可靠固定表笔就停止。断电再改接，异常发热立即停止。</p></details>'+
  '<details '+(why&&s.review?'open':'')+'><summary>助手说明</summary><p>'+esc(c.desc)+'</p></details>'+
  '<div class="actions68">'+btn('退出','end73()')+(values.length?btn('改读数','back73()')+btn('请 AI 复核','review73()','next68'):'')+'</div>'
  box.scrollTop=0
+ if(!why)photo74(s)
  if(!why)$('meterForm73').onsubmit=e=>{
    e.preventDefault()
    if(c!==coach68||s!==c.meter)return
@@ -97,10 +100,12 @@ function back73(){
 function end73(){
  const select=$('stepRefs67')
  if(select)select.value=coach68.p.ref
+ if(!scene66){$('modelLabel66').textContent='二维焊盘';draw();center()}
  coach68.meter=null;exit72()
 }
 function review73(){
  const c=coach68,[a,v]=c.meter.values
+ if(c.meter.rail)return review74(c,c.meter)
  const name=m.materials[0]?.name||'当前板'
  host.ask(name+' 的 '+c.p.ref+' 屏幕不亮，电压排查练习。模拟读数 VCC='+a+'V'+(v==null?'':'，输出='+v+'V')+'。假设应为3.3V和10V。只解释本轮现象与下一项核对，不操作实物。')
 }

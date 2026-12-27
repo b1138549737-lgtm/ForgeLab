@@ -203,8 +203,21 @@
    const candidates=vm.points.filter(p=>p.pads?.length&&(matches(desc,p.ref)||matches(turn.q,p.ref)))
    const requested=vm.points.filter(p=>matches(turn.q,p.ref))
    const meter=child.symptom73?.(turn.q)
+   if(child.diagnosis74?.(turn.q)&&vm.ev&&!/不要定位|只回答/.test(turn.q)){
+     for(const row of vm.board?.routes72?.rails74||[]){
+       if(requested.length&&!requested.some(x=>x.ref===row.ic))continue
+       const btn=el('button',row.ic+' · '+row.kind+(row.points.length?' · 模拟排查':' · 缺少成对焊盘'))
+       btn.disabled=!row.points.length
+       btn.onclick=()=>{
+         if(!child||vm.id!==liveId||vm.pos!==pos||now!==cart.material46?.evidence)return
+         const pt=child.lookup64(row.ic)
+         if(pt){remember69(pt.ref);flow66.close();child.teach68(pt,note,turn.q)}
+       }
+       refs.append(btn)
+     }
+   }
    if(meter&&!requested.length&&vm.ev?.origin66==='live'&&!/显示板|子板|副板|不要定位|只回答/.test(turn.q)){
-     for(const point of vm.points.filter(p=>child.plan73(vm.board.routes72,p.ref)).slice(0,6)){
+     for(const point of vm.points.filter(p=>child.plan73(vm.board?.routes72,p.ref)).slice(0,6)){
        const btn=el('button','模拟排查 · '+point.ref)
        btn.onclick=()=>{
          if(!child||vm.id!==liveId||vm.pos!==pos||now!==cart.material46?.evidence)return
@@ -298,19 +311,19 @@
      }finally{boardBusy66=false}
      return
    }
-   if(action==='read'&&cart.material46?.evidence&&!await origin.confirmSwitch66(name)||!valid())return
+   if(['read','standard74'].includes(action)&&cart.material46?.evidence&&!await origin.confirmSwitch66(name)||!valid())return
    boardBusy66=true
-   const pick=action==='snapshot'
+   const pick=action==='snapshot',standard=action==='standard74'
    const label=pick?'选取本机板图':action==='list'?'查找可见工程':action==='identify'?'核对活动 PCB':'只读获取工程与物料'
    origin.boardWait66(label)
    try{
-     const v=pick?await api.load_snapshot66(id):await api.eda57(id,action,key)
+     const v=standard?await api.standard74(id):pick?await api.load_snapshot66(id):await api.eda57(id,action,key)
      if(!valid()||!origin.document.getElementById('boardDlg66')?.open)return
      if(v.cancel){origin.finishBoards66(false);return}
      if(v.error){origin.boardError66(v.error);return}
-     if(action==='read'){
+     if(action==='read'||standard){
        if(!v.view59?.border||!v.fingerprint57||!v.links57?.length){origin.boardError66('未读到有效板图。先检查活动页和工程权限。');return}
-       v.board66=name;v.origin66='live'
+       v.board66=name;v.origin66=standard?'standard':'live'
        // A new live project must not silently inherit the previous board list.
        if(await activateBoard66([v]))origin.finishBoards66()
        else origin.boardError66('未能保存板图，请检查空间或重试。')
@@ -369,6 +382,6 @@
    if(partOnly&&hits.length===1)return {fp:cart.material46.evidence.fingerprint57,ref:hits[0].ref}
    return hits.length===1?child.evidence69(hits[0]):null
  }
- return {sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+ return {meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

@@ -260,6 +260,8 @@ def prepare(bridge, number, raw):
             if re.search('屏幕不亮|黑屏|不显示|万用表|测点|电压排查',question):
                 net=select(getattr(bridge,'_routes72',{}),ref70,'供电')
                 rules+='这是屏幕异常的纸面分析，只解释本轮现象，本轮模拟读数覆盖以前的读数，没有给出的输出标为未提供。假定值不是读数。不要引用其他轮次的数字。不给带电操作、维修或接线指令。练习假设仅对明确标注的模拟读数有效。输入接近零先核上游。输入正常输出低时核使能、升压支路装配和负载。两路接近练习设定则核排线、复位及初始化。不能断言零件损坏。不得把模拟读数写成实测。'
+            if net and re.search('排查|供电结构|模拟输入|万用表|输出不正常',question) and any(r['ic']==ref70 for r in getattr(bridge,'_routes72',{}).get('rails74',[])):
+                net=None
             if net:
                 context['同板网络核对']=net
                 rules+=('按同板网络核对回答。若有多路供电，分别列出脚号和网络名。用“同网”说明关系，避免使用操作口吻。只用位号和物理脚号，如 U3 的 21 脚，禁止换算 GPIO、猜芯片型号或断言固件行为。先点明接口脚号和对应端点。多电源分开说明，区分同网分支与串联。'
@@ -301,6 +303,21 @@ def prepare(bridge, number, raw):
             if "器件资料核对" in context:
                 rules += "请按器件资料核对当前位号。仅给本步可观察的对照依据，避免给出实际操作指令。"
                 break
+    if not matrix and re.search('排查|万用表|模拟输入|没有输出|供电结构|输出不正常',question):
+        local74=getattr(bridge,'_standard74',())
+        if (local74 and isinstance(target,dict) and local74[:2]==(number,target.get('fp'))):
+            from src.eda.rails74 import brief
+            context['仅标准版PCB推断，无原理图']=brief([r for r in local74[2].get('rails74',[]) if r['ic']==target.get('ref')])
+        if (live and live[0]==number and live[3] and isinstance(target,dict) and target.get('fp')==live[3]):
+            from src.eda.rails74 import brief
+            rows=[r for r in getattr(bridge,'_routes72',{}).get('rails74',[]) if r['ic']==target.get('ref')]
+            if rows:
+                context['稳压候选']=brief(rows)
+                rules+='按稳压候选说明结构，型号和网络仅表明设计意图。若有输出网络名数值线索，必须明确比较本轮模拟输出和该值，说明只是线索；禁止单看降压方向判断合格。升压未升高请核启动、整流、负载，降压未降低请核输入条件与旁路。不要推测标称值、不要复述其他轮读数。'
+    if not matrix and re.search('排查|供电结构|输出不正常|模拟读数|万用表',question):
+        rules+='先读公开标题，标题给出的型号、升压或降压方向仅作线索；不要因正文没重复而遗漏，需区分标题和正文。仅作纸面诊断。严禁提供操作指令，不出现上电、短接、连线、通电、补焊、供电设置等措辞。answer 用一句描述结构与证据强度；action 用名词短语列出核对顺序，例如输入标称值→稳压环节→输出负载；follow 只问一个资料缺口。没有工程时只按作者文字作候选分类，不能给具体测点或要求操作实物。用本轮模拟值替换旧值，不推断器件损坏。'
+    if '稳压候选' in context or '仅标准版PCB推断，无原理图' in context:
+        rules+='本轮只解释模拟电压差异和功能块。替代前述编号格式：三个字段均不要描述脚号、引脚、器件连接路径、箭头或焊盘。物理位置由本机展示。没有模拟读数时只介绍输入、变换、输出负载这三个环节。'
     prompt = rules + "\n" + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     return Request(prompt, question, step, variant, lines, matrix, tuple(t["上一条建议"] for t in history), tuple(t["步骤"] for t in history), len(files) if matrix else 0, trace)
 
@@ -496,6 +513,16 @@ def exchange(bridge, number, raw, preview):
                        (f"第 {where} 页含引脚说明，请对照具体封装列。" if where else "未定位到引脚说明页。"),
                        action="先核对实物封装和手册图的观察方向。",follow="料袋标注的完整型号是什么？",citation='')
 
+    if ('"稳压候选":' in req.prompt or '"仅标准版PCB推断，无原理图":' in req.prompt) and reply['kind']!='local':
+        evidence74=json.loads(req.prompt.split('\n',1)[1])
+        rails=evidence74.get('稳压候选') or evidence74.get('仅标准版PCB推断，无原理图') or []
+        from src.eda.rails74 import guard_reply
+        reply=guard_reply(rails,reply)
+        reading=re.search(r'模拟输入=[0-9.]+V，输出=(\d+(?:[.]\d+)?)V',req.question)
+        if len(rails)==1 and reading:
+            target=rails[0].get('输出网络名数值线索V')
+            if target and abs(float(reading[1])-target)>target*.1:
+                reply['action']=f'本机核对 · 模拟输出 {reading[1]} V，与板上网络名提示的 {target:g} V 有明显差异。先核对版本和目标值，再看负载与稳压环节。'
     if req.trace:
         if reply["kind"]=="local":
             reply.update(action=req.trace["action"], follow=req.trace["follow"])

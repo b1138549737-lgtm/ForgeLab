@@ -386,6 +386,21 @@ class Bridge:
         self._sheet70=(live,ref,model,result)
         return result
 
+    def meter74(self,number,fingerprint,data):
+        def valid():
+            src = getattr(self,'_live67',None)
+            return (number==self.state.get('id') and fingerprint and not self.state.get('busy') and
+                    ((src and src[0]==number and src[3]==fingerprint) or getattr(self,'_standard74',())[:2]==(number,fingerprint)))
+        if not valid():
+            return dict(error='请重读本次专业版 PCB。')
+        try:
+            from src.providers.meter74 import photo
+            ans = photo(data)
+            if valid():return ans
+        except Exception:
+            pass
+        return dict(error='识读未完成，请手动输入。')
+
     def step67(self,number,fingerprint):
         import base64
         from src.eda import bridge57
@@ -450,6 +465,22 @@ class Bridge:
             if target(url.strip())==page.url:return dict(page.progress66)
         except Exception:pass
         return {}
+
+    def standard74(self,number):
+        import webview
+        from src.eda.standard63 import combine
+        from src.providers.board47 import read_local_bytes
+        if self.state.get('id')!=number:return dict(error='工程已切换')
+        paths=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=False,file_types=('PCB JSON (*.json)',))
+        if not paths:return dict(cancel=True)
+        try:
+            p=Path(paths[0])
+            result=combine([(p.name,read_local_bytes(p))],allow_single=True)
+            if self.state.get('id')==number:
+                self._standard74=(number,result['fingerprint57'],result['view59'].get('routes72',{}))
+                return result
+        except Exception:pass
+        return dict(error='请从标准版 PCB 页导出源文件 JSON。')
 
     def board47(self,number):
         import webview
@@ -1502,7 +1533,7 @@ def launch(proof=None):
                 template=(here/file).read_text('utf8')
                 insert=template.rfind('<script>')
                 template=template[:insert]+'<style>'+(here/'theme66.css').read_text('utf8')+'</style>'+template[insert:]
-                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','route72.js','meter73.js','stages66.js'] if key=='GUIDE64' else [])
+                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','route72.js','meter73.js','diagnose74.js','stages66.js'] if key=='GUIDE64' else [])
                 addons='\n'.join((here/js).read_text('utf8') for js in scripts)
                 addons=addons.replace((here/'model67.js').read_text('utf8').split('// VIEW67')[0],'')
                 template=template.replace('host.loaded(window,',addons+'\nhost.loaded(window,')

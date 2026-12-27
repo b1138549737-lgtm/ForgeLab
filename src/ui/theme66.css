@@ -234,3 +234,9 @@ body.present66 .solderLine66 button{font-size:14px!important}
 #meterForm73 input{flex:1;width:120px;color:#102239;background:white;border:0;border-radius:7px;padding:7px 10px}
 #meterForm73 button{background:#86e6d1;color:#123439;border:0;border-radius:7px;padding:7px 13px;cursor:pointer}
 #meterForm73 small{color:#ffc7bf}
+
+.photo74{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:2px 0 7px}
+.photo74 label,.photo74 button{display:inline-flex;border:1px solid #526985;background:#21344b;color:#dbf5ff;border-radius:8px;padding:5px 10px;cursor:pointer;font:13px inherit}
+.photo74 [hidden]{display:none}
+.photo74 img{width:auto;max-width:98%;max-height:155px;border-radius:7px}
+.photo74 button:disabled{opacity:.55}
