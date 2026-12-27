@@ -65,7 +65,8 @@ def collect(board, view):
             continue
         nets[name]['areas'].append([obj['layerId'],poly])
     nets={n:r for n,r in nets.items() if 1<len(r['ends'])<=150}
-    result=dict(nets=nets,boost=boost(parts,nets),anchors=len(aligned))
+    from .rails74 import classify
+    result=dict(nets=nets,boost=boost(parts,nets),anchors=len(aligned),rails74=classify(parts,nets))
     return result if len(json.dumps(result,allow_nan=False))<470000 else {}
 
 
