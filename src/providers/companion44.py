@@ -257,6 +257,9 @@ def prepare(bridge, number, raw):
             ref70=target['ref']
             from src.eda.routes72 import select
             net=select(getattr(bridge,'_routes72',{}),ref70,question)
+            if re.search('屏幕不亮|黑屏|不显示|万用表|测点|电压排查',question):
+                net=select(getattr(bridge,'_routes72',{}),ref70,'供电')
+                rules+='这是屏幕异常的纸面分析，只解释本轮现象，本轮模拟读数覆盖以前的读数，没有给出的输出标为未提供。假定值不是读数。不要引用其他轮次的数字。不给带电操作、维修或接线指令。练习假设仅对明确标注的模拟读数有效。输入接近零先核上游。输入正常输出低时核使能、升压支路装配和负载。两路接近练习设定则核排线、复位及初始化。不能断言零件损坏。不得把模拟读数写成实测。'
             if net:
                 context['同板网络核对']=net
                 rules+=('按同板网络核对回答。若有多路供电，分别列出脚号和网络名。用“同网”说明关系，避免使用操作口吻。只用位号和物理脚号，如 U3 的 21 脚，禁止换算 GPIO、猜芯片型号或断言固件行为。先点明接口脚号和对应端点。多电源分开说明，区分同网分支与串联。'
