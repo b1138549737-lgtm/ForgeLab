@@ -198,6 +198,26 @@
    if(!turn||legacy||screen!=='guide'||!child||!$('qa').open||!data.groups)return
    const vm=status(),reply=turn.reply,desc=[reply.answer,reply.action,reply.follow].filter(x=>typeof x==='string').join(' ')
    if(!vm.board||!desc)return
+   if(reply.agent82){
+     const a=reply.agent82,ev=vm.ev
+     if(turn.rev!==revision80(cart)||ev?.board66!==a.board||!child.lookup64(a.ref))return
+     const valid=()=>child&&liveId===vm.id&&vm.pos===pos&&vm.tag===publicTag&&ev===cart.material46?.evidence&&
+       turn.rev===revision80(cart)&&$('qa').open&&!chatBusy
+     const locate=()=>{
+       if(!valid())return
+       flow66.close()
+       if(child.agentPin82(a))$('qa').close()
+       else child.toast('板图已变化，请重新核对位号')
+     }
+     const show=el('button','定位 '+a.ref+' · 1 号焊盘')
+     show.onclick=locate
+     const jump=el('button',a.action==='purchase'?'查看采购清单':'查看装配步骤')
+     jump.onclick=()=>{if(valid()){$('qa').close();goStep(a.action==='purchase'?3:4)}}
+     refs.append(show,jump)
+     if(live&&!look.staychat&&a.action==='locate'&&/定位|高亮|带我看|放大/.test(turn.q)&&
+          !/不|别|只回答/.test(turn.q))requestAnimationFrame(locate)
+     return
+   }
    const matches=(text,ref)=>new RegExp('(?:^|[^A-Z0-9_])'+ref.replace(/[.*+?^$()|[\]\\]/g,'\\$&')+'(?![A-Z0-9_])','i').test(text)
    // A rejected answer contributes no technical instructions. A unique user
    // reference can still open the board for local inspection.

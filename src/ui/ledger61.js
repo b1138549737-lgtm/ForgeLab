@@ -143,6 +143,12 @@ function sheet61(host,ev,rows,cart,extras,card,intent){
 function key80(ev){
  return ev?.board66&&ev.fingerprint57?JSON.stringify([ev.board66,ev.fingerprint57]):null
 }
+function memory82(cart){
+ const ev=cart.material46?.evidence,mem=cart.agent82
+ if(!mem||!key80(ev)||mem.board!==ev.board66||mem.fp!==ev.fingerprint57||
+    mem.project!==(cart.revision?.n||0)||mem.extra!==(cart.extraRev44||0))return null
+ return mem
+}
 function revision80(cart){
  const base=cart.extraRev44?(cart.revision?.n||0)+'/'+cart.extraRev44:cart.revision?.n||0
  return cart.rev46?base+'#'+cart.rev46:base
@@ -152,7 +158,7 @@ function family80(cart,boards){
 }
 function supplement80(cart,updated){
  const old=cart.material46||{}
- for(const k of ['choice59','decisions60','confirm61','tick66','lesson45'])delete cart[k]
+ for(const k of ['choice59','decisions60','confirm61','tick66','lesson45','agent82'])delete cart[k]
  if(old.evidence!==updated.evidence){
    delete cart.bank66
    delete cart.boardStates80
@@ -164,7 +170,7 @@ function change80(cart,boards,url){
  const old=cart.material46||{},active=old.evidence,from=key80(active),to=key80(boards[0])
  const before=family80(cart,[active,...cart.bank66||[]]),after=family80(cart,boards)
  const cache={...cart.boardStates80}
- const fields=['choice59','decisions60','confirm61','tick66']
+ const fields=['choice59','decisions60','confirm61','tick66','agent82']
  if(from){
    const lesson=cart.lesson45
    cache[from]={note:old.note,vision:old.vision,stamp:before,
