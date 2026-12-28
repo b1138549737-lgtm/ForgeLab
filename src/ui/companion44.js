@@ -238,6 +238,7 @@
       const more=el('details','')
       more.append(el('summary','查看核对依据'))
       if(info.calls?.length)more.append(el('p','这次查了：'+[...new Set(info.calls)].join('、')))
+      if(info.public100)bubble.append(el('p','公开补查 · '+info.public100['状态']))
       if(info.fact)more.append(el('p',info.fact))
       if(info.gaps?.length)more.append(el('p',info.gaps.join(' / ')))
       if(info.fact||info.calls?.length||info.gaps?.length)bubble.append(more)
@@ -411,7 +412,7 @@
     const d=el('dialog','','confirm44');d.id='confirm44'
     const area=el('textarea','');area.readOnly=true;area.value=prompt
     area.setAttribute('aria-label','将发送至 '+aiName()+' 的完整文字')
-    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','查询预览内的资料摘要和用户勾选进度，不发送本地备注，最多 6 次模型请求。不会勾选进度、下单或写入设备。'))
+    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','查询预览内的资料摘要和用户勾选进度，不发送本地备注，最多 8 次模型请求。可定位本页内容。若预览含公开补查，可读当前公开页与最多两个源码附件，新增内容只反馈状态和计数。不会勾选进度、下单或写入设备。'))
     if(prompt.startsWith('你是只读复刻助手'))d.append(el('p','工程助手仅查询当前位号。最多 7 次模型请求，包含纠错。明确请求定位时会打开板图，不写入 EDA。'))
     d.append(el('h2','确认本轮对话'),el('p','发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)),area,
       control('返回修改',()=>d.close('cancel')),control('确认发送',()=>d.close('send'),'primary'))
@@ -434,6 +435,7 @@
       request.plan83=true
       request.tree84=true
       request.progress98=progress98(cart,q,request.history)
+      request.workspace100=window.studio64?.targets100?.()
       request.branches84=branches84(cart).map(({board,done})=>({board,done}))
       request.library84=materials84(cart)
       request.followPlan83=cart.plan83?.rev===revision()&&cart.plan83.done===verified

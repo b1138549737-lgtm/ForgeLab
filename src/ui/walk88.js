@@ -444,3 +444,46 @@ function expand93(button){
  dialog.querySelector('.row66').append(link)
  document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal()
 }
+
+// Local targets only. The model never supplies selectors, URLs or executable actions.
+function targets100(){
+ const root=$('content')
+ const selected=root.querySelector('.result90 input[value="异常"]:checked')
+ const byPage=[
+  {version:root.querySelector('.hero88 + .row88')},
+  {board:b&&$('dock'),boards:root.querySelector('.main88 .row88')},
+  {fab:root.querySelector('.path92')},
+  {stock:root.querySelector('.bar89')},
+  {joints:root.querySelector('.joints88[open] summary')||root.querySelector('.joint88')},
+  {program:root.querySelector('.program95')},
+  {issue:selected?.closest('.row88'),checks:root.querySelector('.result90')}
+ ]
+ const map=byPage[m.pos]||{}
+ if(b&&[3,4].includes(m.pos)&&m.ev?.board66)map.pin=$('dock')
+ return Object.fromEntries(Object.entries(map).filter(([,v])=>v))
+}
+function display100(job){
+ const targets=targets100()
+ if(!Object.hasOwn(targets,job.target))return false
+ const target=targets[job.target]
+ if(!target?.isConnected)return false
+ if(job.target==='pin'){
+   if(job.board!==m.ev?.board66)return false
+   const p=lookup64(job.ref)
+   if(!p||!side66(p))return false
+   showing100=true
+   try{pick(p)}finally{showing100=false}
+   return !$('dock').hidden&&part===p
+ }
+ if(job.target==='board'){
+   showing100=true
+   try{dock(true)}finally{showing100=false}
+   return !$('dock').hidden
+ }
+ if(!target.getClientRects().length)return false
+ const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+ target.scrollIntoView({behavior:motion?'smooth':'instant',block:'center'})
+ target.animate([{outline:'3px solid #4468ff',outlineOffset:'4px'},
+   {outline:'3px solid transparent',outlineOffset:'7px'}],{duration:motion?2600:1300})
+ return true
+}

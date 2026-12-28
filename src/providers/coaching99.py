@@ -99,7 +99,19 @@ def align(plan, state, reads, hits):
         cite, author = author, ''
     if cite in hits and cite not in stages and (not author or author == cite):
         author, cite = cite, ''
-    return plan.model_copy(update=dict(cite=cite, author_id=author, evidence=evidence))
+    fields = {}
+    for key in ('reason','move','observe'):
+        value = getattr(plan, key)
+        for code in re.findall(r'P\d+-\d+', value):
+            if code in stages and (not cite or cite == code):
+                cite = code
+            elif code in hits and (not author or author == code):
+                author = code
+            else:
+                continue
+            value = re.sub(r'[（\[(【]?' + re.escape(code) + r'(?!\d)[）\])】]?', '', value)
+        fields[key] = value
+    return plan.model_copy(update=dict(cite=cite, author_id=author, evidence=evidence, **fields))
 
 
 def check(plan, state, reads, hits):
@@ -161,7 +173,7 @@ def check(plan, state, reads, hits):
         elif kind in state['查询范围']:
             evidence.extend(v for k,v in state['查询范围'][kind].items() if not k.startswith('P'))
     source = json.dumps(evidence, ensure_ascii=False).casefold()
-    for ref in re.findall(r'(?<![a-zA-Z0-9])(?:U|R|C|D|J|LED|Q|FPC|CN|SW|TP)\d+(?![a-zA-Z0-9])', text):
+    for ref in re.findall(r'(?<![a-zA-Z0-9-])(?:U|R|C|D|J|LED|Q|FPC|CN|SW|TP)\d+(?![a-zA-Z0-9])', text):
         if not re.search(r'(?<![a-z0-9])'+ref.casefold()+r'(?![a-z0-9])', source):
             return '未查到 '+ref+'，请删除未查到的示例位号，改用当前器件或请对方描述丝印。'
     for item in re.findall(r'(?<![a-zA-Z0-9])V\d+(?:\.\d+)*', text, re.I):

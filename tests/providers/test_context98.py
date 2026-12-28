@@ -73,6 +73,8 @@ class ContextTests(unittest.TestCase):
             self.skipTest("optional agent dependencies")
         state = planner.preview(self.req, self.raw)[1]
         rounds = []
+        state['工作区'] = {'pin':'定位 J1'}
+        state['定位目标'] = {'board':'main','ref':'J1'}
 
         def model(messages, info):
             rounds.append(len(messages))
@@ -81,6 +83,7 @@ class ContextTests(unittest.TestCase):
                     ToolCallPart('inspect_stage', {'area':'board'}),
                     ToolCallPart('inspect_stage', {'area':'bom'}),
                     ToolCallPart('inspect_progress', {}),
+                    ToolCallPart('focus_workspace', {'target':'pin'}),
                     ToolCallPart('read_material', {'kind':'attachments'})])
             if len(rounds) == 3:
                 self.assertIn('compare_reference', str(messages[-1]))
@@ -99,3 +102,4 @@ class ContextTests(unittest.TestCase):
         self.assertIn('分开', reply['action'])
         self.assertEqual(len(reply['plan83']['errors']), 1)
         self.assertEqual(len(rounds), 4)
+        self.assertEqual(reply['plan83']['focus100']['ref'], 'J1')

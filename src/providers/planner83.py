@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from . import context98, coaching99
+from . import context98, coaching99, workspace100
 from .library84 import KINDS, NAMES, MILESTONES, MISSING, sources, safe, tree
 
 Area = Literal['project', 'board', 'fab', 'bom', 'assembly', 'firmware', 'test']
@@ -181,6 +181,7 @@ def preview(req, raw, project=None):
                     for row in rows:
                         if row['板名'] == card['当前板']:
                             card['当前器件'] = dict(row, 位号=selected)
+            workspace100.describe(state, req.step, raw.get('workspace100'))
             if card['验收异常数'] and req.step==6 and not ref and choices==['test']:
                 routes['test']=['firmware','assembly']
         if state['资料工具']['schematic']!=[MISSING[2]] and not ready:
@@ -202,7 +203,7 @@ def preview(req, raw, project=None):
                 if a not in choices:
                     choices.append(a)
                     routes[a]=links[a]
-        return RULES + (COACH_RULES if card else TREE_RULES) + '\n' + json.dumps(state,ensure_ascii=False), state
+        return RULES + (COACH_RULES if card else TREE_RULES) + (workspace100.RULES if '工作区' in state else '') + '\n' + json.dumps(state,ensure_ascii=False), state
     return RULES + '\n' + json.dumps(state,ensure_ascii=False), state
 
 
@@ -341,7 +342,7 @@ def render(plan, state, calls, errors, usage):
         if k=='test' and state['已确认步数']==7:continue
         gaps.append(needs[k])
     meta = dict(focus=focus, gaps=gaps[:3], step=AREAS.index(area), after=after, title=LABEL[area],
-                next=LABEL.get(plan.then,'记录结果'), calls=[(LABEL|NAMES|{'progress':'当前进度','compare':'同位号对照','author':'作者正文'})[k] for k in calls], errors=errors,
+                next=LABEL.get(plan.then,'记录结果'), calls=[(LABEL|NAMES|{'progress':'当前进度','compare':'同位号对照','author':'作者正文','focus':'工作区定位','public':'公开附件补查'})[k] for k in calls], errors=errors,
                 requests=usage.requests, done=state['已确认步数'])
     if '资料工具' in state:
         accessed={k:state['资料工具'][k] for k in dict.fromkeys(calls) if k in KINDS}
@@ -382,7 +383,7 @@ def render(plan, state, calls, errors, usage):
                            citation=quote, plan83=meta), tokens=usage.total_tokens)
 
 
-async def run(state):
+async def run(state, lookup=None):
     from pydantic_ai import Agent, ToolOutput, ModelRetry
     from pydantic_ai.usage import UsageLimits
     from .agent82 import official_model
@@ -430,10 +431,44 @@ async def run(state):
                 hits.update(rows)
                 return json.dumps(rows, ensure_ascii=False)
 
+        selection = {}
+        public = {}
+        if state.get('工作区'):
+            @agent.tool_plain
+            def focus_workspace(target: str) -> str:
+                "选择工作区列出的一项，只安排定位，不能传入脚本、位号或网址。"
+                if target not in state['工作区']:
+                    raise ModelRetry('仅可选择 '+str(list(state['工作区'])))
+                selection.update(target=target, label=state['工作区'][target])
+                calls.append('focus')
+                return '已安排，回答通过后才显示。'+selection['label']
+
+        if lookup and state.get('公开补查'):
+            lock = asyncio.Lock()
+
+            @agent.tool_plain
+            async def check_public() -> str:
+                "只读当前项目公开源码地址和附件线索，同一轮只查一次。"
+                async with lock:
+                    if not public:
+                        try:
+                            public.update(await asyncio.to_thread(lookup))
+                        except Exception:
+                            public['状态'] = '公开附件读取失败'
+                        calls.append('public')
+                return json.dumps(public, ensure_ascii=False)
+
         @agent.output_validator
         def check(plan: Plan) -> Plan:
             if isinstance(plan, CoachPlan):
                 plan = coaching99.align(plan, state, calls, hits)
+            if lookup and state.get('公开补查') and not public:
+                errors.append('还需补查公开源码')
+                raise ModelRetry('请先调用 check_public，再按实际返回的状态给出下一步。')
+            options = state.get('工作区', {})
+            if options and not selection:
+                errors.append('未选择工作区入口')
+                raise ModelRetry('请调用 focus_workspace 选择本页已有的入口：'+str(options))
             reason = validate(plan, state, set(calls), hits)
             if reason:
                 errors.append(reason)
@@ -441,15 +476,26 @@ async def run(state):
             return plan
 
         brief = {k:v for k,v in state.items() if k not in ('查询范围','资料工具','现场进度','位号资料','作者索引')}
-        result = await agent.run(RULES+(COACH_RULES if coach else TREE_RULES if expanded else '')+'\n'+json.dumps(brief,ensure_ascii=False),
+        instructions = RULES + (COACH_RULES if coach else TREE_RULES if expanded else '')
+        if '工作区' in state:
+            instructions += workspace100.RULES
+        result = await agent.run(instructions+'\n'+json.dumps(brief,ensure_ascii=False),
                                  usage_limits=UsageLimits(request_limit=8 if coach else 6,tool_calls_limit=20 if expanded else 10))
-        return render(result.output, state, calls, errors, result.usage)
+        response = render(result.output, state, calls, errors, result.usage)
+        meta = response['reply']['plan83']
+        if selection:
+            if selection['target'] == 'pin':
+                selection.update(state['定位目标'])
+            meta['focus100'] = selection
+        if public:
+            meta['public100'] = public
+        return response
 
 
-def execute(state):
+def execute(state, lookup=None):
     from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
     async def bounded():
-        return await asyncio.wait_for(run(state), 90)
+        return await asyncio.wait_for(run(state, lookup), 90)
     try:
         return asyncio.run(bounded())
     except (TimeoutError, UnexpectedModelBehavior, UsageLimitExceeded):

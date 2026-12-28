@@ -203,6 +203,22 @@
      const plan=reply.plan83
      if(turn.rev!==revision80(cart)||plan.done!==verified||!vm.plan83)return
      child?.assist90?.()
+     const focus=plan.focus100
+     if(focus&&turn.step===pos&&child.display100){
+       const screen100=child, stamp=cart.serial84
+       const view=el('button',focus.label)
+       const show=()=>{
+         if(screen100!==child||vm.id!==liveId||pos!==turn.step||stamp!==cart.serial84||
+           vm.plan83!==cart.plan83||turn.rev!==revision80(cart)||plan.done!==verified||
+           !$('qa').open||chatBusy||switching||boardBusy66)return
+         if(!child.display100(focus))view.textContent='页面已变化，请重新核对'
+         else view.textContent='再次查看 · '+focus.label
+       }
+       view.onclick=show
+       refs.append(view)
+       if(live&&!look.staychat)requestAnimationFrame(show)
+       if(plan.step===pos)return
+     }
      const jump=el('button','查看第 '+(plan.step+1)+' 步 · '+plan.title)
      jump.onclick=()=>{
        if(vm.id!==liveId||turn.rev!==revision80(cart)||plan.done!==verified||chatBusy||vm.plan83!==cart.plan83)return
@@ -471,7 +487,7 @@
    if(!cart.files84?.manuals?.length&&(cart.files84?.boards?.length||cart.material46?.evidence))await acquire84('sheets')
    if(owner===cart&&id===liveId)ask('请查阅全部资料，按当前进度规划项目任务树')
  }
- return {stock89:(ev,i,on)=>{
+ return {targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
     if(!ev||ev!==cart.material46?.evidence||!ev.groups61?.[i])return false
     cart.stock89??={}
     const key=stockKey89(ev,ev.groups61[i])

@@ -195,3 +195,12 @@ npm.cmd install --prefix .forgelab-build/cad67 --ignore-scripts --no-audit --no-
 遇到问题时，请附上**公开项目链接、板版、所在步骤、预期与实际结果**，并注明使用标准版还是专业版。请先移除截图中的账号和私人路径。
 
 仓库提供源代码与离线案例。第三方工程、作者图片、固件和本机实测数据库未随仓库分发，依赖这些资料的测试需另备输入。引用的项目资料请遵守原作者的授权条件。
+
+## Star 增长趋势
+
+<a href="https://www.star-history.com/#b1138549737-lgtm/ForgeLab&amp;Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=b1138549737-lgtm/ForgeLab&amp;type=Date&amp;theme=dark">
+    <img src="https://api.star-history.com/svg?repos=b1138549737-lgtm/ForgeLab&amp;type=Date&amp;theme=light" alt="ForgeLab 的 GitHub Star 数量随时间变化" width="100%">
+  </picture>
+</a>

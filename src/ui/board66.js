@@ -84,10 +84,11 @@ function fromSearch66(){
  if(p)pick(p)
  else toast('当前板未找到唯一的 '+value.slice(0,26)+'，请检查位号与板名。')
 }
+let showing100=false
 function dock(on,byHand=true,preserve=false){
- if(byHand)manual=on
+ if(byHand&&!showing100)manual=on
  if(on&&!b){toast('先在「工程核对」关联板图，再定位焊盘。');if(byHand&&m.pos!==1)host.next(1);on=false}
- if(on)host.closeChat()
+ if(on&&(!showing100||innerWidth<1400))host.closeChat()
  $('dock').hidden=!on; if(typeof assist90==='function')assist90();$('pin').textContent=on?'收起板图':'查看 PCB'
  if(!on){hideCoach68();halt66();close3D66();return}
  $('bname').textContent=m.materials[0]?.name||m.name
