@@ -237,9 +237,10 @@
       const info=a.plan83
       const more=el('details','')
       more.append(el('summary','查看核对依据'))
+      if(info.calls?.length)more.append(el('p','这次查了：'+[...new Set(info.calls)].join('、')))
       if(info.fact)more.append(el('p',info.fact))
       if(info.gaps?.length)more.append(el('p',info.gaps.join(' / ')))
-      if(info.fact||info.gaps?.length)bubble.append(more)
+      if(info.fact||info.calls?.length||info.gaps?.length)bubble.append(more)
     }
     if(a.citation){
       const d=el('details','')
@@ -432,6 +433,7 @@
       request.agent82=true
       request.plan83=true
       request.tree84=true
+      request.progress98=progress98(cart,q,request.history)
       request.branches84=branches84(cart).map(({board,done})=>({board,done}))
       request.library84=materials84(cart)
       request.followPlan83=cart.plan83?.rev===revision()&&cart.plan83.done===verified

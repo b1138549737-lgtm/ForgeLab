@@ -165,7 +165,7 @@ function mark89(input){
 function purchase66(){
  const groups=m.ev?.groups61||[]
  const tools=tool('采购与选配','details','blue')+tool('补充物料','supply')
- if(m.ev?.tag87&&groups.length)return box(esc(m.ev.board66)+' · '+groups.length+' 组 BOM',sourceBom87(groups)+
+ if(groups.length&&(m.ev?.tag87||m.ev?.fingerprint57))return box(esc(m.ev.board66)+' · '+groups.length+' 组 BOM',sourceBom87(groups)+
   (m.purchase79?'<details><summary>按装配条件估算采购量</summary>'+orders79(m.purchase79)+'</details>':'')+tools)
  if(m.purchase79)return box(esc(m.ev.board66)+' · '+groups.length+' 组 BOM',orders79(m.purchase79)+tools)
  const hint=groups.length?'当前板使用单独的装配方案，请到采购与选配核对用量。':'当前没有关联的分组 BOM，先核对作者用料，不能只按焊盘数量购买。'

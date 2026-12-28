@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from . import context98
 from .library84 import KINDS, NAMES, MILESTONES, MISSING, sources, safe, tree
 
 Area = Literal['project', 'board', 'fab', 'bom', 'assembly', 'firmware', 'test']
@@ -99,14 +100,18 @@ def inventory(req, raw):
 
 
 def preview(req, raw, project=None):
-    if (req.matrix or req.trace or not raw.get('plan83') or raw.get('vendor','deepseek') != 'deepseek'
-            or not (INTENT.search(req.question) or (raw.get('followPlan83') and re.search('还是|找不到|缺少|看不清|没有|不确定|漏了|没找到|买错|卡住',req.question))) or re.search('冒烟|过热|烫手|短路|黑屏|不亮|烧焦|异味|漏电|测量|电压', req.question)):
+    if req.matrix or req.trace or not raw.get('plan83') or raw.get('vendor','deepseek') != 'deepseek':
+        return
+    enhanced = raw.get('tree84') and isinstance(raw.get('progress98'), dict)
+    payload = json.loads(req.prompt.split('\n', 1)[1])
+    history = payload.get('历史对话（不作工程证明）', [])[-6 if enhanced else -3:]
+    ref = context98.reference(req.question, history) if enhanced else ''
+    if (not (ref or INTENT.search(req.question) or (raw.get('followPlan83') and re.search('还是|找不到|缺少|看不清|没有|不确定|漏了|没找到|买错|卡住',req.question))) or re.search('冒烟|过热|烫手|短路|黑屏|不亮|烧焦|异味|漏电|测量|电压', req.question)):
         return
     table, ready = inventory(req, raw)
     entries = ((project or {}).get('firmware') or {}).get('entries') or []
     table['firmware']['附件'] = (f'当前有 {len(entries)} 条程序线索，需核对版本' if entries
                                   else '导入时未识别到程序文件，不代表作者没有提供')
-    history = json.loads(req.prompt.split('\n', 1)[1]).get('历史对话（不作工程证明）', [])[-3:]
     choices = priorities(req.question, req.step, raw['done'], ready)
     if re.search('说不清|不懂|还是|找不到|没找到|不确定|卡在|看不清|没有|缺少|漏了|无法',req.question) and len(choices)==1:
         if choices[0]==AREAS[req.step] and req.step>0:
@@ -122,10 +127,13 @@ def preview(req, raw, project=None):
         links['bom']=['board']
     if re.search('缺料|缺件|买错|没买|漏买',req.question):
         choices=['bom']
-    if re.search('没找到|缺少|不确定|无法|卡在|没有|没法|不清楚|看不清',req.question):
+    if re.search('找不到|没找到|缺少|不确定|无法|卡在|没有|没法|不清楚|看不清',req.question):
         links['firmware']=['project']
         links['assembly']=['bom','board']
         links['test']=['firmware']
+    if ref:
+        choices=['bom']
+        links['bom']=['board','assembly']
     routes={k:links[k] for k in choices}
     state = {'问题':req.question, '当前页':AREAS[req.step], '已确认步数':raw['done'],
              '同版近期对话':history, '首步可选':choices, '关联范围':routes, '领域':LABEL, '查询范围':table}
@@ -136,16 +144,29 @@ def preview(req, raw, project=None):
             board=safe(item.get('board',''),48)
             if board and board not in [b['板名'] for b in branches]:
                 branches.append({'板名':board,'用户记录':[k for k in MILESTONES if k in item.get('done',[])]})
-        state['工程分支']=branches
+        state['工程分支']=[b for b in branches if b['板名']!='待关联工程']
+        branches=state['工程分支']
+        card=context98.clean_card(raw,ready)
+        if card:
+            state['现场进度']=card
+            state['项目']=safe(payload.get('公开标题',''),110)
+            if ref:
+                state['核对位号']=ref
+                state['位号资料']=context98.matches(raw,branches,ref)
+            if card['验收异常数'] and req.step==6 and not ref and choices==['test']:
+                routes['test']=['firmware','assembly']
         if state['资料工具']['schematic']!=[MISSING[2]] and not ready:
             table['board']['工程']='已取得部分工程端点，仍需关联可定位 PCB 并确认版号'
         required=['attachments','source'] if 'firmware' in choices else ['schematic','manuals']
         if re.search('任务树|全部资料|全面',req.question):
             required=list(KINDS)
+        if card and not re.search('任务树|全部资料|全面',req.question):
+            # The agent chooses relevant additional sources; do not require missing manuals on every turn.
+            required=[]
         state['必查']=required
         if any(v!=MISSING[3] for v in state['资料工具']['source']):
             table['firmware']['附件']='发现静态源码线索，尚未验证构建和适用板号'
-        if branches and not re.search('固件|烧录|卡在|缺少|无法|找不到|验收|缺料|焊接|采购|没找到',req.question):
+        if branches and not ref and not card and not re.search('固件|烧录|卡在|缺少|无法|找不到|验收|缺料|焊接|采购|没找到',req.question):
             # Confirmed, board-specific milestones can reveal earlier unfinished dependencies.
             pending=[i for i,k in enumerate(MILESTONES) if any(k not in b['用户记录'] for b in branches)]
             if pending:
@@ -153,7 +174,7 @@ def preview(req, raw, project=None):
                 if a not in choices:
                     choices.append(a)
                     routes[a]=links[a]
-        return RULES + TREE_RULES + '\n' + json.dumps(state,ensure_ascii=False), state
+        return RULES + TREE_RULES + (context98.RULE if card else '') + '\n' + json.dumps(state,ensure_ascii=False), state
     return RULES + '\n' + json.dumps(state,ensure_ascii=False), state
 
 
@@ -169,10 +190,16 @@ class BranchPlan(Plan):
 
 def validate(plan, state, reads):
     if '资料工具' in state:
+        if '现场进度' in state and 'progress' not in reads:
+            return '请先调用 inspect_progress 获取现场进度。'
+        if state.get('核对位号') and 'compare' not in reads:
+            return '请调用 compare_reference 核对目标位号。'
         missing=set(state['必查'])-reads
         if missing:
             return '先用 read_material 查 '+','.join(sorted(missing))
         ids={k+str(i+1) for k,rows in state['资料工具'].items() if k in reads for i in range(len(rows))}
+        if not ids:
+            return '请自行选择最相关的一类 read_material 查询。'
         if plan.evidence not in ids:
             return '必须用已查询的资料编号，例如 '+sorted(ids)[0]
         boards=state['工程分支']
@@ -180,7 +207,7 @@ def validate(plan, state, reads):
             item=state['资料工具']['schematic'][int(plan.evidence[9:])-1]
             if item!=MISSING[2] and not item.startswith(plan.branch+' · '):
                 return '该端点与目标板名不一致，请换本板编号。'
-        if boards and plan.area not in ('project','test') and any(b['用户记录'] for b in boards):
+        if boards and not state.get('核对位号') and plan.area not in ('project','test') and any(b['用户记录'] for b in boards):
             stage=MILESTONES[AREAS.index(plan.area)-1]
             unfinished=[b['板名'] for b in boards if stage not in b['用户记录']]
             if unfinished and plan.branch not in unfinished:
@@ -210,11 +237,16 @@ def render(plan, state, calls, errors, usage):
         action = '请补同版 BOM 或关联 PCB，先把板外配件单列，暂缓下单。'
     if area == 'assembly' and '缺' in lines['定位']:
         action = '请先补目标板 PCB 与对应器件规格书。没有焊盘依据时暂停焊接。'
-    if area=='project' and any(re.search('不再|旧版|停止维护',v) for v in state['查询范围']['board'].values()):
+    versions = [(k,v) for k,v in state['查询范围']['board'].items() if k.startswith('P') and re.search('不再|旧版|停止维护',v)]
+    if area=='project' and versions:
         action='作者提到了版本变更。先确认要复刻的版本，让 PCB、BOM 和程序使用同一版资料。'
     if area == 'firmware' and not plan.cite:
         action = '先向作者索取是否需要烧录的说明、适用板号和对应下载入口。'
     quote = (plan.cite + ' · ' + lines[plan.cite]) if plan.cite else ''
+    if area == 'project' and versions:
+        quote = ' · '.join(versions[0])
+    if state.get('核对位号'):
+        quote = ''
     reason = ' · '.join(facts) or ('有作者资料可对照' if quote else '缺少作者直接说明')
     if area=='firmware' and plan.then=='project':
         action='回到作者的附件与发布说明寻找源码或固件。若无对应版本，请向作者索取板号与程序的配套说明。'
@@ -238,13 +270,15 @@ def render(plan, state, calls, errors, usage):
     focus=plan.focus
     if (area=='board' and '可查' not in lines['工程']) or (area=='bom' and '缺' in lines['物料']):
         focus='collect'
+    if area=='project' and versions:
+        focus='compare'
     if focus=='clarify':
         action=asks[area] if area not in ('assembly','firmware') else action+' '+asks[area]
     elif focus=='collect' and area not in ('board','bom'):
         action=action+' '+asks[area]
     gaps=[]
     for k in dict.fromkeys(calls):
-        if k in KINDS:continue
+        if k not in AREAS:continue
         facts_for_k=state['查询范围'][k]
         if k=='board' and '可查' in facts_for_k['工程']:continue
         if k=='bom' and '缺' not in facts_for_k['物料']:continue
@@ -255,14 +289,25 @@ def render(plan, state, calls, errors, usage):
         if k=='test' and state['已确认步数']==7:continue
         gaps.append(needs[k])
     meta = dict(focus=focus, gaps=gaps[:3], step=AREAS.index(area), after=after, title=LABEL[area],
-                next=LABEL.get(plan.then,'记录结果'), calls=[(LABEL|NAMES)[k] for k in calls], errors=errors,
+                next=LABEL.get(plan.then,'记录结果'), calls=[(LABEL|NAMES|{'progress':'当前进度','compare':'同位号对照'})[k] for k in calls], errors=errors,
                 requests=usage.requests, done=state['已确认步数'])
     if '资料工具' in state:
         accessed={k:state['资料工具'][k] for k in dict.fromkeys(calls) if k in KINDS}
         fact=next(v for k,rows in accessed.items() for i,v in enumerate(rows,1) if k+str(i)==plan.evidence)
         meta.update(tasks=tree(state),branch=plan.branch,materials=accessed,fact=fact)
-        if plan.branch:
+        if plan.branch and plan.branch not in facts and not reason.startswith(plan.branch+' · '):
             reason=plan.branch+' · '+reason
+    if '现场进度' in state:
+        if area == 'board' and '可查' in lines['工程'] and state['工程分支']:
+            names = '、'.join(b['板名'] for b in state['工程分支'])
+            action = f'工程记录有 {names}。对照作者的工程树核对板名和版本，已关联的板无需重复关联。'
+        update=context98.guidance(state,area,plan.branch)
+        if update:
+            reason,action,check=update
+        if state.get('核对位号'):
+            meta['ref98']=state['核对位号']
+            meta['gaps']=[] if len(state['位号资料'])>=2 else ['缺另一块板的同位号资料']
+            meta['fact']=reason
     return dict(reply=dict(kind='reference' if quote else 'question', answer=LABEL[area]+' · '+reason,
                            action=action, follow=check+(' 核对后再看'+LABEL[plan.then]+'。' if after is not None else ''),
                            citation=quote, plan83=meta), tokens=usage.total_tokens)
@@ -291,6 +336,20 @@ async def run(state):
                 calls.append(kind)
                 return json.dumps({kind+str(i):row for i,row in enumerate(state['资料工具'][kind],1)},ensure_ascii=False)
 
+        if '现场进度' in state:
+            @agent.tool_plain
+            def inspect_progress() -> str:
+                "查看当前板、勾选与各板用户记录。"
+                calls.append('progress')
+                return json.dumps([state['现场进度'],state['工程分支']],ensure_ascii=False)
+
+            if state.get('核对位号'):
+                @agent.tool_plain
+                def compare_reference() -> str:
+                    "按板分别读取本次目标位号的 BOM 型号与安装面，单板不能证明共用。"
+                    calls.append('compare')
+                    return json.dumps(state['位号资料'],ensure_ascii=False)
+
         @agent.output_validator
         def check(plan: Plan) -> Plan:
             reason = validate(plan, state, set(calls))
@@ -299,8 +358,8 @@ async def run(state):
                 raise ModelRetry(reason)
             return plan
 
-        brief = {k:v for k,v in state.items() if k not in ('查询范围','资料工具')}
-        result = await agent.run(RULES+(TREE_RULES if expanded else '')+'\n'+json.dumps(brief,ensure_ascii=False),
+        brief = {k:v for k,v in state.items() if k not in ('查询范围','资料工具','现场进度','位号资料')}
+        result = await agent.run(RULES+(TREE_RULES if expanded else '')+(context98.RULE if '现场进度' in state else '')+'\n'+json.dumps(brief,ensure_ascii=False),
                                  usage_limits=UsageLimits(request_limit=6,tool_calls_limit=16 if expanded else 10))
         return render(result.output, state, calls, errors, result.usage)
 

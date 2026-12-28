@@ -202,6 +202,7 @@
    if(reply.plan83){
      const plan=reply.plan83
      if(turn.rev!==revision80(cart)||plan.done!==verified||!vm.plan83)return
+     child?.assist90?.()
      const jump=el('button','查看第 '+(plan.step+1)+' 步 · '+plan.title)
      jump.onclick=()=>{
        if(vm.id!==liveId||turn.rev!==revision80(cart)||plan.done!==verified||chatBusy||vm.plan83!==cart.plan83)return
@@ -297,6 +298,7 @@
    cart.tick66??={}
    if(checked)cart.tick66[ref]=true
    else delete cart.tick66[ref]
+   invalidate98(cart)
    spaceChanged()
  }
  async function activateBoard66(all){
@@ -475,8 +477,9 @@
     const key=stockKey89(ev,ev.groups61[i])
     if(on)cart.stock89[key]=true
     else delete cart.stock89[key]
+    invalidate98(cart)
     spaceChanged()
     return true
-   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88:(name,value)=>{cart.checks88??={};cart.checks88[name]=value;spaceChanged()},gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88:(name,value)=>{cart.checks88??={};cart.checks88[name]=value;invalidate98(cart);spaceChanged()},gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),focus98:()=>({conflict:pos===3?conflict98(cart):"",plan:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null}),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

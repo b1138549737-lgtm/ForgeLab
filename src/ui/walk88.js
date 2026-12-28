@@ -200,12 +200,21 @@ function assist90(){
  const k=m.pos, groups=m.ev?.groups61||[],left=groups.filter((g,i)=>!m.stock[i])
  const bad=bad90()
  const g=selected90()&&groups.find(g=>g.refs.includes(part.ref))
- let hint=$('tip90').dataset.base, action='询问这一步'
+ let hint=$('tip90').dataset.base, action='帮我规划下一步'
+ const card=$('tip90')
+ const {plan,conflict}=host.focus98?.()||{}
+ card.dataset.ask=''
+ card.querySelector('b').textContent='本步提示'
  if(k===1&&m.materials.length)hint='当前 '+m.materials[0].name+' · '+m.materials[0].refs+' 个位号。先对照板上丝印，确认版本。'
  if(k===2)hint='在 EDA 里选好板再打样。走快捷入口时，不用先下载 ZIP。'
  if(k===3&&$('stock89')){
   hint=left.length?'还有 '+left.length+' 组未标记。先核对 '+left[0].refs.slice(0,3).join('、')+' 是否需要装配。':'已标记全部物料。别忘了核对外壳、线材等表外配件。'
   action='核对缺件'
+  if(conflict){
+   hint='不同板上都有 '+conflict+'，型号标记不同。先分板核对，再决定怎么买。'
+   action='对照 '+conflict
+   card.dataset.ask='请按板核对 '+conflict+'，两块板能买同款吗？'
+  }
  }
  if(k===4&&groups.length){
   const current=document.querySelector('.joints88[open]')
@@ -216,6 +225,11 @@ function assist90(){
  if([3,4].includes(k)&&g&&$('dock')&&!$('dock').hidden){
   hint=part.ref+' · '+(part.side||'板面待核')+' · '+g.label+(k===3?'，每板同组 '+(g.qty??'待核')+' 件。':'。先断电，对照实物标记和丝印确认方向。')
   action=k===3?'核对型号':'问焊接方向'
+  card.dataset.ask=''
+  if(k===3&&conflict===part.ref){
+   action='对照两块板'
+   card.dataset.ask='请核对 '+part.ref+'，不同板上能买同款吗？'
+  }
  }
  if(k===6){
   const n=document.querySelectorAll('.result90 input[value="未测试"]:checked').length
@@ -227,7 +241,12 @@ function assist90(){
   action='帮我核对程序'
  }
  if(k===3&&$('left89')?.checked&&!left.length)action='核对额外配件'
- const card=$('tip90')
+ if(!g&&!bad.length&&plan?.step===k&&plan.action&&(!conflict||plan.ref98===conflict)){
+  hint=plan.action
+  card.querySelector('b').textContent='AI 建议'
+  action='反馈进展'
+  card.dataset.ask='请根据反馈重新规划下一步。我现在'
+ }
  card.classList.toggle('alert90',!!bad.length)
  card.querySelector('span').textContent=hint
  card.querySelector('button').textContent=action
@@ -322,9 +341,11 @@ function step88(k){
 function hint89(k){
  const tips=['先对照作者原文，确认要做哪一版。',m.ev?'打开板图，核对板名和丝印，再进入打样。':'先在本地 EDA 打开目标 PCB，再读取工程。','分别核对要打样的板件，再保存对应文件。','先查库存，再按位号核对缺件。','点位号放大焊盘，核对实物朝向后再焊。','先匹配主控和固件版本，再选择写入工具。','按实测结果记录。遇到异常，先暂停并排查。']
  const tip=tips[k]
- return '<div id="tip90" data-base="'+esc(tip)+'"><b>复刻助手</b><span aria-live="polite"></span>'+btn('询问这一步','ask89()')+'</div>'
+ return '<div id="tip90" data-base="'+esc(tip)+'"><b>本步提示</b><span aria-live="polite"></span>'+btn('询问这一步','ask89()')+'</div>'
 }
 function ask89(){
+ const card=$('tip90')
+ if(card?.dataset.ask){host.ask(card.dataset.ask);return}
  const board=m.ev?.board66
  const ref=selected90()
  const prefix=(board?'当前板 '+board+'。':'')+(ref?'我选中了 '+ref+'。':'')
@@ -335,7 +356,7 @@ function ask89(){
  const context=pending.length&&!ref?'还有 '+pending.length+' 组未标记备齐，优先核对 '+pending.slice(0,3).map(g=>g.refs[0]).join('、')+'。未标记不代表必买。':''
  const questions=['请根据作者说明区分版本，告诉我先核对哪个标记。','如何根据板名、丝印和电路确定我选对了板？','请核对现有制板资料，还缺什么信息才能打样？',ref?'请核对这个位号的型号、封装、同组用量和选装条件。':'哪些物料需要额外采购，哪些可能是选装？',ref?'请根据焊盘和手册说明这个器件的方向和焊接顺序。':'我应该先核对哪一组器件的方向？','请区分应用源码、依赖示例和成品固件，告诉我还缺哪些烧录信息。',bad.length?'异常项目为'+bad.join('、')+'。请先给出一个断电检查步骤。':'请给我本项目逐项验收的预期现象。']
  const path97=m.pos===5?'当前向导显示「'+(document.querySelector('.program95>strong')?.textContent||'待核对')+'」。请先按作者资料核对这条路线，别猜地址。':''
- host.ask((prefix+focus+context+path97+questions[m.pos]+' 证据不足时请指出需要补充什么。').slice(0,480))
+ host.ask((prefix+focus+context+path97+(!ref&&!bad.length?'请规划下一步。':'')+questions[m.pos]+' 证据不足时请指出需要补充什么。').slice(0,480))
 }
 function fit88(){
  if(m.pos===5&&$("build96"))build96()

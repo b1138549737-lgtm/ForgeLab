@@ -228,6 +228,40 @@ function materials84(cart){
  const {boards=[],attachments=[],source=[],manuals=[]}=cart.files84||{}
  return {attachments,source,manuals,schematic:boards.flatMap(b=>b.rows.map(row=>b.board+' · '+row))}
 }
+function conflict98(cart){
+ const ev=cart.material46?.evidence
+ if(!ev||!cart.bank66?.length)return ''
+ const seen=new Set(cart.bank66.flatMap(e=>(e.groups61||[]).filter(g=>g.valid).flatMap(g=>g.refs)))
+ const refs=(ev.groups61||[]).filter(g=>g.valid&&!cart.stock89?.[stockKey89(ev,g)]).flatMap(g=>g.refs)
+  .filter(ref=>seen.has(ref)&&/^[A-Z]{1,8}\d{1,5}$/.test(ref))
+ refs.sort((a,b)=>Number(/^(FPC|J|CN|USB)/.test(b))-Number(/^(FPC|J|CN|USB)/.test(a)))
+ const rows=progress98(cart,refs.slice(0,12).join(' ')).parts
+ return refs.slice(0,12).find(ref=>new Set(rows.filter(r=>r.ref===ref).map(r=>r.model)).size>1)||''
+}
+function progress98(cart,q,history=[]){
+ const ev=cart.material46?.evidence,groups=ev?.groups61||[]
+ const stock=groups.filter(g=>cart.stock89?.[stockKey89(ev,g)]).length
+ const joints=(ev?.links57||[]).filter(x=>cart.tick66?.[x.ref]).length
+ const failed=Object.values(cart.checks88||{}).filter(x=>x==='异常').length
+ const parts=[]
+ const requested=new Set([q,...history.slice(-1).map(x=>x.q)].flatMap(s=>String(s).toUpperCase().match(/(?<![A-Z0-9])[A-Z]{1,8}\d{1,5}(?![A-Z0-9])/g)||[]))
+ for(const e of [ev,...cart.bank66||[]].slice(0,8)){
+  if(!key80(e)||e.issues?.length)continue
+  for(const g of e.groups61||[]){
+   if(!g.valid)continue
+   for(const ref of g.refs||[]){
+    if(!requested.has(ref)||!e.view59?.pads?.[ref]?.length)continue
+    const links=e.links57.filter(x=>x.ref===ref)
+    if(links.length===1)parts.push({board:e.board66,ref,model:g.label.split(' ')[0],side:links[0].side})
+   }
+  }
+ }
+ return {stock,joints,failed,parts}
+}
+function invalidate98(cart){
+ cart.serial84=(cart.serial84||0)+1
+ delete cart.plan83
+}
 function record84(cart,key,item,value){
  if(!branches84(cart).some(b=>b.key===key)||!(milestones84.includes(item)||item==='note'))return false
  cart.memory84??={}
