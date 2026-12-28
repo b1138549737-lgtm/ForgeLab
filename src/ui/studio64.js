@@ -18,6 +18,7 @@
    }
  }
  function tool(id){
+   if(id==='local85'){window.showLocal85();return}
    if(id==='lesson'&&$('make45')){if($('make45').disabled||window.lessonBusy66)child?.toast('正在生成，请稍候');else $('make45').click();return}
    if(id==='scan'&&screen==='guide'&&$('make45')){boards66('list');return}
    if(id==='details'||id==='coach'){
@@ -41,21 +42,22 @@
    const ev=cart.material46?.evidence,board=linkedBoard&&boardData
    const view=ev?.view59
    const points=view?(ev.links57||[]).map(x=>({...x,pads:view.pads?.[x.ref]||[]})):ev?.links57||board?.points||[]
-   const sheet=$('lesson45')?.dataset.current56==='yes'?cart.lesson45?.steps?.[pos]:null
+   const lesson=cart.lesson45
+   const sheet=lesson?.url===data.url&&lesson.rev===revision80(cart)&&lesson.steps?.length===7?lesson.steps[pos]:null
    const local=data.guide39?.[pos]||{}
    const proof=proof55(data,publicTag,linkedBoard,cart,pos,verified,localDocs())
    const confirm=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
    const extra=cart.bank66||[],bank=ev?[ev,...extra]:[]
-   return {id:liveId,branches84:branches84(cart),labels84:milestones84,files84:materials84(cart),plan83:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
+   return {fabViews92:pos===2?bank.filter(e=>e.tag87):[],fab88:data.fab88||{},checks88:cart.checks88||{},id:liveId,branches84:branches84(cart),labels84:milestones84,files84:materials84(cart),known95:!!cart.files84?.known95,plan83:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
      boards80:pos===3?boardList80(cart,bank,data.url,sheet?cart.lesson45:null):[],
-     materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,origin:x.origin66||'file'})),
-     tick:cart.tick66||{},url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
+     materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,groups:x.groups61?.length||0,origin:x.origin66||'file'})),
+     stock:(ev?.groups61||[]).map(g=>!!cart.stock89?.[stockKey89(ev,g)]),tick:cart.tick66||{},url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
      title:(data.title||'本机项目').split(' - 立创')[0].slice(0,90),route:route[pos],proof,
      step:sheet||local,ai:!!sheet,ev,points,
      purchase79:pos===3&&ev?.groups61?.length&&ev.links57?.length&&!sheet?.mount59
        ?reviewPlan79(ev,sheet?.choices60||[],cart,sheet?.intent62):null,board:view||(!ev&&board?.border?board:null),
      lines:ev?.lines||(!ev&&board?.lines)||[],name:ev?.head||board?.name||publicTag||'未关联 PCB',
-     boards:data.coverage?.boards||[],tag:publicTag,kit:data.kit,files:data.firmware?.entries||[],
+     boards:ev?.tag87?bank.map(x=>({...data.coverage?.boards?.find(b=>b.tag===x.tag87),tag:x.tag87,name:x.board66})):data.coverage?.boards||[],tag:publicTag,kit:data.kit,files:data.firmware?.entries||[],packs95:data.firmware?.packages||[],routes97:data.firmware?.routes97||[],clues95:data.firmware?.clues||[],
      notes:notes[pos]||'',lock:document.querySelector('#wizard .wStatus')?.textContent||'',
      can:!!confirm&&!confirm.disabled,esp:!$('espEntry').hidden,group:data.groups[route[pos][5]]||[]}
  }
@@ -117,7 +119,7 @@
  }
  function confirmStep(){
    const b=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
-   if(b&&!b.disabled&&child.document.getElementById('check64')?.checked)b.click()
+   if(b&&!b.disabled&&pos===verified&&(pos<2||child.document.getElementById('check64')?.checked)&&!child.document.getElementById('advance')?.disabled)b.click()
    else tool('note')
  }
  function ask(s){if(!active&&!spaceLoading)window.coach44.open(s||'')}
@@ -320,6 +322,7 @@
  async function pickBank66(i){
    if(boardBusy66||i<=0||!cart.bank66?.[i-1])return
    const all=[cart.material46.evidence,...cart.bank66], owner=cart,rev=cart.rev46
+   if(all[i].tag87){await pickPCB(all[i].tag87);refresh();return}
    if(!await child.confirmSwitch66(all[i].board66)||owner!==cart||rev!==cart.rev46)return
    boardBusy66=true
    try{
@@ -432,25 +435,25 @@
    }
    if(op==='public'&&!confirm('尝试读取本项目公开列表中的最多两个源码附件，不使用账号。成功后替换当前源码索引。'))return
    collecting84=true
-   const button=child.document.getElementById('acquire84-'+op)
+   const button=child.document.getElementById('find95-'+op)||child.document.getElementById('acquire84-'+op)
    const saved=button?.textContent
    if(button){button.disabled=true;button.textContent='读取中…'}
    try{
      const r=await api.library84(id,op,args)
      if(owner!==cart||liveId!==id||seq!==cart.serial84||rev!==revision80(cart)||r.cancel)return
      if(r.error)return child.toast(r.error)
-     if(!(r.boards?.length||r.attachments?.length||r.manuals?.length))return child.toast('没有新增可核对的资料，已有记录已保留')
+     if(!(r.boards?.length||r.attachments?.length||r.manuals?.length))return child.toast(op==='public'?'没有可读取的公开源码，请从作者原页下载并导入 ZIP。':'没有新增可核对的资料，已有记录已保留')
      const files=cart.files84??={}
      if(r.boards){if(!r.boards.every(x=>Array.isArray(x.rows)))return child.toast('板件摘要缺失');files.boards=r.boards;delete files.manuals}
      if(r.attachments){
        if(op==='public'&&!r.source?.length&&files.source?.length)return child.toast('未找到新源码，原索引保留')
-       files.attachments=r.attachments;files.source=r.source||[]
+       files.attachments=r.attachments;files.source=r.source||[];files.known95=!!r.known95
      }
      if(r.manuals)files.manuals=r.manuals
      cart.serial84=(cart.serial84||0)+1
      delete cart.plan83
      spaceChanged();refresh()
-     child.toast('已更新资料，请重新规划以核对新证据')
+     child.toast(pos===5?'程序资料已更新，请核对版本和文件名。':'已更新资料，请重新规划以核对新证据')
      return true
    }catch{child?.toast('读取失败，原数据已保留')}
    finally{collecting84=false;if(button){button.disabled=false;button.textContent=saved}}
@@ -466,6 +469,14 @@
    if(!cart.files84?.manuals?.length&&(cart.files84?.boards?.length||cart.material46?.evidence))await acquire84('sheets')
    if(owner===cart&&id===liveId)ask('请查阅全部资料，按当前进度规划项目任务树')
  }
- return {gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+ return {stock89:(ev,i,on)=>{
+    if(!ev||ev!==cart.material46?.evidence||!ev.groups61?.[i])return false
+    cart.stock89??={}
+    const key=stockKey89(ev,ev.groups61[i])
+    if(on)cart.stock89[key]=true
+    else delete cart.stock89[key]
+    spaceChanged()
+    return true
+   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88:(name,value)=>{cart.checks88??={};cart.checks88[name]=value;spaceChanged()},gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

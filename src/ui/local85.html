@@ -1,0 +1,47 @@
+<style>
+#local85{width:min(680px,90vw);max-height:88vh;overflow:auto;padding:22px;border:0;border-radius:19px;background:white;color:#18293e;box-sizing:border-box;box-shadow:0 20px 80px #15244238}
+#local85::backdrop{background:#15294466}
+#local85 header,#local85 footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#local85 header b{font-size:18px}
+#local85 button,.help85{background:#edf3ff;color:#295bb9;border:none;border-radius:9px;padding:9px 13px;cursor:pointer}
+#local85 nav{display:flex;gap:6px;margin:16px 0}
+#local85 nav button{flex:1;border-radius:0;background:none;color:#5d6e83;border-bottom:3px solid #dce4ed}
+#local85 nav button[aria-current=step]{color:#265ade;border-color:#3565f5}
+#local85 article{font-size:15px;line-height:1.8}
+#local85 figure{margin:14px 0;border-radius:10px;border:1px solid #dce4ee;overflow:hidden;background:#f6f9fd;text-align:center}
+#local85 figure:has(img){font-size:0;line-height:0}#local85 figure:has(img) strong{display:none!important}#local85 img{display:block;width:100%;height:auto}
+#local85 small{display:block;color:#596c83;line-height:1.6;margin:10px 0}
+#local85 footer button:last-child{background:#315bed;color:white}
+#local85 button:disabled{opacity:.45}
+</style>
+<dialog id="local85" aria-label="在本地打开嘉立创工程">
+<header><b>在本地打开工程</b><button type="button" onclick="this.closest('dialog').close()" aria-label="关闭本地打开指南">关闭</button></header>
+<nav><button>1 · 打开设计图</button><button>2 · 另存工程</button><button>3 · 选中 PCB</button></nav>
+<article>在立创开源硬件平台的项目页，找到项目简介下方、标签栏右侧的 <b>打开设计图</b>。如需登录，请在原页完成。
+<figure><!--screen0-->项目简介　/　设计图　→　<strong style="border:3px solid red;display:inline-block;padding:8px">打开设计图</strong></figure>
+<small>以下步骤适用于嘉立创 EDA 专业版。标准版可以先用网页进入向导，再补充 PCB JSON 或 BOM。</small></article>
+<article hidden>在编辑器左上角点 <b>文件 → 另存为 → 工程另存为(本地)</b>，保留作者原工程名。保存后，直接打开刚保存的工程。
+<figure><!--screen1-->文件 → 另存为 → <strong style="border:3px solid red;display:inline-block;padding:8px">工程另存为(本地)</strong></figure>
+<small>选子菜单第二项。「文档另存为(本地)」只保存单份文档，会缺少其他板件。</small></article>
+<article hidden>在桌面专业版左侧展开目标板，双击绿色的 <b>PCB</b>，保持上方 PCB 标签选中。看到铜线和焊盘后，回 ForgeLab 点读取。
+<figure><!--screen2-->工程树 → <strong style="border:3px solid red;display:inline-block;padding:8px">双击 PCB</strong> → 看到铜线</figure>
+<small>示例为 3Plus 主板 pcb_main。其他项目以实际板名为准。如果有多个同名副本，请核对版本，也可以在向导第 2 步手动选择窗口。</small></article>
+<footer><button>上一步</button><small aria-live="polite"></small><button>下一步</button></footer>
+</dialog>
+<script>
+(()=>{
+ const dlg=document.getElementById('local85'), tabs=[...dlg.querySelectorAll('nav button')], pages=[...dlg.querySelectorAll('article')], [prev,next]=dlg.querySelectorAll('footer button')
+ let step=0
+ function display(i){
+  step=i
+  pages.forEach((el,k)=>{el.hidden=k!==i;tabs[k].setAttribute('aria-current',k===i?'step':'false')})
+  prev.disabled=!i;next.textContent=i===2?'返回 ForgeLab':'下一步'
+  dlg.querySelector('footer small').textContent=(i+1)+' / 3'
+  dlg.scrollTop=0
+ }
+ tabs.forEach((el,i)=>el.onclick=()=>display(i))
+ prev.onclick=()=>display(step-1)
+ next.onclick=()=>step===2?dlg.close():display(step+1)
+ window.showLocal85=()=>{display(0);dlg.showModal()}
+})()
+</script>

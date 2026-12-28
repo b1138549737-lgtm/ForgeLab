@@ -27,9 +27,16 @@ function boardTag66(){
 }
 function boardPanel66(){
  const e=m.ev,x=m.materials[0]
+ if(e?.links57?.length){
+   const refs=new Set((e.groups61||[]).flatMap(g=>g.refs))
+   const count=e.links57.filter(l=>refs.has(l.ref)).length
+   return box(esc(e.board66)+' · 已关联', '<p>'+count+' / '+e.links57.length+' 个位号已与 BOM 对应 · '+(e.groups61?.length||0)+' 组物料</p>'+
+    btn('打开 PCB','dock(true)','blue')+btn('查看物料清单','host.next(3)')+
+    '<details><summary>更换工程或补充资料</summary>'+tool('重新读取','scan')+tool('补充工程与 BOM','supply')+tool('我不知道如何在本地打开 PCB？','local85')+btn('导入板图快照',"host.boards66('snapshot')")+btn('标准版 PCB JSON',"host.boards66('standard74','','标准版 PCB')")+'</details>')
+ }
  const linked=e?.links57?.filter(p=>p.linked).length||0
  return '<section class="panel66"><div class="row66"><b>嘉立创 EDA 专业版</b><small>'+esc(x?boardTag66():'等待关联')+'</small></div><p>在桌面专业版打开作者工程，双击 PCB 页看到铜线。选中对应窗口后，再核对板名和版本。</p>'+
- '<div class="row66">'+tool('读取已打开的 PCB','scan','blue')+tool('补充工程与 BOM','supply')+btn('标准版 PCB JSON',"host.boards66('standard74','','标准版 PCB')")+btn('导入板图快照',"host.boards66('snapshot')")+'</div>'+
+ '<div class="row66">'+tool('读取已打开的 PCB','scan','blue')+tool('我不知道如何在本地打开','local85')+tool('补充工程与 BOM','supply')+btn('标准版 PCB JSON',"host.boards66('standard74','','标准版 PCB')")+btn('导入板图快照',"host.boards66('snapshot')")+'</div>'+
  (e?'<p>'+esc(e.head)+' · '+(linked?linked+' 个位号有原理图关联':'原理图关联待核')+'</p>':'')+'</section>'
 }
 function locations66(){
@@ -107,7 +114,7 @@ function locate81(i){
 }
 function focusPanel80(){
  const focus=m.step?.focus80
- if(!m.ai&&m.ev?.board66)return box('当前板 · '+m.ev.board66,'<p>本机先按工程资料核对。补充说明或切板后，请预览当前板的资料再生成教程。</p>'+tool('预览七步教程','lesson','blue'))
+ if(!m.ai&&m.ev?.board66)return ''
  if(!focus||focus.board!==m.ev?.board66)return ''
  const p=m.points.find(p=>p.ref===focus.ref)
  const g=m.ev.groups61?.find(g=>g.group===focus.group&&g.refs.includes(focus.ref))
@@ -116,10 +123,51 @@ function focusPanel80(){
    '<p>第 '+esc(g.group)+' 组 · '+esc(g.label)+' · '+esc(p.side)+'</p>'+pinChip66(p)+
    (focus.pin81&&m.pos===4?btn('定位 1 号焊盘','locate81('+m.points.indexOf(p)+')','blue')+'<p>青色标记显示板上 1 号焊盘。请对照封装图的视图方向和实物标记。仅凭板面不能确定排线接触面，缺图时请补接口近照或封装图。</p>':'')+btn(m.pos===3?'对照焊接位置':'返回物料组','host.next('+(m.pos===3?4:3)+')'))
 }
+function sourceBom87(groups){
+ const index=new Map(m.points.map((p,i)=>[p.ref,i]))
+ const rows=groups.map((g,j)=>{
+  const pins=g.refs.map(ref=>{
+   const i=index.get(ref)
+   if(i==null||!m.points[i].pads?.length)return '<span>'+esc(ref)+' · 无焊盘</span>'
+   return '<button class="pin66" data-part66="'+esc(ref)+'" onclick="showPick66('+i+')">'+esc(ref)+'</button>'
+  }).join(' ')
+  return '<section class="order66" data-row89="'+j+'">'+preview93(g,j)+'<div class="row66"><label class="have89"><input type="checkbox" onchange="mark89(this)" '+(m.stock[j]?'checked':'')+'>备齐</label><strong class="grow">'+part92(g)+esc(g.label||'型号未注明')+'</strong><b>× '+esc(g.qty??'待核')+'</b></div><div>'+pins+'</div>'+
+    (!g.valid?'<small>请核对这组的规格、数量和装配标记。</small>':'')+'</section>'
+ }).join('')
+ return '<div class="raw87"><div class="bar89"><b id="count89"></b><progress id="stock89"></progress><label><input type="checkbox" id="left89" onchange="filterBom87(this)">只看未备齐</label></div><p>商品图按料号从立创商城加载。点图放大，点位号定位。用量含选装件。</p>'+
+  '<input style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px" type="search" placeholder="搜索电容、LED2 或型号" oninput="filterBom87(this)">'+
+  '<small role="status"></small><div class="orders66">'+rows+'</div></div>'
+}
+function filterBom87(input){
+ let count=0
+ const root=input.closest('.raw87')
+ const q=root.querySelector('input[type=search]').value.trim().toLowerCase()
+ const rows=root.querySelectorAll('[data-row89]')
+ let done=0
+ for(const row of rows){
+   const ready=row.querySelector('input').checked
+   if(ready)done++
+   row.hidden=(ready&&$('left89').checked)||!row.textContent.toLowerCase().includes(q)
+   if(!row.hidden)count++
+ }
+ $('count89').textContent='已备齐 '+done+' / '+rows.length+' 组'
+ $('stock89').max=rows.length||1
+ $('stock89').value=done
+ root.querySelector('small[role=status]').textContent=count?(q?'匹配 '+count+' 组':''):($('left89').checked&&done===rows.length?'本板全部标记为备齐':'没有匹配项，请检查板名或筛选条件')
+}
+function mark89(input){
+ const i=Number(input.closest('section').dataset.row89)
+ if(!host.stock89(m.ev,i,input.checked)){input.checked=!input.checked;toast('板件已变更，请重新核对');return}
+ m.stock[i]=input.checked
+ assist90()
+ filterBom87(input)
+}
 function purchase66(){
  const groups=m.ev?.groups61||[]
  const tools=tool('采购与选配','details','blue')+tool('补充物料','supply')
- if(m.purchase79)return box('单板用量 · '+groups.length+' 组 BOM',tools+orders79(m.purchase79))
+ if(m.ev?.tag87&&groups.length)return box(esc(m.ev.board66)+' · '+groups.length+' 组 BOM',sourceBom87(groups)+
+  (m.purchase79?'<details><summary>按装配条件估算采购量</summary>'+orders79(m.purchase79)+'</details>':'')+tools)
+ if(m.purchase79)return box(esc(m.ev.board66)+' · '+groups.length+' 组 BOM',orders79(m.purchase79)+tools)
  const hint=groups.length?'当前板使用单独的装配方案，请到采购与选配核对用量。':'当前没有关联的分组 BOM，先核对作者用料，不能只按焊盘数量购买。'
  return box('核对作者用料','<p>'+hint+'</p>'+tools+list(m.lines.length?m.lines:m.kit?.lines||[]))
 }
@@ -138,8 +186,9 @@ function ticked66(i,checked){
    const ref=m.points[i].ref
    if(checked)m.tick[ref]=true;else delete m.tick[ref]
    host.tick66(ref,checked)
+ assist90()
  }
- if($('checked66'))$('checked66').textContent=(m.ev?'已对照 '+m.points.filter(x=>m.tick[x.ref]).length+' 个位号。':'')+'先看板面、丝印和 1 脚，再核实极性。对照标记不代表焊接验收通过。'
+ if($('checked66'))$('checked66').textContent=(m.ev?'已核对 '+m.points.filter(x=>m.tick[x.ref]).length+' / '+m.points.length+' 个位置。':'')+'勾选只记录位置核对，不代表已焊好。'
 }
 function configure66(){
  const sel=$('boardSel')
@@ -173,10 +222,10 @@ function planPanel83(){
 function specific(k){
  const p=m.proof,add=tool('补充工程与 BOM','supply'),pcb=btn('查看板图','dock(true)'),files=tool('全部资料','details')
  switch(k){
- case 0:return evidence66()+box('复刻准备',tool(m.ai?'更新 AI 教程':'生成 AI 教程','lesson','blue')+btn('关联 EDA','host.next(1)')+files+add)
- case 1:return boardPanel66()+metrics()+tool('多板与版本配置','boards')+tool(m.ai?'更新 AI 教程':'带上工程生成教程','lesson','blue')+box('位号与原理图关联',m.points.length?locations66():'先选中 PCB 或补充工程。')
- case 2:return box('制板资料 · '+p.items[1][1],'<p>板图只能帮助核对版本。下单前请在原工程核对层数、板厚、外形和钻孔。</p>'+(m.boards.length?list(m.boards.map(x=>[x.name||x.tag,...x.files||[]].join(' · '))):'<p>没有可核实的制板包，请回原页确认设计和发布版本。</p>')+pcb+files+add)
- case 3:return focusPanel80()+overview80()+purchase66()+(!m.purchase79&&m.points.length?box('按位号查找',locations66()):'')
+ case 0:return evidence66()+box('复刻准备',tool(m.ai?'更新 AI 教程':'生成 AI 教程','lesson','blue')+(m.ev?btn('查看已关联的 PCB','dock(true)'):btn('关联 EDA','host.next(1)'))+files+add)
+ case 1:return boardPanel66()+metrics()+tool('多板与版本配置','boards')+tool(m.ai?'更新 AI 教程':'带上工程生成教程','lesson','blue')+box('按位号定位 PCB',m.points.length?locations66():'先选中 PCB 或补充工程。')
+ case 2:return box('PCB 打样','<p>板图只能帮助核对版本。下单前请在原工程核对层数、板厚、外形和钻孔。</p>'+(m.boards.length?list(m.boards.map(x=>[x.name||x.tag,...(x.files||[]).map(k=>({positions:'贴片坐标',bom:'物料清单',gerber:'Gerber 制板包'})[k]||k)].join(' · '))):'<p>没有可核实的制板包，请回原页确认设计和发布版本。</p>')+pcb+files+add)
+ case 3:return purchase66()+overview80()+focusPanel80()+(!m.purchase79&&!m.ev?.tag87&&m.points.length?box('按位号查找',locations66()):'')
  case 4:return focusPanel80()+solder66()
  case 5:return box('程序与下载工具','<p>先核对主控、硬件版本和作者说明。文件名相似不能证明固件配套。</p>'+(m.files.length?list(m.files):'<p>尚未确认独立固件。先检查原页的发布说明和附件。</p>')+(m.esp?tool('ESP 烧录助手','espEntry','blue'):'')+files+add+btn('查看作者说明','host.source()'))
  case 6:return box('验收记录 · '+m.verified+' / 7','<p>按作者预期效果逐项核验，未实际操作的步骤请留空。</p>'+titles.map((s,i)=>btn((i<m.verified?'✓ ':'○ ')+s,'host.next('+i+')','item')).join('')+btn('描述异常，开始排查','host.ask()','blue'))
@@ -243,7 +292,7 @@ function tasks84(){
    return '<details><summary>'+name+' · '+(values.length?values.length+' 条线索':'待补')+'</summary>'+
     values.map(s=>'<p>'+esc(s)+'</p>').join('')+'</details>'
  }).join('')
- const controls=[['circuit','关联原理图 .epro2'],['sheets','查官方手册'],['public','读取公开附件'],['source','补源码 / ZIP']].map(([op,label])=>
+ const controls=[['circuit','补充原理图 .epro2'],['sheets','查官方手册'],['public','读取公开附件'],['source','补源码 / ZIP']].map(([op,label])=>
   '<button id="acquire84-'+op+'" onclick="host.acquire84(&quot;'+op+'&quot;)">'+label+'</button>').join('')
  const tree=rows.map((b,i)=>{
    const focus=p?.branch===b.board

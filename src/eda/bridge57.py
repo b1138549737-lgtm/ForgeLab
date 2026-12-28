@@ -1,13 +1,11 @@
 """Read one user-selected visible Pro PCB. Never open, switch or save documents."""
-import base64, json, shutil, subprocess
-from pathlib import Path
+import base64, json, subprocess
 from .live import INFO, CHECK
 from src.providers import fusion52, board47
 
 def cli(*args, code=None):
-    exe=Path('D:/lceda-pro/lceda-pro.exe')
-    if not exe.is_file():
-        exe=shutil.which('lceda-pro.exe')
+    from .live import editor_executable
+    exe=editor_executable()
     if not exe: raise ValueError('请先安装并打开嘉立创专业版。')
     p=subprocess.run([exe,*args],input=code.encode() if code else None,
         capture_output=True,timeout=90,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))

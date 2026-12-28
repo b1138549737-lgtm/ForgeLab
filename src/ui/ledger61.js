@@ -140,6 +140,9 @@ function sheet61(host,ev,rows,cart,extras,card,intent){
 }
 
 // Only restore scoped data for the same named PCB, evidence fingerprint and project revision.
+function stockKey89(ev,g){
+ return JSON.stringify([key80(ev),g.label,g.qty,[...g.refs].sort()])
+}
 function key80(ev){
  return ev?.board66&&ev.fingerprint57?JSON.stringify([ev.board66,ev.fingerprint57]):null
 }
@@ -158,7 +161,7 @@ function family80(cart,boards){
 }
 function supplement80(cart,updated){
  const old=cart.material46||{}
- for(const k of ['choice59','decisions60','confirm61','tick66','lesson45','agent82'])delete cart[k]
+ for(const k of ['choice59','decisions60','confirm61','stock89','tick66','lesson45','agent82'])delete cart[k]
  if(old.evidence!==updated.evidence){
    delete cart.bank66
    delete cart.boardStates80
@@ -170,7 +173,7 @@ function change80(cart,boards,url){
  const old=cart.material46||{},active=old.evidence,from=key80(active),to=key80(boards[0])
  const before=family80(cart,[active,...cart.bank66||[]]),after=family80(cart,boards)
  const cache={...cart.boardStates80}
- const fields=['choice59','decisions60','confirm61','tick66','agent82']
+ const fields=['choice59','decisions60','confirm61','stock89','tick66','agent82']
  if(from){
    const lesson=cart.lesson45
    cache[from]={note:old.note,vision:old.vision,stamp:before,

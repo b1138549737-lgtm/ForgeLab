@@ -2725,9 +2725,14 @@ function mount35(body,k,g){
  if(!row)return false
  const d=document.createElement('dialog')
  d.id='resume38';d.style.cssText='max-width:min(440px,90vw);padding:24px;border:0;border-radius:18px'
- d.append(el('h3',row.title),el('p','最近一次 · '+snapshotLabel44(row)+' · '+row.date+'。继续可保留反馈。重新读取会另建记录，工程需手动确认。'))
- for(const [v,s] of [['resume','继续上次'],['fit','查看装配反馈'],['fresh','重新读取图文与附件'],['cancel','取消']]){
-  const b=el('button',s);b.style.margin='5px';b.onclick=()=>d.close(v);d.append(b)
+ const current=Number.isInteger(row.verified)&&row.verified>=0&&row.verified<7?row.verified:null
+ const label=current==null?'打开已保存的项目':'继续第 '+(current+1)+' 步 · '+['了解项目','工程核对','PCB 打样','元件采购','焊接装配','固件烧录','通电验收'][current]
+ d.append(el('h3',row.title),el('p','已保存 · '+row.date+'。继续会保留工程、笔记和进度。重新读取会另建项目。'))
+ d.style.width='410px'
+ for(const [v,s] of [['resume',label],['fit','查看装配反馈'],['fresh','重新读取图文与附件'],['cancel','取消']]){
+  const b=el('button',s)
+  b.style.cssText=v==='resume'?'display:block;width:100%;background:#3656e9;color:white;border-radius:10px;padding:13px;margin:18px 0 10px':'font-size:13px;padding:9px;background:transparent'
+  b.onclick=()=>d.close(v);d.append(b)
  }
  if(matches.length>1){
   const other=el('button','选择其他记录（共 '+matches.length+' 份）')
@@ -2739,6 +2744,7 @@ function mount35(body,k,g){
  if(v==='fresh')return false
  if(v==='resume'||v==='fit'){
   await openSpace(row.key)
+  if(spaceKey===row.key&&v==='resume'&&verified<7&&pos!==verified)goStep(verified)
   if(spaceKey===row.key&&v==='fit'){goStep(4);document.getElementById('feed38')?.scrollIntoView({block:'center'})}
  }
  return true

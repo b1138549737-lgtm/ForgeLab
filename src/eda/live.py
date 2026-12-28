@@ -3,8 +3,19 @@ import base64,csv,io,json,math,re,shutil,subprocess
 from pathlib import Path
 from src.ui.board_files import inspect_zip
 
+def editor_executable():
+    # Ignore incomplete Electron installations left on PATH after an upgrade.
+    import os
+    for entry in os.get_exec_path():
+        directory=Path(entry.strip('"'))
+        if not directory.is_absolute():continue
+        exe=directory/'lceda-pro.exe'
+        if exe.is_file() and (directory/'icudtl.dat').is_file():
+            return str(exe)
+    return shutil.which('lceda-pro.exe')
+
 def call(*args,script=None):
-    exe=shutil.which('lceda-pro.exe')
+    exe=editor_executable()
     if not exe:
         raise ValueError('未在 PATH 找到专业版 CLI')
     p=subprocess.run([exe,*args],input=script.encode() if script else None,capture_output=True,

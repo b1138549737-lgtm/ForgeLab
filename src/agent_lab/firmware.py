@@ -1,5 +1,6 @@
 """Read-only program discovery. Never import or launch project files."""
 from pathlib import PurePosixPath, Path
+from zipfile import BadZipFile
 import os, re, shutil, hashlib
 from src.intake.bom_file import _archive, MAX_BYTES
 from .reader import cleaned
@@ -41,6 +42,23 @@ def check(ext,b):
             except ValueError:pass
     return '格式异常'
 
+def environment95(entries, blobs):
+    for item in entries:
+        name=item.get('name','')
+        if not isinstance(name,str) or PurePosixPath(name).name.lower()!='platformio.ini':
+            continue
+        try:
+            blob=blobs[item['package']]
+            with _archive(blob) as z:
+                if z.getinfo(name).file_size>65536:continue
+                data=z.read(name)
+            if hashlib.sha256(data).hexdigest()!=item.get('sha'):continue
+            item['env95']=list(dict.fromkeys(re.findall(
+                r'(?im)^[ \t]*\[env:([\w.-]{1,60})\][ \t]*(?:[;#].*)?\r?$',data.decode('utf-8-sig'))))[:12]
+        except (ValueError,KeyError,OSError,RuntimeError,UnicodeError,BadZipFile):
+            continue
+
+
 def scan(lib,label,data):
     def item(name,read):
         if PRIVATE.search(name) or len(lib.programs)>=32:return
@@ -61,7 +79,8 @@ def scan(lib,label,data):
     if label.lower().endswith('.rar'):return
     if label.lower().endswith('.zip'):
         with _archive(data) as z:
-            for f in z.infolist():
+            # Project roots take precedence over bundled library examples.
+            for f in sorted(z.infolist(),key=lambda x:bool(re.search(r'(?i)(^|/)(?:\.pio|libdeps|examples?|demos?|tests?|node_modules|third_party)/',x.filename.replace(chr(92),'/')))):
                 if 0<f.file_size<=MAX_BYTES:item(f.filename,lambda:z.read(f))
     else:item(label,lambda:data)
 
@@ -98,6 +117,31 @@ def linked_image(lib,raw):
     return label+' · '+lib.programs[-1]['status']
 
 
+def download_hints97(lines):
+    """Retain route labels only. Mentions never authorize writing."""
+    patterns = {
+        'web': r'(?:网页|在线|浏览器)(?:一键|直接|端)?(?:烧录|刷写)',
+        'probe': r'(?<![a-z0-9])(?:(?:WCH|ST|AT)[ -]?Link(?:E|/V\d)?|STC[ -]?ISP)(?![a-z0-9])',
+        'dfu': r'(?<![a-z0-9])DFU(?![a-z0-9])',
+        'skip': r'(?:无需|不需要)(?:给主控)?烧录(?:程序|固件)?(?:[！!，,]|$)',
+    }
+    hints = set()
+    for line in lines[:700]:
+        for part in re.split(r'[。！？\n；]',line[:4000]):
+            part = part.strip()
+            if re.search(r'不支持|不要|不能|禁止|不可|不建议|无法',part):
+                continue
+            if re.search(r'无需|不需要',part) and not re.search(patterns['skip'],part):
+                continue
+            for key,pattern in patterns.items():
+                hit = re.search(pattern,part,re.I)
+                if hit:
+                    hints.add(key)
+                    if key=='probe':
+                        hints.update(re.sub(r'[ -]','',name.upper()) for name in re.findall(pattern,part,re.I))
+    return sorted(hints)
+
+
 def finish(lib,raw):
     entries=lib.programs
     text=' '.join(raw['lines'][:700])+' '+raw['title']
@@ -131,5 +175,6 @@ def finish(lib,raw):
     clues=[cleaned(n)[:120] for n,_ in raw.get('downloads',[]) if re.search(r'(?i)固件|源码|程序|例程|firmware|\.zip$|\.rar$|\.7z$|\.ino$|\.bin$|\.hex$|\.uf2$',n) and cleaned(n) not in lib.fw_blobs and not PRIVATE.search(n)]
     lines=[f"附件 {x['package']} → {x['name']} · {x['status']}" for x in entries]
     if lines:lib.add('K',['固件候选，未确认与板卡匹配',*lines[:16]])
-    lib.fw_plan=dict(notes=notes,entries=entries,packages=list(lib.fw_blobs),tools=[probe(t) for t in sorted(tools)],
+    environment95(entries,lib.fw_blobs)
+    lib.fw_plan=dict(routes97=download_hints97(raw["lines"]),notes=notes,entries=entries,packages=list(lib.fw_blobs),tools=[probe(t) for t in sorted(tools)],
         clues=clues[:12],repos=lib.links[:4],ask='请问我这版 PCB 对应哪个固件发布包或源码版本？能否提供板号、主控、下载链接、编译环境和依赖版本、下载器、接线、下载模式、文件地址表及首次启动现象？')

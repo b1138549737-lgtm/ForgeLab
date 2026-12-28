@@ -15,11 +15,12 @@ function move66(to){
  }
  if(still66()||!scope){done();return}
  const start=performance.now(),from=scope.slice()
- const duration=Math.min(870,460+Math.abs(Math.log(to[2]/from[2]))*105)
+ const travel=Math.hypot((to[0]+to[2]/2-from[0]-from[2]/2)/to[2],(to[1]+to[3]/2-from[1]-from[3]/2)/to[3])
+ const duration=Math.min(860,380+travel*185+Math.abs(Math.log(to[2]/from[2]))*115)
  arrival66=to
  function fly(now){
    if($('dock').hidden||!b||arrival66!==to){halt66();return}
-   const t=Math.min(1,(now-start)/duration)
+   const t=Math.max(0,Math.min(1,(now-start)/duration))
    if(t>=1){done();return}
    viewport(flight66(from,to,t));lensJob66=requestAnimationFrame(fly)
  }
@@ -51,15 +52,26 @@ function side66(p){
 function pick(p,zoom=true,answer='',clicked=false){
  const target=p&&lookup64(p.ref)
  if(!target||!b){toast('没有唯一匹配的焊盘，请检查板件和位号。');return}
- const side=clicked?layer:side66(target)
+ let side=clicked?layer:side66(target)
+ if(!side&&m.pos===3&&target.pads.length){
+  const padLayer=target.pads[0][1]
+  if([1,2].includes(padLayer)&&target.pads.every(p=>p[1]===padLayer))side=padLayer
+ }
  if(!side){toast('装配面与焊盘信息不一致或缺失，请先核对原文件。');return}
  if(coach68&&coach68.p.ref!==p.ref)hideCoach68()
  const flip=side!==layer
- close3D66();halt66()
+ const stay=!!scene66&&!$('scene66').hidden
+ if(!stay)close3D66()
+ halt66()
  $('reticle66').hidden=true
  host.remember69?.(target.ref);part=target;layer=side;mirror=side===2;infoAI66=answer
- dock(true,true,!flip&&!!scope&&!!boardDrawn66)
+ const keep=!!scope&&!!boardDrawn66&&!$('dock').hidden
+ // Opposite board face uses the mirrored X coordinate for the same physical area.
+ if(keep&&flip)viewport([-scope[0]-scope[2],...scope.slice(1)])
+ dock(true,true,keep)
  if(zoom)center()
+ if(stay)locate95(target)
+ if(typeof assist90==='function')assist90()
  for(const node of document.querySelectorAll('[data-part66]'))node.classList.toggle('activePart66',node.dataset.part66===target.ref)
 }
 function face(l){
@@ -76,7 +88,7 @@ function dock(on,byHand=true,preserve=false){
  if(byHand)manual=on
  if(on&&!b){toast('先在「工程核对」关联板图，再定位焊盘。');if(byHand&&m.pos!==1)host.next(1);on=false}
  if(on)host.closeChat()
- $('dock').hidden=!on;$('pin').textContent=on?'收起板图':'查看 PCB'
+ $('dock').hidden=!on; if(typeof assist90==='function')assist90();$('pin').textContent=on?'收起板图':'查看 PCB'
  if(!on){hideCoach68();halt66();close3D66();return}
  $('bname').textContent=m.materials[0]?.name||m.name
  $('bname').title=m.name
@@ -86,7 +98,9 @@ function dock(on,byHand=true,preserve=false){
  '<wa-switch size=small '+(silk?'checked':'')+' onchange="silk=this.checked;draw(false)">丝印</wa-switch> <wa-switch size=small '+(copper?'checked':'')+' onchange="copper=this.checked;draw(false)">铜层</wa-switch>'
  $('ref66').value=part?.ref||''
  $('stamp66').textContent=[layer===1?'TOP  正面':'BOTTOM  背面',part?.ref,part?part.pads.length+' 个焊盘':''].filter(Boolean).join('    /    ')
- $('info').textContent=(part?[part.label?.startsWith(part.ref+' · ')?'':part.ref,part.label?.includes(part.side)?'':part.side,part.label||part.bom,part.issue].filter(Boolean).join(' · '):'点击焊盘或输入位号 · 滚轮缩放 · 拖动平移')+(b.warning?'　'+b.warning:'')
+ const group87=part&&m.ev?.tag87&&m.ev?.groups61?.find(g=>g.refs.includes(part.ref))
+ $('info').textContent=group87?[part.ref,part.side,group87.label,'BOM 第 '+group87.group+' 组 · 每板 '+group87.qty+' 件'].filter(Boolean).join(' · '):(part?[part.label?.startsWith(part.ref+' · ')?'':part.ref,part.label?.includes(part.side)?'':part.side,part.label||part.bom,part.issue].filter(Boolean).join(' · '):'点击焊盘或输入位号 · 滚轮缩放 · 拖动平移')+(b.warning?'　'+b.warning:'')
+ if(part&&!side66(part))$('info').textContent=part.ref+' · 仅定位焊盘，安装方向待核。请对照作者装配图。'
  $('answer66').hidden=!infoAI66
  if(infoAI66)$('answer66').innerHTML='<b>复刻助手 · '+esc(part.ref)+'</b> '+esc(infoAI66)+btn('返回对话','host.ask()')
  draw(!preserve);boardDrawn66=m.name
@@ -105,7 +119,19 @@ function close3D66(){
  $('steps66').hidden=true;$('modelLabel66').hidden=true
  $('dock').classList.remove('mode3D66')
 }
-async function open3D66(){
+function locate95(target){
+ const picker=$('stepRefs67')
+ if(picker){
+  picker.value=target.ref.toUpperCase()
+  if(picker.value){picker.onchange();return}
+  scene66.highlight([]);scene66.reset()
+ }else if(scene66?.locate95?.(target.ref)){
+  if(!job67)$('modelLabel66').textContent=target.ref+' · 装配示意 · 位置来自 PCB 焊盘'
+  return
+ }
+ if(!job67)$('modelLabel66').textContent=target.ref+' 没有独立模型，可在 2D 查看焊盘'
+}
+async function open3D66(sketch=false){
  if(!b?.points?.length||!b.border||b.outlineWarning){toast('需要可信板框和焊盘才能进入装配预览。');return}
  if($('dock').hidden)dock(true)
  halt66();close3D66()
@@ -127,7 +153,7 @@ async function open3D66(){
       btn('展开分层','explode66()')+btn('重置视角','scene66.reset()')+btn('返回 2D','close3D66()','blue')+'</div><small></small>'
    if(m.ev?.origin66==='live'){
      const load=document.createElement('button')
-     load.id='load67';load.textContent='读取真实 STEP';load.onclick=real67
+     load.id='load67';load.textContent=hasModel95()?'查看已加载模型':'从 EDA 加载器件模型';load.onclick=()=>real67()
      s.querySelector('.row66:nth-child(2)').prepend(load)
    }
    s.hidden=false
@@ -136,6 +162,8 @@ async function open3D66(){
        still66,()=>{if(ticket===sceneTicket66){close3D66();toast('显卡上下文已释放，已恢复 2D 板图。')}})
    $('modelLabel66').hidden=false
    phase66(3)
+   if(!sketch&&hasModel95()&&$('load67'))await real67()
+   else if(part)locate95(part)
  }catch(e){
    if(ticket===sceneTicket66){close3D66();toast('3D 预览不可用，保留 2D 实板定位。')}
  }

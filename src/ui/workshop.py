@@ -27,6 +27,8 @@ def merge(base,result):
 class Bridge:
     def __init__(self):
         from src.agent_lab.esp_station import Station
+        from src.agent_lab.build96 import Build
+        self._builder=Build()
         self._station=Station()
         from .project_space import Projects
         self._projects=Projects()
@@ -37,6 +39,10 @@ class Bridge:
     def inspect_joint(self,meta,design,actual):
         from src.ui.solder_coach import Coach
         return Coach().inspect_joint(meta,design,actual)
+
+    def photo93(self,code,label):
+        from src.agent_lab.catalog93 import photo
+        return photo(code,label)
 
     def product_cards(self,rows,online=False):
         from src.agent_lab.products import cards,CACHE
@@ -274,7 +280,11 @@ class Bridge:
                        file_types=('源码与压缩包 (*.zip;*.ino;*.cpp;*.c;*.h;*.ini;*.py)',))
                 if not paths:return dict(cancel=True)
                 p=Path(paths[0])
-                result=scan(p.name,read_local_bytes(str(p)))
+                local=read_local_bytes(str(p))
+                result=scan(p.name,local)
+                snapshot=getattr(self,'_snapshot',None)
+                if snapshot and local in getattr(snapshot[1],'fw_blobs',{}).values():
+                    result['known95']=True
             else:
                 return dict(error='不支持的资料类型')
             if self.state.get('id')==number:
@@ -432,13 +442,40 @@ class Bridge:
             pass
         return dict(error='识读未完成，请手动输入。')
 
+    def _resume_step93(self,number,fingerprint):
+        from types import SimpleNamespace
+        from src.eda import bridge57
+        old=getattr(self,'_saved93',None)
+        if not old or old[0]!=number or self.state.get('id')!=number or self.state.get('busy'):
+            return None
+        candidates=[v for v in old[1] if v.get('fingerprint57')==fingerprint]
+        if len(candidates)!=1:return None
+        expected=candidates[0]
+        probe=SimpleNamespace(state=dict(id=number))
+        windows=bridge57.request(probe,number,'list','')['items']
+        if len(windows)!=1:return None
+        board=bridge57.request(probe,number,'identify',windows[0]['key'])
+        if board.get('board')!=expected.get('board66') or not board.get('board'):return None
+        fresh=bridge57.request(probe,number,'read',board['key'])
+        import json
+        fresh=json.loads(json.dumps(fresh))
+        from src.eda.step93 import same_board
+        if not same_board(expected, fresh):
+            return None
+        if self.state.get('id')!=number or self.state.get('busy'):return None
+        return probe._live67
+
     def step67(self,number,fingerprint):
         import base64
         from src.eda import bridge57
-        source=getattr(self,'_live67',None)
+        original=getattr(self,'_live67',None)
+        source=original
+        if not source or (source[0],source[3])!=(number,fingerprint):
+            try:source=self._resume_step93(number,fingerprint)
+            except Exception:source=None
         def valid():
-            return (source and source is getattr(self,'_live67',None) and number==source[0]==self.state.get('id')
-                    and fingerprint and fingerprint==source[3] and not self.state.get('busy'))
+            return (source and original is getattr(self,'_live67',None) and number==source[0]==self.state.get('id')
+                    and fingerprint and not self.state.get('busy'))
         if not valid():return dict(error='请先在工程核对重新读取当前专业版 PCB，再取同一会话的 STEP。')
         try:
             _,sid,target,_=source
@@ -675,7 +712,25 @@ class Bridge:
         except Exception:
             return dict(error='请先打开当前项目原页，等待加载后再试。')
 
-    def acquire_public(self,token):
+    def local_boards86(self,token):
+        from .project_window import target
+        from src.eda.public_board import local_choices
+        import secrets
+        try:
+            page=self._portal
+            cached=page.cached
+            if not token or token!=page.token or target(page.win.get_current_url())!=page.url:
+                return dict(error='项目页已变化，请重读网页。')
+            choices={secrets.token_hex(12):item for item in local_choices(cached[0])}
+            if not choices:
+                return dict(error='未找到与原页同名的本地 PCB。请保留作者的工程名并选中 PCB，或在向导第 2 步手动选板。')
+            page.local86=(token,cached,choices)
+            return dict(items=[dict(key=k,title=t['title'],active=t['board'],boards=[i['name'] for i in rows])
+                               for k,(_,t,rows) in choices.items()])
+        except Exception:
+            return dict(error='读取本地窗口失败，请确认专业版已启动、工程保持打开。')
+
+    def acquire_public(self,token,choice86=None):
         from .project_window import target
         from src.eda.public_board import read_opened,attach,LINKS
         import copy,secrets
@@ -685,8 +740,14 @@ class Bridge:
             if not cached or not token or token!=page.token or target(page.win.get_current_url())!=page.url:
                 raise ValueError('stale')
             title,lib,body,preview=cached
-            entries=page.win.evaluate_js(LINKS)
-            if not any(kind=='pcb' for kind,_ in entries):
+            selected=None
+            if choice86:
+                stamp,owner,choices=page.local86
+                if stamp!=token or cached is not owner or choice86 not in choices:
+                    return dict(error='资料已更新，请重新选择本地工程。')
+                selected=choices.pop(choice86)
+            entries=[] if selected else page.win.evaluate_js(LINKS)
+            if not selected and not any(kind=='pcb' for kind,_ in entries):
                 import time
                 for delay in (.5,1,2):
                     time.sleep(delay)
@@ -729,17 +790,24 @@ class Bridge:
                     pass
                 return board
             from src.eda.multiple import integrate
-            if not any(kind=='pcb' for kind,_ in entries):
-                return dict(error='当前没有加载出 PCB 入口。等原页设计图与附件可见后，重新读取链接。')
-            results=read_opened(entries,title,geometry)
+            if selected:
+                from src.eda.public_board import read_confirmed
+                results=read_confirmed(selected,geometry)
+            else:
+                if not any(kind=='pcb' for kind,_ in entries):
+                    return dict(error='未发现 PCB 入口，可手动选择本地副本。')
+                results=read_opened(entries,title,geometry)
             lib=copy.deepcopy(lib)
             bundles=integrate(lib,results)
+            if selected:
+                lib.add('E',['用户选择的本地副本，未自动验证与网页版本一致。'])
             lib.models33=[x for x in getattr(lib,'models33',[]) if not x.get('board')]+models33
             fab=sum('gerber' in row['files'] for row in lib.board_index)
             label=f'工程 {len(bundles)}/{len(results)} 块 · 已识别制板包 {fab}/{len(results)}'
             for row in lib.board_index:
                 if 'gerber' not in row['files']:
                     label+=' · '+row['tag']+' '+(row.get('gap') or '需手动选板')
+            if selected:label='已读取本地副本（网页版本待核） · '+label
             gap='请核对每块板的用途。'
             if page is not self._portal or page.cached is not cached or page.token!=token or target(page.win.get_current_url())!=page.url:
                 raise ValueError('stale')
@@ -752,8 +820,8 @@ class Bridge:
             page.cached=(title,lib,body,preview)
             return dict(text=preview,label=label,gap=gap)
         except Exception as exc:
-            if isinstance(exc,ValueError) and str(exc)=='no matching editor':
-                return dict(error='未找到唯一匹配工程。请核对原工程名称，关闭重复副本并选中主板 PCB，等铜线出现再点读取。也可先用网页。')
+            from src.eda.public_board import EditorProblem
+            if isinstance(exc,EditorProblem):return dict(error=str(exc))
             if isinstance(exc,ValueError) and str(exc)=='no exports':
                 return dict(error='识别到 PCB 入口，但未取得板文件。从原页「设计图」打开专业版，保留原工程名，用桌面版打开并双击主板 PCB。看到铜线后保持打开，回到这里重试。已有记录可取消后从工作区打开。仅凭网页无法确认采购或烧录版本。')
             return dict(error='未能核对工程标识或取得 PCB。请登录专业版或从设计图另存后手动选板。'+type(exc).__name__)
@@ -977,6 +1045,28 @@ class Bridge:
         if state.get('busy') or number!=state['id'] or not state.get('firmware'):return []
         return [probe(t['tool']) for t in state['firmware']['tools']]
 
+    def build96(self,number,label,op):
+        import hashlib
+        current=getattr(self,'_snapshot',None)
+        if not current or self.state.get('id')!=number or self.state.get('busy') or not isinstance(label,str):
+            return dict(msg='请等待项目加载完成')
+        blob=getattr(current[1],'fw_blobs',{}).get(label)
+        if not isinstance(blob,bytes):return dict(msg='请先读取源码包')
+        key=(number,hashlib.sha256(blob).hexdigest())
+        if op=='save':
+            try:return dict(note=self._builder.save(self,key))
+            except Exception:return dict(note='请选择新的文件名，已有文件不会覆盖。')
+        if op=='help':
+            with self._builder.lock:
+                if self._builder.key!=key or not self._builder.state.get('brief'):return {}
+                brief=self._builder.state['brief']
+            from src.providers.deep42 import completion
+            try:
+                response=completion('给初学者用中文简述原因和一个检查动作，80字以内。不要建议执行命令或烧录。'+brief,400)
+                return dict(advice=response['choices'][0]['message']['content'][:320])
+            except Exception:return dict(advice='暂时无法连接 DeepSeek，保留上方本地诊断。')
+        return self._builder.dispatch(key,blob,op)
+
     def save_program(self,number,index):
         import webview
         from pathlib import Path
@@ -990,8 +1080,8 @@ class Bridge:
             if ext not in ('.zip','.rar','.bin','.uf2','.hex','.ino'):return '不支持保存此类型'
             paths=self._main.create_file_dialog(webview.FileDialog.SAVE,save_filename=name if __import__('re').fullmatch(r'[\w ().-]{1,120}',name) else 'ForgeLab-program-'+str(index+1)+ext)
             if not paths:return '已取消'
-            dest=Path(paths[0])
-            if dest.suffix.lower()!=ext or ':' in str(dest)[2:] or self.state['id']!=number:return '请保持原后缀并重新确认项目'
+            dest=Path(paths if isinstance(paths,str) else paths[0])
+            if dest.suffix.lower()!=ext or ':' in str(dest)[2:] or self.state['id']!=number or self._snapshot[1] is not lib:return '请保持原后缀并重新确认项目'
             with dest.open('xb') as out:out.write(blob)
             return '已保存原附件，请勿运行其中未知脚本。' if dest.read_bytes()==blob else '写入校验失败'
         except Exception:return '保存失败，请选择新文件名或重新读取原页'
@@ -1028,6 +1118,30 @@ class Bridge:
         # Does not call public_board: looking at a lamp must not change the active export.
         from src.agent_lab.matrix44 import lookup
         return lookup(self,number,tag)
+
+    def save_fab88(self,number,tag):
+        import webview
+        batch=getattr(self,'_active_export',None)
+        if not batch or self.state.get('id')!=number or tag not in batch[1]:return '请重新打开项目'
+        blob=batch[1][tag][1].get('gerber')
+        if not blob:return '缺少制板包'
+        import re
+        name=re.sub(r'[^一-鿿a-zA-Z0-9_-]','_',batch[1][tag][4]['target']['board'])[:50]
+        try:
+            paths=self._main.create_file_dialog(webview.FileDialog.SAVE,save_filename=tag+'-'+name+'-Gerber.zip')
+            if not paths:return '已取消'
+            dest=Path(paths if isinstance(paths,str) else paths[0])
+            if self._active_export is not batch or dest.suffix.lower()!='.zip' or ':' in dest.name:return '请重新选择 ZIP 文件'
+            with dest.open('xb') as f:f.write(blob)
+            return '已保存并核对文件' if dest.read_bytes()==blob else '校验失败'
+        except FileExistsError:return '文件已存在，请换一个名字'
+        except Exception:return '保存失败，请检查目标目录'
+
+    def guide_exports87(self,number):
+        from src.eda.coach66 import exported87
+        batch=getattr(self,'_active_export',None)
+        if not batch or self.state.get('id')!=number:return {}
+        return exported87(batch[1])
 
     def public_board(self,number,tag=None):
         result=getattr(self,'_active_export',None)
@@ -1340,7 +1454,8 @@ class Bridge:
         self._allowed_pics=set(images or []) if captured else set()
         self._packs=getattr(captured[1],'packages',{}) if captured else {}
         stop=self.stopper
-        self.state=dict(id=self.state["id"]+1,busy=True,url=url,hasBoard=bool(self._active_export),fromPage=bool(captured),msg="读取项目与物料表…")
+        from src.eda.fabrication import outlines88
+        self.state=dict(id=self.state["id"]+1,busy=True,url=url,fab88=outlines88(self._active_export[1]) if self._active_export else {},hasBoard=bool(self._active_export),fromPage=bool(captured),msg="读取项目与物料表…")
         def update(**kw):
             if not stop.is_set() and self.stopper is stop:
                 self.state=dict(self.state,**kw)
@@ -1492,6 +1607,15 @@ def launch(proof=None):
     api=Bridge()
     page=Path(__file__).with_name("workshop.html").read_text(encoding="utf8")
     here=Path(__file__).parent
+    import base64
+    guide85=(here/"local85.html").read_text("utf8")
+    assets85=here/"guide85" if (here/"guide85").is_dir() else here.parents[1]/".forgelab-build/web64/guide85"
+    for index in range(3):
+        image=assets85/f"step{index}.png"
+        if image.is_file():
+            encoded=base64.b64encode(image.read_bytes()).decode("ascii")
+            guide85=guide85.replace(f"<!--screen{index}-->",f'<img alt="第 {index+1} 步红框位置" src="data:image/png;base64,{encoded}">')
+    page=page.replace("<!--LOCAL85-->",guide85)
     page=page.replace("<!--EDA_PANEL-->",(here/"eda_panel.html").read_text(encoding="utf8").replace("__EDA_MAP__",(here/"placement.html").read_text(encoding="utf8")))
     page=page.replace("__REAL_PCB__",(here/"pcb_view.html").read_text(encoding="utf8"))
     page=page.replace('/*BUDGET*/',(here/'market.js').read_text(encoding='utf8')+'\n'+(here/'budget.js').read_text(encoding='utf8'))
@@ -1564,7 +1688,7 @@ def launch(proof=None):
                 template=(here/file).read_text('utf8')
                 insert=template.rfind('<script>')
                 template=template[:insert]+'<style>'+(here/'theme66.css').read_text('utf8')+'</style>'+template[insert:]
-                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','route72.js','meter73.js','diagnose74.js','stages66.js'] if key=='GUIDE64' else [])
+                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','route72.js','meter73.js','diagnose74.js','stages66.js','walk88.js','build96.js'] if key=='GUIDE64' else [])
                 addons='\n'.join((here/js).read_text('utf8') for js in scripts)
                 addons=addons.replace((here/'model67.js').read_text('utf8').split('// VIEW67')[0],'')
                 template=template.replace('host.loaded(window,',addons+'\nhost.loaded(window,')
@@ -1602,6 +1726,7 @@ def launch(proof=None):
         return False
     win.events.closing+=save_before_close
     win.events.closed+=api.cancel
+    win.events.closed+=api._builder.stop.set
     def release_serial():
         api._station.monitor.stop()
         api._station.monitor.clear()

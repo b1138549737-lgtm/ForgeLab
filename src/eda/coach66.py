@@ -93,3 +93,26 @@ def load_boards(path):
     ensure(len({b['board66'].casefold() for b in boards}) == len(boards))
     ensure(len(json.dumps(boards, ensure_ascii=False).encode()) <= 2_800_000)
     return boards
+
+
+def exported87(batch):
+    """Normalize the in-memory editor export exactly like a re-opened snapshot."""
+    boards, gaps = [], []
+    for tag, row in batch.items():
+        model = row[3]
+        if not model:
+            gaps.append(tag)
+            continue
+        try:
+            normalized = dict(model, layers={str(k): v for k, v in model['layers'].items()})
+            ev = snapshot66(normalized)
+            ev.update(origin66='live', tag87=tag)
+            ev['head'] = ev['head'].replace('板图快照', 'EDA 工程', 1)
+            ev['text'] = ev['text'].replace('板图快照', 'EDA 工程', 1)
+            ev['view59']['warning'] = '已读取 PCB 与 BOM，原理图连接须另行核对。'
+            for link in ev['links57']:
+                link['issue'] = '原理图未核对'
+            boards.append(ev)
+        except (ValueError, KeyError, TypeError, IndexError):
+            gaps.append(tag)
+    return dict(items=boards, gaps=gaps)

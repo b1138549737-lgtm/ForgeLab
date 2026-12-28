@@ -94,9 +94,11 @@ def capture_one(sid,project,item,geometry):
     return summary,files,pts,model
 
 
-def collect(sid,project,anchors,title,geometry):
+def collect(sid,project,anchors,title,geometry,expected=None):
     tree=live.invoke(sid,TREE)
     items=validate(tree,project,anchors,title)
+    if expected is not None and items!=expected:
+        raise ValueError('inventory changed')
     results=[]
     for i,item in enumerate(items,1):
         tag=f'B{i:02}'

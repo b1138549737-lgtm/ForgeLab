@@ -118,12 +118,18 @@ button.primary,#go{background:#08786b;color:white}button.primary:hover,#go:hover
   <p id="espStatus" role="status" class="fcResult"></p>
  </div>
 </dialog>
-<dialog id=peek style="width:min(720px,90vw)"><h2>核对本次资料</h2><section id="edaHelp" hidden style="padding:14px;background:#eef6f4;border-radius:12px">
-<strong>补齐工程 · 需要你打开 PCB</strong>
-<ol><li>回到立创原页，找到「设计图」，点「在编辑器中打开」。</li>
-<li>专业版请保留原名，另存到本地并用桌面专业版打开。在左侧双击主板 PCB，看到铜线和焊盘后停下。</li>
-<li>回到这里，点下方按钮。读取期间会逐板切换并导出资料，请勿编辑。标准版可用下方「重选本地附件」补充 BOM。</li></ol>
-<button type="button" id="readOpened">已看到铜线，读取已打开的工程</button></section><div id="captureState" role="status"></div><button type="button" id="retrySource" class="retry">重读网页</button><br>只提交有权分享的内容。优先读取公开 BOM，附件最多取 8 个，通常每个不超过 8 MiB，一份依赖库 RAR 可到 24 MiB。未解析的附件只显示名称。<div id=picinfo></div><div class=photos id=photos></div><textarea id=excerpt readonly style="height:27vh"></textarea><button id=backpage>取消</button><button id=nofiles>仅用网页</button><button id=pickfiles>重选本地附件</button><button class=primary id=usepage></button></dialog>
+<style>
+#captureState.busy87,.reply.busy87{display:flex;align-items:center;gap:12px;background:#eaf1ff;color:#1749c7;border:1px solid #b6ceff;padding:15px;border-radius:13px;margin:12px 0;font-weight:650;line-height:1.65}
+#captureState.busy87:before,.reply.busy87:before{content:"";flex:none;width:16px;height:16px;border:3px solid #b2c8ff;border-top-color:#2658de;border-radius:50%;animation:spin87 .85s linear infinite}
+@keyframes spin87{to{transform:rotate(360deg)}}
+#captureState.done87{padding:14px;background:#def7ed;color:#126349;border-radius:12px;font-weight:650}
+@media(prefers-reduced-motion:reduce){.busy87:before{animation:none!important}}
+</style><!--LOCAL85--><dialog id=peek style="width:min(720px,90vw)"><h2>核对本次资料</h2><section id="edaHelp" hidden style="padding:14px;background:#eef6f4;border-radius:12px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>关联嘉立创 EDA</strong>
+<button type="button" class="help85" onclick="showLocal85()" style="background:#e0ebff;color:#154dc4;font-weight:700">我不知道如何在本地打开 PCB ？</button></div>
+<p>打开桌面专业版，双击目标 PCB。看到铜线后点下方按钮。读取时请勿切换板件。</p>
+<button type="button" class="primary" id="readOpened">读取 PCB 与 BOM</button>
+<div id="localResult86" aria-live="polite"></div></section><div id="captureState" role="status"></div><button type="button" id="retrySource" class="retry">重读网页</button><br>只提交有权分享的内容。优先读取公开 BOM，附件最多取 8 个，通常每个不超过 8 MiB，一份依赖库 RAR 可到 24 MiB。未解析的附件只显示名称。<div id=picinfo></div><div class=photos id=photos></div><textarea id=excerpt readonly style="height:27vh"></textarea><button id=backpage>取消</button><button id=nofiles>仅用网页</button><button id=pickfiles>重选本地附件</button><button class=primary id=usepage></button></dialog>
 <dialog id=extra style="width:min(640px,90vw)"><h2>补充复刻资料</h2>
 <p>按步骤补充作者勘误、料号、教程笔记或实际报错。只保存在进度中的资料不会自动发送。链接按文字留存，不会自动访问。</p>
 <select id=docStep></select> <input type=file id=docFile accept=".txt,.md,.csv,.log">
@@ -590,9 +596,28 @@ async function pickPCB(tag,first=false){
  switching=true
  const version=liveId
  try{
-  const out=await api.public_board(version,tag)
+   const owner=cart
+   if(first&&!cart.material46?.evidence){
+    const result=await api.guide_exports87(version)
+    if(version!==liveId||cart!==owner)return
+    const items=result?.items||[]
+    if(items.length){
+     const current=items.find(x=>x.tag87===tag)||items[0]
+     tag=current.tag87
+     const all=[current,...items.filter(x=>x!==current)]
+     if(JSON.stringify(all).length<=3300000){
+      change80(cart,all,data.url)
+     }else if(JSON.stringify(current).length<=3300000){
+      change80(cart,[current],data.url)
+     }
+    }
+   }
+   const out=await api.public_board(version,tag)
   if(!out.token||version!==liveId)return
-  rememberBoard();clearBoard();publicTag=out.tag
+   const bank=[cart.material46?.evidence,...cart.bank66||[]]
+   const found=bank.find(x=>x?.tag87===out.tag)
+   if(found&&found!==bank[0])change80(cart,[found,...bank.filter(x=>x!==found)],data.url)
+   rememberBoard();clearBoard();publicTag=out.tag
   window.bindPublicBoard(out)
   const saved=boardWork[publicTag]
   if(saved&&linkedBoard){
@@ -601,7 +626,7 @@ async function pickPCB(tag,first=false){
    linkedBoard.count=$('fcount').textContent
   }
   $('msg').textContent=out.label
-  if(!first){revised('目标板变化');wizard();journey()}
+  if(!first){if(!found)revised('目标板变化');wizard();journey()}
  }finally{switching=false;spaceChanged()}
 }
 function drawKit(body,btn){
@@ -869,22 +894,63 @@ async function readLink(manual=false){
  }catch{$('msg').textContent='读取失败，请打开原页再读或仅分析文字。'}
  finally{for(const id of ['url','go','quick','restore','portal','readpage','plus'])$(id).disabled=false}
 }
-$('readOpened').onclick=async()=>{
+async function fallback87(token,reason){
+ const area=$('localResult86')
+ const r=await api.local_boards86(token)
+ if(token!==ticket)return
+ if(!r.items?.length){$('captureState').textContent=reason+' '+(r.error||'');return}
+  $('captureState').textContent='请核对上方工程名和板件。确认后会逐板读取，不会修改工程。'
+  for(const item of r.items||[]){
+   const card=document.createElement('section')
+   card.style.cssText='background:white;color:#20344d;padding:12px;border-radius:10px;margin-top:10px'
+   const title=document.createElement('b'),desc=document.createElement('p'),confirm=document.createElement('button')
+   title.textContent=item.title+' · 当前 '+item.active
+   desc.textContent='将读取 '+item.boards.length+' 块 PCB · '+item.boards.join('、')+'。网页版本未自动核实。'
+   confirm.type='button';confirm.className='primary';confirm.textContent='确认是这个副本，读取 '+item.boards.length+' 块板'
+   confirm.onclick=()=>{if(token===ticket)readProject86(item.key)}
+   card.append(title,desc,confirm);area.append(card)
+  }
+}
+$('readOpened').onclick=()=>readProject86(null)
+async function readProject86(key){
  const token=ticket,buttons=$('peek').querySelectorAll('button:not([disabled])')
  buttons.forEach(b=>b.disabled=true)
- $('captureState').textContent='正在核对打开的工程与板件，可能需要几分钟…'
+ const status87=$('captureState')
+ status87.className='busy87'
+ $('readOpened').textContent='读取中…'
+ $('peek').scrollTop=0
+ const started=Date.now()
+ let probing=false
+ const update86=()=>{if(ticket===token)$('captureState').textContent=(probing?'正在查找可确认的本地副本':key?'正在逐板读取 BOM、坐标、Gerber 和三维资料':'正在核对工程并读取板件')+' · '+Math.floor((Date.now()-started)/1000)+' 秒。请保持专业版打开，暂时不要切换标签。'}
+ update86()
+ const clock86=setInterval(update86,1000)
  try{
-  const pcb=await api.acquire_public(token)
+  $('localResult86').replaceChildren()
+  const pcb=await api.acquire_public(token,key)
   if(ticket!==token)return
   $('captureState').textContent=pcb.error||pcb.label
+  if(pcb.error){
+   $('edaHelp').hidden=false
+   probing=true;update86()
+   await fallback87(token,pcb.error)
+  }
   if(pcb.text&&!pcb.error){
+   status87.className='done87'
+   $('nofiles').hidden=true
    $('excerpt').value=pcb.text
    $('edaHelp').hidden=true
-   $('recap39').textContent='请检查上方板件数量与缺项，再生成方案。'
-   if(!secret)$('usepage').textContent='生成本机方案'
+   $('recap39').textContent='工程已加入本次资料。进入向导后，在「元件采购」点击有焊盘的位号可定位。'
+   const go87=el('button','进入复刻向导 →','primary')
+   go87.type='button'
+   go87.onclick=()=>$('usepage').click()
+   if(!secret)status87.append(document.createElement('br'),go87)
+   if(!secret)$('usepage').textContent='进入复刻向导'
   }
  }catch{$('captureState').textContent='读取中断。检查 PCB 标签页后重试，或先用网页。'}
- finally{buttons.forEach(b=>b.disabled=false)}
+ finally{
+  clearInterval(clock86);buttons.forEach(b=>b.disabled=false)
+  if(ticket===token){status87.classList.remove('busy87');$('readOpened').textContent='重新读取 PCB 与 BOM'}
+ }
 }
 $('retrySource').onclick=()=>{if($('go').disabled)return;if(!confirm('重新读取将替换当前预览中的编辑内容，继续吗？'))return;$('peek').close();$('go').click()}
 $('quick').onclick=()=>start(false)
@@ -898,7 +964,8 @@ async function preview(choose,ready){
  $('captureState').textContent=r.capture||'本次仅核对网页与附件，请单独检查工程。'
  $('retrySource').hidden=!ready||!!pendingDocs
  if(r.error){$('peek').close();$('msg').textContent=r.error+' 也可点「仅分析文字」生成教程，附件需另补。';return}
- $('edaHelp').hidden=!r.token||!!pendingDocs||!!r.capture&&!r.noBoard; $('excerpt').value=r.text;pendingPics=r.images||{};ticket=r.token
+ $('localResult86').replaceChildren();$('captureState').className='';$('nofiles').hidden=false
+ $('readOpened').textContent='读取 PCB 与 BOM'; $('edaHelp').hidden=!r.token||!!pendingDocs||!!r.capture&&!r.noBoard; $('excerpt').value=r.text;pendingPics=r.images||{};ticket=r.token
  $('photos').replaceChildren()
  $('picinfo').textContent=Object.keys(pendingPics).length?(secret?'可点图放大。只发送勾选的公开配图，最多 4 张，勾选烧录截图时最多两次 Go 请求。':'仅本机预览，未开启识图。'):'未提取可用正文配图，按文字分析。'
  for(let [id,src] of Object.entries(pendingPics)){
@@ -943,7 +1010,7 @@ async function start(fromPage=false,provided=null){
   try{
    if(r.url===url)restoreContext44(context44,r)
    if(r.hasBoard&&r.groups){
-    await pickPCB(null,true)
+    await pickPCB(null,true);wizard()
    }
   }finally{busy(false);await saveSpace()}
  }}

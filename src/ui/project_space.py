@@ -49,6 +49,13 @@ def capture(bridge):
     source=getattr(bridge,'_snapshot',None)
     lib=source[1] if source else None
     assets={k:getattr(lib,k) for k in FIELDS if hasattr(lib,k)}
+    # Only retain public project attachment addresses, never signed query strings.
+    import re
+    if lib and getattr(lib,'downloads84',None):
+        assets['downloads84']=[(x[0],x[1]) for x in lib.downloads84[:40]
+            if isinstance(x,(list,tuple)) and len(x)==2 and all(isinstance(v,str) for v in x)
+            and re.fullmatch(r'[\w .()+（）-]{1,100}\.(?:zip|ino|cpp|c|h|py|ini)',x[0],re.I)
+            and re.fullmatch(r'https://image\.lceda\.cn/(?:attachments|oshwhub/project)/[\w/-]+\.[a-zA-Z0-9]{1,8}',x[1])]
     batch=getattr(bridge,'_active_export',None)
     # Drop old session tokens. They are regenerated when the local snapshot opens.
     boards={k:v[1:] for k,v in batch[1].items()} if batch else {}
@@ -59,6 +66,9 @@ def hydrate(bridge,record,ui):
     state=dict(item,id=bridge.state['id']+1,busy=False)
     if 'kit' in ui:state['kit']=ui['kit']
     lib=SimpleNamespace(**record['assets'])
+    if state.get('firmware') and getattr(lib,'fw_blobs',None):
+        from src.agent_lab.firmware import environment95
+        environment95(state['firmware'].get('entries',[]),lib.fw_blobs)
     if state.get('kit'):
         from src.agent_lab.keypad import layout
         state['kit']=dict(state['kit'],keyboard=layout(lib))
@@ -66,6 +76,26 @@ def hydrate(bridge,record,ui):
     batch=(secrets.token_hex(12),boards) if boards else None
     lib.partial_bom_rows=partial_rows(batch)
     state['partialMaterials']=lib.partial_bom_rows
+    if batch:
+        from src.eda.coach66 import exported87
+        from src.eda.fabrication import outlines88
+        state['fab88']=outlines88(boards)
+        cart=ui.get('cart') or {}
+        active=(cart.get('material46') or {}).get('evidence') or {}
+        if active.get('origin66')=='live' and not active.get('tag87') and not cart.get('bank66'):
+            items=exported87(boards)['items']
+            def refs(board):
+                return {p['ref'] for p in board['links57']}
+            matches=[b for b in items if b['board66']==active.get('board66') and refs(b)==refs(active)]
+            if len(matches)==1 and (not ui.get('publicTag') or ui['publicTag']==matches[0]['tag87']):
+                others=[b for b in items if b is not matches[0]]
+                if len(json.dumps([ui,others],ensure_ascii=False))<3700000:
+                    active['tag87']=matches[0]['tag87']
+                    cart['bank66']=others
+                    cart.pop('plan83',None)
+    stored=ui.get('cart') or {}
+    saved=[(stored.get('material46') or {}).get('evidence'),*(stored.get('bank66') or [])]
+    bridge._saved93=(state['id'],[v for v in saved if isinstance(v,dict) and v.get('origin66')=='live'])
     bridge._active_export=batch
     bridge._decision=record['decision']
     bridge._offline_project=True

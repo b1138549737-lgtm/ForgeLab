@@ -235,15 +235,11 @@
     bubble.append(el('b',kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
     if(a.plan83){
       const info=a.plan83
-      if(info.fact)bubble.append(el('p','资料核对 · '+info.fact))
-      if(info.gaps?.length)bubble.append(el('p','待核对 · '+info.gaps.join(' / ')))
-      bubble.append(el('small','规划 · '+[...new Set(info.calls)].join(' / ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
-      for(const reason of info.errors)bubble.append(el('p','已重试 · '+reason))
-    }
-    if(a.agent82){
-      const info=a.agent82
-      bubble.append(el('small','工程助手 · '+info.calls.map(c=>c==='bom'?'物料':'焊盘').join(' → ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
-      for(const reason of info.errors)bubble.append(el('p','已重试 · '+reason))
+      const more=el('details','')
+      more.append(el('summary','查看核对依据'))
+      if(info.fact)more.append(el('p',info.fact))
+      if(info.gaps?.length)more.append(el('p',info.gaps.join(' / ')))
+      if(info.fact||info.gaps?.length)bubble.append(more)
     }
     if(a.citation){
       const d=el('details','')
@@ -324,7 +320,7 @@
     $('qatitle').textContent='复刻助手 · '+label()
     const status=$('qaEvidence')
     status.hidden=false;status.replaceChildren()
-    status.append(el('b',pageTitle(step)),el('div',(step>verified?'仅预习':'已确认 '+verified+'/7')+' · '+(cart.material46?.evidence?.head|| (data.hasBoard?'已有工程资料':'网页资料，缺工程核对'))))
+    status.append(el('b',pageTitle(step)),el('div',(step>verified?'仅预习':'已确认 '+verified+'/7')+' · '+((cart.material46?.evidence?.tag87?cart.material46.evidence.board66+' · '+cart.material46.evidence.groups61.length+' 组 BOM':cart.material46?.evidence?.head)|| (data.hasBoard?'已有工程资料':'网页资料，缺工程核对'))))
     const local=localFacts(step)
     if(local)status.append(el('div','仅本机 · '+local,'local44'))
     const other=openIssues().find(n=>n!==step&&!(tracing()&&n===6))
@@ -354,6 +350,13 @@
     if(pending){
       if(mine)messages.append(el('div',pending.q,'mine'))
       const row=el('div',mine?'正在核对作者资料…':'另一页的请求尚未结束。','reply')
+      const job=pending
+      clearInterval(job.clock87)
+      if(mine){
+        const tick=()=>{row.firstChild.nodeValue=job.sent87?'正在生成回答 · '+Math.floor((Date.now()-job.sent87)/1000)+' 秒':'正在核对项目资料…'}
+        row.classList.add('busy87');tick()
+        job.clock87=setInterval(()=>{if(job!==pending||!row.isConnected)clearInterval(job.clock87);else tick()},1000)
+      }
       row.append(control('停止等待',stopWaiting));messages.append(row)
     }
     if(notice)messages.append(el('div',notice,'reply notice44'))
@@ -455,7 +458,7 @@
       if(!result.local){
         if(!active44()||!dialog.open||!result.preview)return
         if(!await preview(result.preview,request.history.length)||!current())return
-        job.pulse=window.flow66?.begin(aiName()+' · 复刻助手','已确认发送','等待回答')
+        job.sent87=Date.now();sync()
         result=await api.companion44(id,request,result.preview)
         if(!current())return
       }
@@ -480,7 +483,7 @@
     }catch{
       if(current())notice='请求中断，请检查网络。原有对话和进度未改变。'
     }finally{
-      if(job.pulse)window.flow66?.end(job.pulse,!current()?'':job.answer?'已更新当前步骤的建议':notice,!current()?'dismiss':job.answer?'ok':'error')
+      clearInterval(job.clock87)
       if(pending===job){
         if(!current()&&owner===cart)notice='步骤或版本已改变，迟到的答复已丢弃。'
         pending=null;sync()
@@ -815,7 +818,7 @@
         finally{delete live.dataset.busy;pick.disabled=save.disabled=false}
       }
       const scan=control('从已打开的嘉立创 EDA 读取',()=>connect('list'),'primary');scan.id='scan63'
-      live.append(scan,
+      live.append(scan,control('我不知道如何在本地打开',()=>window.showLocal85()),
         el('small','打开专业版 PCB 页 → 选择窗口 → 核对板名。原工程仅在内存中解析。'),choices)
       area.append(live)
       pick.id='pick47'
@@ -1027,7 +1030,7 @@
       finally{
         loading45=false;window.lessonBusy66=false
         flow?.end(pulse,made?'本机自查进度保持不变。':msg,!valid()||(!made&&!msg)?'dismiss':made?'ok':'error')
-        if(ready()){wizard();if(msg&&valid()&&$('lesson45'))$('lesson45').append(el('p',msg))}
+        if(ready()){wizard();window.studio64?.refresh();if(msg&&valid()&&$('lesson45'))$('lesson45').append(el('p',msg))}
       }
     },p?'':'primary')
     make.id='make45';make.disabled=loading45;card.append(make)

@@ -48,6 +48,8 @@ def scan(name, blob):
             entries=sorted(z.infolist(), key=lambda x:not re.search(r'(?i)(?:main\.|platformio\.ini|\.ino$)',x.filename))
             for f in entries:
                 fn=PurePosixPath(f.filename.replace('\\','/')).name
+                if re.search(r'(?i)(?:^|/)(?:\.pio|examples?|demos?|tests?|node_modules|libdeps|third_party|libraries)(?:/|$)',f.filename.replace(chr(92),'/')):
+                    continue
                 if f.is_dir() or not FILE.fullmatch(fn) or f.file_size>min(350000,budget):
                     continue
                 budget-=f.file_size
@@ -174,6 +176,7 @@ def public_index(lib, get=None):
         try:
             payload=scan(name,get(url,8*1024*1024))
             results['attachments'].append(name+' · 已读取')
+            results['attachments'].extend(payload['attachments'][:5])
             results['source'].extend(payload['source'])
         except Exception:
             results['attachments'].append(name+' · 仅读到文件名')

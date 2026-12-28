@@ -18,7 +18,13 @@
   <a href="https://github.com/b1138549737-lgtm/ForgeLab/commits/main/">开发记录</a>
 </p>
 
-<p align="center">Windows · 0.3.0 源码预览　｜　<a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem">工具生态赛道</a> · #嘉立创EDA AI生态热身赛</p>
+<p align="center">Windows · 0.3.0 Preview 97　｜　<a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem">工具生态赛道</a> · #嘉立创EDA AI生态热身赛</p>
+
+## 下载 Windows x64 预览版
+
+[下载安装包](https://github.com/b1138549737-lgtm/ForgeLab/releases/download/v0.3.0-preview.97/ForgeLab-Setup.exe) · [免安装 ZIP](https://github.com/b1138549737-lgtm/ForgeLab/releases/download/v0.3.0-preview.97/ForgeLab-Windows-x64.zip) · [版本说明与校验值](https://github.com/b1138549737-lgtm/ForgeLab/releases/tag/v0.3.0-preview.97)
+
+双击安装包，确认后从开始菜单打开 ForgeLab 0.3.0 Preview 97。免安装版请完整解压，再运行 ForgeLab.exe。两种方式都需要 WebView2，无需另装 Python。此预览版未签名，请核对下载来源及 SHA-256。在线 AI 需自行配置密钥，专业版读板需要嘉立创 EDA 与 CLI。下文的源码启动说明供开发者使用。
 
 ## 从链接到焊盘
 

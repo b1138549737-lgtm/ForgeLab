@@ -34,3 +34,36 @@ def board_preview(blob):
         copper=all(names.count('gerber_'+side+'layer.'+suffix)==1 for side,suffix in [('top','gtl'),('bottom','gbl')])
         return dict(width=(max(xs)-min(xs))/100000,height=(max(ys)-min(ys))/100000,
                     double_hint=copper and all(n in simple or n.endswith(('.txt','.json','.drl','.gko')) for n in names))
+
+def outlines88(batch):
+    result={}
+    for tag,(_,files,_,_,summary,*_) in batch.items():
+        if not files.get('gerber'):continue
+        item=result[tag]=dict(size=len(files['gerber']),layers=[n for _,names in summary.get('layers',[]) for n in names])
+        try:
+            with _archive(files['gerber']) as z:
+                layer,=[p for p in z.infolist() if p.filename.lower().endswith('.gko') and p.file_size<200000]
+                text=z.read(layer).decode('ascii',errors='ignore')
+            if '%FSLAX45Y45*%' not in text or '%MOMM*%' not in text:continue
+            import math
+            path=[]
+            for line in text.splitlines():
+                line=line.strip()
+                if not line or line.startswith(('G04','%')) or not re.search('[XYIJ]',line):continue
+                m=re.fullmatch(r'G0([123])X(-?\d{1,9})Y(-?\d{1,9})(?:I(-?\d{1,9})J(-?\d{1,9}))?D0([12])\*',line)
+                if not m:raise ValueError
+                g,x,y,i,j,d=m.groups()
+                op='M' if d=='2' else 'L'
+                if g!='1':
+                    radius=math.hypot(int(i),int(j))
+                    a=math.atan2(-int(j),-int(i))
+                    b=math.atan2(int(y)-py-int(j),int(x)-px-int(i))
+                    sweep=(b-a if g=='3' else a-b)%(2*math.pi)
+                    if not sweep:raise ValueError
+                    op=f'A{radius} {radius} 0 {int(sweep>math.pi)} {int(g=="2")} '
+                px,py=int(x),int(y)
+                path.append(f'{op}{px} {-py}')
+            if path and path[0].startswith('M'):item['path']=' '.join(path)
+        except Exception:
+            continue
+    return result
