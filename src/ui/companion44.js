@@ -232,7 +232,7 @@
     messages.append(el('small',pageTitle(t.step)+status,'step44'),el('div',t.q,'mine'))
     const a=t.reply, bubble=el('div','','reply answer44')
     const kind={local:'本机提示',reference:'AI 建议 · 可核对来源',question:'AI 追问 · 缺少直接依据'}
-    bubble.append(el('b',kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    bubble.append(el('b',a.plan83?.composed99?'AI 建议 · 当前进度':kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
     if(a.plan83){
       const info=a.plan83
       const more=el('details','')

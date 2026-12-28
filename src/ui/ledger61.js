@@ -243,10 +243,11 @@ function progress98(cart,q,history=[]){
  const stock=groups.filter(g=>cart.stock89?.[stockKey89(ev,g)]).length
  const joints=(ev?.links57||[]).filter(x=>cart.tick66?.[x.ref]).length
  const failed=Object.values(cart.checks88||{}).filter(x=>x==='异常').length
- const parts=[]
+ const parts=[],boards=[]
  const requested=new Set([q,...history.slice(-1).map(x=>x.q)].flatMap(s=>String(s).toUpperCase().match(/(?<![A-Z0-9])[A-Z]{1,8}\d{1,5}(?![A-Z0-9])/g)||[]))
  for(const e of [ev,...cart.bank66||[]].slice(0,8)){
   if(!key80(e)||e.issues?.length)continue
+  if(e.groups61?.length&&e.groups61.every(g=>g.valid))boards.push({board:e.board66,groups:e.groups61.length})
   for(const g of e.groups61||[]){
    if(!g.valid)continue
    for(const ref of g.refs||[]){
@@ -256,7 +257,7 @@ function progress98(cart,q,history=[]){
    }
   }
  }
- return {stock,joints,failed,parts}
+ return {stock,joints,failed,parts,boards}
 }
 function invalidate98(cart){
  cart.serial84=(cart.serial84||0)+1

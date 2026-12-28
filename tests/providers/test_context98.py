@@ -86,7 +86,8 @@ class ContextTests(unittest.TestCase):
                 self.assertIn('compare_reference', str(messages[-1]))
                 return ModelResponse(parts=[ToolCallPart('compare_reference', {})])
             answer = dict(area='bom', then='board', branch='', cite='',
-                          evidence='attachments1', focus='compare')
+                          evidence='attachments1', focus='compare', reason='需要核对型号',
+                          move='分开核对两份物料表', observe='型号是否相同？', author_id='')
             return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, answer)])
 
         @asynccontextmanager

@@ -356,7 +356,7 @@ function ask89(){
  const context=pending.length&&!ref?'还有 '+pending.length+' 组未标记备齐，优先核对 '+pending.slice(0,3).map(g=>g.refs[0]).join('、')+'。未标记不代表必买。':''
  const questions=['请根据作者说明区分版本，告诉我先核对哪个标记。','如何根据板名、丝印和电路确定我选对了板？','请核对现有制板资料，还缺什么信息才能打样？',ref?'请核对这个位号的型号、封装、同组用量和选装条件。':'哪些物料需要额外采购，哪些可能是选装？',ref?'请根据焊盘和手册说明这个器件的方向和焊接顺序。':'我应该先核对哪一组器件的方向？','请区分应用源码、依赖示例和成品固件，告诉我还缺哪些烧录信息。',bad.length?'异常项目为'+bad.join('、')+'。请先给出一个断电检查步骤。':'请给我本项目逐项验收的预期现象。']
  const path97=m.pos===5?'当前向导显示「'+(document.querySelector('.program95>strong')?.textContent||'待核对')+'」。请先按作者资料核对这条路线，别猜地址。':''
- host.ask((prefix+focus+context+path97+(!ref&&!bad.length?'请规划下一步。':'')+questions[m.pos]+' 证据不足时请指出需要补充什么。').slice(0,480))
+ host.ask((prefix+focus+context+path97+(!ref?'请规划下一步。':'')+questions[m.pos]+' 证据不足时请指出需要补充什么。').slice(0,480))
 }
 function fit88(){
  if(m.pos===5&&$("build96"))build96()
