@@ -27,19 +27,25 @@ with sync_playwright() as pw:
  p.set_content(page_source)
  p.evaluate("""({item,data,ui,bundle})=>{
   window.logReview=[];window.savedReview=false;window.uiReview=ui;window.reviewData=data
-  const methods={frontend107:async()=>bundle,
+  const methods={diagnostic_report107:async()=>'本地会话',diagnostic_clear107:async()=>'已清空',frontend107:async()=>bundle,
      workspace_list:async()=>({items:window.savedReview?[item]:[]}),
      workspace_open:async()=>({data,ui}),workspace_save:async()=>({key:item.key}),
      preference64:async()=>false, has_saved_go:async()=>false, title65:async()=>false,labels56:async()=>[],
      appearance66:async()=>true,photo93:async(code,label)=>{logReview.push(['photo',code,label]);return {status:'unavailable'}}
   }
   window.pywebview={api:methods};window.dispatchEvent(new Event('pywebviewready'))
- }""",dict(item=item,data=state,ui=ui,bundle=Bridge.frontend107(None)))
+ }""",dict(item=item,data=state,ui=ui,bundle=object.__new__(Bridge).frontend107()))
  f=p.frame_locator('#studio64')
  try:
   f.locator('#rail [data-slot=button]').first.wait_for()
   f.get_by_text("还没有复刻记录",exact=True).wait_for()
   f.get_by_role('button',name='使用指南').click()
+  p.keyboard.press('Escape')
+  f.get_by_role('button',name='备份与恢复',exact=True).click()
+  f.get_by_role('button',name='本地诊断').click()
+  f.get_by_text('本地会话',exact=True).wait_for()
+  f.get_by_role('button',name='清空统计').click()
+  f.get_by_text('已清空',exact=True).wait_for()
   p.keyboard.press('Escape')
   p.evaluate('''async()=>{window.savedReview=true;await window.studio64.refresh()}''')
   f.get_by_role('button',name='我的项目',exact=True).first.click()

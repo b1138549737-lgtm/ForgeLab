@@ -584,7 +584,7 @@
    spaceChanged()
    return true
  }
- return {practice103:rev=>api.practice103(rev),archive103:key=>api.archive103(key),quantities101,targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
+ return {diagnostics107:clear=>clear?api.diagnostic_clear107():api.diagnostic_report107(),practice103:rev=>api.practice103(rev),archive103:key=>api.archive103(key),quantities101,targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
     if(pos!==3||boardBusy66||!setPart101(cart,data.url,ev,'stock',i,on))return false
     progress101(3)
     return true

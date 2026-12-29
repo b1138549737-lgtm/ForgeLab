@@ -25,8 +25,34 @@ def merge(base,result):
     return assemble(base,result)
 
 
+from . import diagnostics107
+
+
+def _timed107(event, fn, *args):
+    start=time.perf_counter()
+    failure='interrupted'
+    try:
+        result=fn(*args)
+        failure=False
+        if isinstance(result,dict) and result.get('error'):
+            failure=result.get('code') or True
+        return result
+    finally:
+        diagnostics107.record(event,(time.perf_counter()-start)*1000,failure)
+
+
 class Bridge:
+    def diagnostic_report107(self):
+        return diagnostics107.report()
+
+    def diagnostic_clear107(self):
+        diagnostics107.clear()
+        return diagnostics107.report()
+
     def frontend107(self):
+        return _timed107('frontend_load',self._frontend107)
+
+    def _frontend107(self):
         if os.environ.get('FORGELAB_CLASSIC_UI')=='1':
             return None
         base=Path(__file__).parent
@@ -1031,13 +1057,17 @@ class Bridge:
             path=Path(chosen if isinstance(chosen,str) else chosen[0])
             if path.suffix.lower()!=".flbackup":return "请使用 .flbackup 文件名。"
             if key:
-                self._projects.backup103(key,path)
+                _timed107('backup',self._projects.backup103,key,path)
                 return "已导出当前项目的本机加密备份。"
-            info=self._projects.restore103(path,preview=True)
+            try:
+                info=self._projects.restore103(path,preview=True)
+            except Exception:
+                diagnostics107.record('restore',failed='invalid')
+                raise
             if not self._main.create_confirmation_dialog("恢复为独立副本",
                      f"项目 {info['title']} · 已确认 {info['done']}/7。仅新建副本，原项目不变。确认恢复？"):
                 return "已取消，未恢复。"
-            self._projects.restore103(path,expected=info['digest'])
+            _timed107('restore',lambda:self._projects.restore103(path,expected=info['digest']))
             return "已恢复为独立副本，原项目未修改。"
         except FileExistsError:
             return "为保护已有备份，请换一个文件名。"
@@ -1051,6 +1081,9 @@ class Bridge:
         except Exception:return dict(error='无法读取工作区。')
 
     def workspace_save(self,number,key,ui):
+        return _timed107('workspace_save',self._workspace_save,number,key,ui)
+
+    def _workspace_save(self,number,key,ui):
         try:return dict(key=self._projects.save(self,number,key,ui))
         except ValueError as exc:
             if str(exc)=='concurrent':
@@ -1062,6 +1095,9 @@ class Bridge:
             return dict(error='未能写入本机工作区，请检查可用空间和写入权限。')
 
     def workspace_open(self,key):
+        return _timed107('workspace_open',self._workspace_open,key)
+
+    def _workspace_open(self,key):
         try:
             if self._station.monitor.poll()['running']:return dict(error='请先停止监视。')
             result=self._projects.open(self,key)
@@ -1710,6 +1746,10 @@ class Bridge:
 
 
 def desktop_page():
+    return _timed107('desktop_page',_desktop_page107)
+
+
+def _desktop_page107():
     """Compose exactly the desktop assets for both WebView2 and isolated verification."""
     page=Path(__file__).with_name("workshop.html").read_text(encoding="utf8")
     here=Path(__file__).parent

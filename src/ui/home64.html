@@ -153,9 +153,16 @@ function retry(url,msg){
 }
 function settings(){host.tool('config')}
 function eda(){host.tool('edaEntry')}
+async function diagnostics107(clear=false){
+ modal('本地诊断','<pre id="diag107" style="white-space:pre-wrap;font:inherit" role="status">读取中…</pre>'+
+   btn('folder','清空统计','diagnostics107(true)')+btn('folder','返回备份与恢复','storage103()'))
+ const target=$('diag107')
+ try{target.textContent=await host.diagnostics107(clear)}
+ catch{target.textContent='暂时无法读取本地统计。'}
+}
 function storage103(){
  const items=projects.map((p,i)=>btn('folder',p.name,'transfer103('+i+')','op')).join('')
- modal('备份与恢复','<p>当前存档位置</p><p style="overflow-wrap:anywhere">'+escape(location103||'暂不可用')+'</p><p>仅限同一台电脑、同一 Windows 用户。备份包含项目资料和进度，不含服务密钥、全局偏好或外部文件。请勿公开分享。</p>'+btn('folder','恢复为新项目','transfer103()','primary')+(items?'<h3>选择要备份的项目</h3><div style="max-height:30vh;overflow:auto">'+items+'</div>':''))
+ modal('备份与恢复','<p>当前存档位置</p><p style="overflow-wrap:anywhere">'+escape(location103||'暂不可用')+'</p><p>仅限同一台电脑、同一 Windows 用户。备份包含项目资料和进度，不含服务密钥、全局偏好或外部文件。请勿公开分享。</p>'+btn('folder','恢复为新项目','transfer103()','primary') +btn('help','本地诊断','diagnostics107()')+(items?'<h3>选择要备份的项目</h3><div style="max-height:30vh;overflow:auto">'+items+'</div>':''))
 }
 async function transfer103(i){
  const key=i==null?null:projects[i]?.key
