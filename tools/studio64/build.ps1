@@ -9,9 +9,25 @@ $guideArgs=@()
 if(Test-Path -LiteralPath '.forgelab-build/web64/guide85/step2.png'){
     $guideArgs=@('--add-data',"$PWD/.forgelab-build/web64/guide85/step[012].png;src/ui/guide85")
 }
-& $python -m PyInstaller @guideArgs --add-data "$cad;src/ui/cad67" --noconfirm --log-level ERROR --windowed --onedir --name ForgeLab --paths . --add-data "$PWD/src/ui/ForgeLab.ico;src/ui" --icon "$PWD/tools/studio64/ForgeLab.ico" --specpath .forgelab-build/web64 --workpath .forgelab-build/app64 --distpath dist/Studio97 --add-data "$PWD/src/ui/*.html;src/ui" --add-data "$PWD/src/ui/*.js;src/ui" --add-data "$PWD/src/ui/*.css;src/ui" --add-data "$PWD/src/ui/components64.NOTICE;src/ui" --recursive-copy-metadata pydantic-ai-slim --collect-data pydantic_ai --exclude-module playwright --exclude-module matplotlib --exclude-module pandas --exclude-module scipy --exclude-module pytest --exclude-module IPython tools/studio64/desktop.py
+& $python -m PyInstaller @guideArgs --add-data "$cad;src/ui/cad67" --noconfirm --log-level ERROR --windowed --onedir --name ForgeLab --paths . --add-data "$PWD/src/ui/ForgeLab.ico;src/ui" --icon "$PWD/tools/studio64/ForgeLab.ico" --specpath .forgelab-build/web101 --workpath .forgelab-build/app101 --distpath dist/Studio101 --add-data "$PWD/src/ui/*.html;src/ui" --add-data "$PWD/src/ui/*.js;src/ui" --add-data "$PWD/src/ui/*.css;src/ui" --add-data "$PWD/src/ui/components64.NOTICE;src/ui" --recursive-copy-metadata pydantic-ai-slim --exclude-module playwright --exclude-module matplotlib --exclude-module pandas --exclude-module scipy --exclude-module pytest --exclude-module IPython tools/studio64/desktop.py
 if($LASTEXITCODE){throw 'Packaging failed'}
-$licenses='dist/Studio97/ForgeLab/ThirdParty'
+# Keep Python distribution metadata, not provider development instructions.
+if (Test-Path -LiteralPath 'dist/Studio101/ForgeLab/_internal/pydantic_ai/.agents'){throw 'Unexpected development assets'}
+if ($guideArgs.Count) {
+    foreach ($n in 0,1,2) {
+        $original = ".forgelab-build/web64/guide85/step$n.png"
+        if (!(Test-Path -LiteralPath $original)) {continue}
+        $inputImage = Get-FileHash -LiteralPath $original -Algorithm SHA256
+        $stagedImage = Get-FileHash -LiteralPath "dist/Studio101/ForgeLab/_internal/src/ui/guide85/step$n.png" -Algorithm SHA256
+        if ($inputImage.Hash -ne $stagedImage.Hash) {throw 'Bundled help image mismatch'}
+    }
+}
+foreach($item in @('workshop.html','local85.html','guide64.html','home64.html','workflow101.js','ledger61.js','stages66.js','walk88.js','project_space.js','components64.js','theme66.css')){
+    $source=(Get-FileHash -LiteralPath "src/ui/$item" -Algorithm SHA256).Hash
+    $packed=(Get-FileHash -LiteralPath "dist/Studio101/ForgeLab/_internal/src/ui/$item" -Algorithm SHA256).Hash
+    if($source -ne $packed){throw "Bundled UI mismatch: $item"}
+}
+$licenses='dist/Studio101/ForgeLab/ThirdParty'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 $venv=Split-Path (Split-Path (Resolve-Path $python))
 foreach($package in Get-ChildItem "$venv/Lib/site-packages/*.dist-info" -Directory){
