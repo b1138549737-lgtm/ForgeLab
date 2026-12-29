@@ -84,8 +84,8 @@
      purchase79:pos===3&&ev?.groups61?.length&&ev.links57?.length&&!sheet?.mount59&&(sheet?.choices60?.length||sheet?.intent62)
        ?reviewPlan79(ev,sheet?.choices60||[],cart,sheet?.intent62):null,board:view||(!ev&&board?.border?board:null),
      lines:ev?.lines||(!ev&&board?.lines)||[],name:ev?.head||board?.name||publicTag||'未关联 PCB',
-     boards:ev?bank.map((x,i)=>({...data.coverage?.boards?.find(b=>x.tag87&&b.tag===x.tag87),tag:x.tag87||'local-'+i,name:x.board66})):data.coverage?.boards||[],tag:ev?.tag87||(!ev?publicTag:'local-0'),kit:data.kit,files,packs95:data.firmware?.packages||[],routes97:data.firmware?.routes97||[],clues95:data.firmware?.clues||[],
-     notes:notes[pos]||'',previousNotes101:cart.previousNotes101?.[pos-5]||'',revision101:revision80(cart),lock:document.querySelector('#wizard .wStatus')?.textContent||'',
+     boards:ev?bank.map((x,i)=>({...data.coverage?.boards?.find(b=>x.tag87&&b.tag===x.tag87),tag:x.tag87||'local-'+i,name:x.board66})):data.coverage?.boards||[],tag:ev?.tag87||(!ev?publicTag:'local-0'),kit:data.kit,files:files.map(x=>({...x,boot102:bootFile102(x.name)})),packs95:data.firmware?.packages||[],routes97:data.firmware?.routes97||[],clues95:data.firmware?.clues||[],
+     flashResult102:cart.flashResult102,notes:notes[pos]||'',previousNotes101:cart.previousNotes101?.[pos-5]||'',revision101:revision80(cart),lock:document.querySelector('#wizard .wStatus')?.textContent||'',
      can:!!confirm&&!confirm.disabled,esp:!$('espEntry').hidden,group:data.groups[route[pos][5]]||[]}
  }
  async function refresh(){
@@ -143,6 +143,13 @@
  function note(text){
    const area=document.querySelector('#wizard .stepNote')
    if(area){area.value=text;area.dispatchEvent(new Event('input'))}
+ }
+ function flashResult102(value){
+   if(pos!==5||verified!==5||!['pending','failed','written','notNeeded'].includes(value))return
+   cart.flashResult102=value
+   invalidate98(cart)
+   note(document.querySelector('#wizard .stepNote')?.value||'')
+   spaceChanged()
  }
  function confirmStep(){
    const b=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
@@ -557,6 +564,6 @@
     if(pos!==3||boardBusy66||!setPart101(cart,data.url,ev,'stock',i,on))return false
     progress101(3)
     return true
-   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88,gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),focus98:()=>({conflict:pos===3?conflict98(cart):"",plan:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null}),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88,gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),focus98:()=>({conflict:pos===3?conflict98(cart):"",plan:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null}),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,flashResult102,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

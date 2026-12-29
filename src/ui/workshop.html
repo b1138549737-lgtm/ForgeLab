@@ -564,6 +564,10 @@ function wizard(){
   if(window.studio64){
    const hold=reviewBlock101(cart,data,pos)
    if(hold)return hold
+   if(pos===5){
+    const pending=programResult102(cart.flashResult102,note.value)
+    if(pending)return pending
+   }
   }
   if(pos===4&&selector&&!selectionOK)return '请先核对电源选择题。'
   if(pos===4&&!hasGuide&&$('fcount').textContent.split(' / ')[0]!==String(points.length))return '还有位置未复核。可先预习烧录，不要直接操作实板。'

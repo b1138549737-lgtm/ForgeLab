@@ -420,7 +420,7 @@ function rememberBoard(){
 }
 function spaceSnapshot(){
  rememberBoard()
- return {cart,pos,stage,verified,notes,done:[...checked],guided,additions:localDocs(),boardWork,publicTag,incidentLog}
+ return {cart,pos,stage,verified,notes,done:[...checked],guided,additions:localDocs(),boardWork,publicTag:cart.material46?.evidence?.tag87??(cart.material46?.evidence?'':publicTag),incidentLog}
 }
 function spaceChanged(){
  if(!liveId||active||switching||spaceLoading||!data.groups)return
@@ -561,7 +561,9 @@ async function openSpace(key){
   checked=new Set(u.done);notes=u.notes;guided=u.guided;pos=u.pos;stage=u.stage
   cart=u.cart||{values:{},sources:{}};boardWork=u.boardWork||{};incidentLog=u.incidentLog||[]
   $('url').value=data.url
-  if(data.hasBoard)await pickPCB(u.publicTag||null,true)
+  // A legacy public preview may refer to a different board in the bank.
+  const board=cart.material46?.evidence
+  if(data.hasBoard&&(!board||board.tag87))await pickPCB(board?.tag87||u.publicTag||null,true)
   verified=u.verified;render();drawHistory()
   lastUI=JSON.stringify(spaceSnapshot())
   $('msg').textContent='已从本机恢复 · 未联网，未连接硬件。重新读取链接会另存一次分析。'

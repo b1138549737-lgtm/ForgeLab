@@ -34,7 +34,7 @@ function ledger61(ev,rows,decisions,confirmed,hold=false,review=new Set()){
       const p=parts.get(ref)
       let status=states.get(ref)||'计入'
       if(!p||!group.valid||!p.linked||p.issue||!p.label||group.label==='规格待补'||group.reason101||group.hold101)status='待核'
-      if(p?.linked&&/^(NC|DNI|DNP)$/i.test(p.value60)&&states.get(ref)!=='待核')status='留空'
+      if(p?.linked&&/^(N\/?C|DNI|DNP)$/i.test(p.value60)&&states.get(ref)!=='待核')status='留空'
       if(hold||review.has(ref)||repeated.has(ref))status='待核'
       totals[status]++
       items.push({ref,status,side:p?.side||'板面未知',reason:repeated.has(ref)?'BOM 位号重复，请查同版原表':hold?'作者提醒原表存疑':review.has(ref)?'正文与表内规格需对照':p?.issue||(!group.valid?'核对原表':status==='待核'?'核实选择与配套关系':'')})
@@ -214,6 +214,7 @@ function useSource101(cart,index){
  else delete cart.files84
 }
 function resetChecks101(cart,all=false){
+ delete cart.flashResult102
  cart.checks88={}
  delete cart.checkCount101
  const key=key80(cart.material46?.evidence)||'project'
@@ -236,7 +237,7 @@ function supplement80(cart,updated){
  carryAssembly101(cart)
  delete cart.lesson45;delete cart.agent82
  if(old.evidence!==updated.evidence){
-   for(const k of ['choice59','decisions60','confirm61','stock89','tick66','bank66','boardStates80','stages101','checks88','checkCount101','previousNotes101','quantities101','assembly101'])delete cart[k]
+   for(const k of ['flashResult102','choice59','decisions60','confirm61','stock89','tick66','bank66','boardStates80','stages101','checks88','checkCount101','previousNotes101','quantities101','assembly101'])delete cart[k]
    if(old.evidence)useSource101(cart,null)
  }
  cart.material46=updated
@@ -254,7 +255,7 @@ function change80(cart,boards,url){
  if(cart.quantities101)cart.quantities101=retained(cart.quantities101)
  for(const key in cache)if(!kept.has(key))delete cache[key]
  invalidate98(cart)
- const fields=['choice59','decisions60','confirm61','stock89','tick66','agent82','previousNotes101','assembly101']
+ const fields=['flashResult102','choice59','decisions60','confirm61','stock89','tick66','agent82','previousNotes101','assembly101']
  if(from&&kept.has(from)){
    const lesson=cart.lesson45
    carryAssembly101(cart)
@@ -333,7 +334,8 @@ function conflict98(cart){
  const ev=cart.material46?.evidence
  if(!ev||!cart.bank66?.length)return ''
  const seen=new Set(cart.bank66.flatMap(e=>(e.groups61||[]).filter(g=>g.valid).flatMap(g=>g.refs)))
- const refs=(ev.groups61||[]).filter(g=>g.valid&&!cart.stock89?.[stockKey89(ev,g)]).flatMap(g=>g.refs)
+ const checked=parts101(cart,cart.lesson45?.url??cart.assembly101?.url)
+ const refs=(ev.groups61||[]).filter((g,i)=>g.valid&&!checked.stock[i]).flatMap(g=>g.refs)
   .filter(ref=>seen.has(ref)&&/^[A-Z]{1,8}\d{1,5}$/.test(ref))
  refs.sort((a,b)=>Number(/^(FPC|J|CN|USB)/.test(b))-Number(/^(FPC|J|CN|USB)/.test(a)))
  const rows=progress98(cart,refs.slice(0,12).join(' ')).parts
@@ -442,8 +444,9 @@ function parts101(cart,url){
    if(!reason&&pending.length)reason='装配条件待核，暂不合计'
    if(!reason&&!included.length)reason='本组留空，不计入采购'
    const canStock=!reason&&!!included.length
-   const ready=canStock&&cart.stock89?.[stockKey89(ev,g)]===true
-   groups.push({canStock,ready,reason,count:canStock?included.length:null})
+   const stockKey=canStock?stockKey89(ev,{...g,refs:included,qty:included.length}):null
+   const ready=canStock&&cart.stock89?.[stockKey]===true
+   groups.push({canStock,ready,reason,stockKey,count:canStock?included.length:null})
    stock.push(ready)
    if(canStock)result.stockTotal++
  }
@@ -464,7 +467,7 @@ function setPart101(cart,url,ev,kind,id,on){
  const p=parts101(cart,url)
  let slot,key
  if(kind==='stock'&&Number.isInteger(id)&&p.groups[id]?.canStock){
-   slot='stock89';key=stockKey89(ev,ev.groups61[id])
+   slot='stock89';key=p.groups[id].stockKey
  }else if(kind==='tick'&&typeof id==='string'&&p.byRef[id]?.canTick){
    slot='tick66';key=id
  }else return false

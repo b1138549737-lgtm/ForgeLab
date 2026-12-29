@@ -21,7 +21,7 @@ function configure60(card,rows,ev,cart,changed,extras,intent){
         const btn=el('button',v||'未决定')
         btn.type='button';btn.dataset.pick60=v
         btn.setAttribute('aria-pressed',String(picked===v))
-        btn.onclick=()=>{cart.decisions60??={};cart.decisions60[key]=v;changed();render()}
+        btn.onclick=()=>{if(cart.decisions60?.[key]===v)return;cart.decisions60??={};cart.decisions60[key]=v;changed();render()}
         tools.append(btn)
       }
       if(row.proof)item.append(el('small',row.proof))

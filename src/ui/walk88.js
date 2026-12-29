@@ -107,7 +107,7 @@ function joint88(){
  (unlisted.length?more88('表外位号 · 先核对是否装配',unlisted.map(p=>solderLine101(p.ref,byRef.get(p.ref))).join('')):'')+'</div>'
 }
 function firmware95(files,extra=[]){
- const rows=files.map(v=>({name:String(v.name||v).replaceAll('\\','/'),zip:v.package||'',chip:v.chip||'',status:v.status||'',env:v.env95||[],paired:v.local101&&v.paired101}))
+ const rows=files.map(v=>({name:String(v.name||v).replaceAll('\\','/'),boot102:v.boot102,zip:v.package||'',chip:v.chip||'',status:v.status||'',env:v.env95||[],paired:v.local101&&v.paired101}))
  for(const item of extra){
   const match=String(item).match(/^([^/\\]+?\.(?:ini|cpp|ino|c|py)) · \d+ 字节$/i)
   if(match)rows.push({name:match[1],zip:'',added:true})
@@ -171,7 +171,7 @@ function companions101(rows){
  for(const row of rows){
    const filename=row.name.split('/').pop()
    if(!/\.bin$/i.test(filename))continue
-   const role=roles.find(([pattern])=>pattern.test(filename))
+   const role=roles.find(([pattern],i)=>i===0&&row.boot102!=null?row.boot102:pattern.test(filename))
    if(role)parts.push(role[1]+' · '+filename)
  }
  return parts
@@ -494,8 +494,11 @@ function step88(k){
  const info=(m.ai&&!s.local?'<div class="source"><b>助手建议</b><p>'+esc(s.action)+'</p>'+esc(s.check)+'</div>':'')+planPanel83()+tasks84()+tool('全部资料','details')+tool('补充资料','supply')+tool('详细检查','note')+
  (m.group.length?more88('资料摘录',m.group.map(x=>'<p>'+esc(x.text)+'</p>').join('')):'')+(k<5?'<label class="note91">本步笔记<textarea id="notes" maxlength="800" placeholder="记录结果或疑问" oninput="note(this.value)"></textarea></label>':'')
  const previous=m.previousNotes101?more88('查看更换程序前的记录','<p>'+esc(m.previousNotes101)+'</p>'):''
+ const options=[['pending','还没写入'],['failed','写入失败'],['written','已写入'],['notNeeded','无需烧录']]
+ const result=k===5?'<fieldset class="result102"><legend>实际烧录结果</legend>'+options.map(([key,label])=>
+   '<label><input type="radio" name="flash102" value="'+key+'" '+((m.flashResult102||'pending')===key?'checked ':'')+(m.verified===5?'':'disabled ')+'onchange="host.flashResult102(this.value);guard()">'+label+'</label>').join('')+'</fieldset>':''
  const record='<textarea id="notes" maxlength="800" placeholder="'+(k===5?'记录固件版本、实际运行现象，或无需烧录的依据':'写下预期效果和实际表现，没测过就留空')+'" oninput="note(this.value)"></textarea>'
- return '<div class="main88">'+main+(k>=5?'<label class="note91">'+(k===5?'程序记录':'实测记录')+' · 确认前填写'+record+'</label>'+previous:'')+'</div>'+more88(k>=5?'助手建议与资料':'助手建议、资料与笔记',info)
+ return '<div class="main88">'+main+result+(k>=5?'<label class="note91">'+(k===5?'程序记录':'实测记录')+' · 确认前填写'+record+'</label>'+previous:'')+'</div>'+more88(k>=5?'助手建议与资料':'助手建议、资料与笔记',info)
 }
 function hint89(k){
  const tips=['先看项目用途和版本。找到目标板名后，再核对工程。',m.ev?'已读到部分资料。还需要与该版本对应的 PCB 板图。':'先在本地 EDA 打开目标 PCB，再读取工程。','先核对工程与版本，再准备制板预览。','先找同版物料表，再按位号核对缺件。',b?'先断电。点位号放大焊盘，核对实物方向。':'先核对同版板图和焊盘，再看装配位置。','先匹配主控和固件版本，再选择写入工具。','按实测结果记录。遇到异常，先暂停并排查。']

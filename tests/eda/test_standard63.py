@@ -28,3 +28,18 @@ class StandardEvidence(unittest.TestCase):
         for files in (self.files("R9"), self.files(second="R1"), self.files(coord="NaN"), self.files()[:1]):
             with self.assertRaises(ValueError):
                 combine(files)
+
+    def test_board_and_table_identity(self):
+        for model, conflict in [('ESP32-S3',True),('esp32c3',False),('',False)]:
+            files=self.files()
+            files[0]=('board.json',files[0][1].replace(b'package`LED`',b'package`LED`Manufacturer Part`ESP32-C3`',1))
+            files[1]=('bom.csv',files[1][1].decode('utf16').replace('Test\tC1234',model+'\tC1234').encode('utf16'))
+            ev=combine(files)
+            g=ev['groups61'][0]
+            self.assertEqual(bool(g.get('conflict102')),conflict)
+            if conflict:
+                self.assertFalse(g['valid'])
+                self.assertIn('ESP32-C3',ev['text'])
+                self.assertIn('ESP32-S3',g['reason101'])
+            if not model:
+                self.assertIn('未交叉核实',ev['text'])

@@ -551,7 +551,7 @@
       const raw=note.value.trim()
       const text=raw.replace(/(?:没有|未出现|未见|无|未发生|未发现|并无|未发生过)(?:任何)?(?:故障|报错|错误|异常|问题|冒烟|焦味|短路|火花|过热|发热|异常发热|烧焦)/g,'')
       const alarm=/冒烟|火花|烧焦|焦味|烫手|严重发热|异常发热|电池鼓包|电池漏液/.test(text)
-      const practice=/(?:模拟|假设|仅预习|只是预习|尚未实测|未上板|未接实物|还没实测|尚未烧录|没有实物|没接设备|没接实物|仅演练|还未实测|未接设备)/.test(text)
+      const practice=/(?:模拟|假设|仅预习|只是预习|尚未实测|未上板|未接实物|还没实测|尚未烧录|没有实物|没接设备|没接实物|仅演练|还未实测|未接设备)/.test(text.replace(/模拟电路|模拟信号/g,''))
       const stuck=/卡住|没找到|不确定|不清楚|不认识|看不懂|分不清|找不到|不知道|失败|不能识别|无法|没法|没有图|缺少|缺图|不亮|缺行|缺列|黑屏|全灭|报错|没反应|错误|方向反|无法确认|没识别|异常|超时|断开了|连不上|闪退|不匹配|没有板图|只有原理图|只有网页|不显示|没亮/.test(text)||
           step===6&&/(?:只有|仅有|唯有|只剩|就剩).{0,9}(?:行|列|角|半|颗|个|片|一排).{0,3}(?:亮|有光|有显示)|只亮(?:了|着)?|偏色|亮度不均|花屏|闪烁|坏点|位置错位|显示错位|部分熄灭|全黑/.test(text)
       const resolved=/(?:已排除|已恢复正常|已经解决|问题已解决|已处理完|已解决|现已正常)[。！.\s]*$/.test(text)
@@ -1086,7 +1086,12 @@
       }
       display59()
     }
-    if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,spaceChanged,row?.extras61,row?.intent62)
+    if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,()=>{
+      invalidate98(cart)
+      verified=Math.min(verified,3)
+      resetChecks101(cart)
+      spaceChanged()
+    },row?.extras61,row?.intent62)
   }
   function apply45(steps){
     const p=plan45()

@@ -115,6 +115,21 @@ class Program101(unittest.TestCase):
 
 
 class Workspace101(unittest.TestCase):
+    def test_mixed_board_reopen(self):
+        with tempfile.TemporaryDirectory() as tmp,patch('src.ui.project_space.protect',lambda b,*_:b):
+            path=Path(tmp)/'mixed.db'
+            main=dict(board66='main',fingerprint57='a',tag87='M')
+            display=dict(board66='display',fingerprint57='b',origin66='live')
+            cart=dict(material46=dict(evidence=display),bank66=[main],files84=dict(programs101=[dict(name='display.bin')]))
+            ui=dict(cart=cart,pos=4,verified=4,notes=['','显示板'],done=[],stage=2,seq=1,publicTag='M')
+            a=NS(state=dict(busy=False,id=1,title='test',url='local',groups=[['one']]))
+            key=Projects(path).save(a,1,'',ui)
+            saved=Projects(path).open(NS(state=dict(busy=False,id=0)),key)['ui']
+            self.assertEqual(saved['publicTag'],'')
+            self.assertEqual(saved['cart'],cart)
+            self.assertEqual((saved['verified'],saved['notes'][1]),(4,'显示板'))
+
+
     def test_two_windows_conflict_even_if_stale_writer_has_larger_sequence(self):
         # The portable double covers optimistic concurrency only, never production encryption.
         with tempfile.TemporaryDirectory() as tmp,patch('src.ui.project_space.protect',lambda b,*_:b):

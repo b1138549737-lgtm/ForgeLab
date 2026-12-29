@@ -2,9 +2,16 @@
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 
 from .standard_local import parse
+
+
+def _part_key(value):
+    # Do not erase significant suffixes or infer a part from a display label.
+    value = re.sub(r"\s+", "", value.upper())
+    return re.sub(r"^ESP32[-_]?([CSH])(?=\d)", r"ESP32\1", value)
 
 
 def combine(files, *, allow_single=False):
@@ -28,7 +35,7 @@ def combine(files, *, allow_single=False):
         if sum(x["qty"] for x in groups) > 300:
             raise ValueError
         indexed = {ref: g for g in groups for ref in g["refs"].split(",")}
-        parts, pads, layers = {}, {}, {}
+        parts, pads, layers, manufacturer = {}, {}, {}, {}
         count = 0
         for shape in json.loads(raw.decode("utf-8-sig"))["shape"]:
             if shape.startswith("TRACK~"):
@@ -44,10 +51,13 @@ def combine(files, *, allow_single=False):
                     layers.setdefault(fields[2], []).append([abs(number(fields[1])), path])
             if not shape.startswith("LIB~"):
                 continue
-            _, *items = shape.split("#@$")
+            header, *items = shape.split("#@$")
+            fields = header.split("~")[3].split(chr(96))
+            attrs = dict(zip(fields[::2], fields[1::2]))
             ref = next(v.split("~")[10].strip().upper() for v in items if v.startswith("TEXT~P~"))
             if ref not in indexed or ref in parts:
                 raise ValueError
+            manufacturer[ref] = (attrs.get("Manufacturer Part") or attrs.get("Manufacturer Part Number") or "").strip()
             points,pins = [],{}
             for s in items:
                 if not s.startswith("PAD~"):
@@ -73,12 +83,32 @@ def combine(files, *, allow_single=False):
         result = link(dict(pcb="标准版 PCB · 仅焊盘层", parts=parts),
                       [dict(name=r["name"], model=r["model"], package=r["detail"], status=r["status"],
                             ref=r["refs"], qty=r["qty"]) for r in rows])
+        if not single:
+            from .parts101 import identity
+            for group in result["groups61"]:
+                bom = group["model101"]
+                conflicts, missing = [], []
+                for ref in group["refs"]:
+                    pcb = identity(manufacturer.get(ref))["model101"]
+                    if not pcb or not bom:
+                        missing.append(ref)
+                    elif _part_key(pcb) != _part_key(bom):
+                        conflicts.append(f"{ref} 板图 {pcb[:64]} / BOM {bom[:64]}")
+                if missing:
+                    result["issues"].append("缺少一方型号，未交叉核实 · " + ",".join(missing))
+                if conflicts:
+                    reason = "型号不一致，请换回同版资料 · " + "；".join(conflicts)
+                    group.update(valid=False, hold101=True, conflict102=reason, reason101=reason)
+                    result["issues"].insert(0, reason)
+            result["text"] = "\n".join([result["head"], *result["issues"], *result["lines"]])
+            if len(result["text"]) > 50000:
+                raise ValueError
         flat = [p for group in pads.values() for p in group]
         x, y = [p[2] for p in flat], [p[3] for p in flat]
         border = f"M{min(x)-10} {min(y)-10}H{max(x)+10}V{max(y)+10}H{min(x)-10}Z"
     except (ValueError, StopIteration, TypeError, IndexError, KeyError, AttributeError) as exc:
         raise ValueError("请同时选择同版标准版 PCB JSON 与独立 BOM，核对位号、数量和文件格式。") from exc
-    result["view59"] = dict(border=border, layers=layers, pads=pads,
+    result["view59"] = dict(border=border, layers=layers, pads=pads, outlineWarning="焊盘范围示意，缺少真实板框",
                             warning="虚拟范围框，仅显示部分走线及焊盘。焊盘层不代表发光方向，无原理图，不能用于制板。")
     result["fingerprint57"] = hashlib.sha256(raw + (b'' if single else table[1])).hexdigest()
     from .rails74 import classify

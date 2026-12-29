@@ -89,8 +89,11 @@ function dock(on,byHand=true,preserve=false){
  if(byHand&&!showing100)manual=on
  if(on&&!b){toast('先在「工程核对」关联板图，再定位焊盘。');if(byHand&&m.pos!==1)host.next(1);on=false}
  if(on&&(!showing100||innerWidth<1400))host.closeChat()
+ $('pin').setAttribute('aria-expanded',String(!!on))
+ if(!on&&$('dock').contains(document.activeElement))$('pin').focus()
  $('dock').hidden=!on; if(typeof assist90==='function')assist90();$('pin').textContent=on?'收起板图':'查看 PCB'
  if(!on){hideCoach68();halt66();close3D66();return}
+ if(byHand&&innerWidth<=1100)$('dock').querySelector('[aria-label="收起板图"]').focus()
  $('bname').textContent=m.materials[0]?.name||m.name
  $('bname').title=m.name
  $('faces').innerHTML=btn('正面','face(1)',layer===1?'on':'')+btn('背面','face(2)',layer===2?'on':'')+

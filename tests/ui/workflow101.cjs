@@ -189,7 +189,7 @@ assert.equal(fit({name:'fw.hex',status:'格式异常'},{name:'a.uf2',status:'格
 assert.equal(fit({name:'partition.bin'}),'conflict')
 assert.equal(fit({name:'firmware.bin'},{name:'platformio.ini',targets101:['esp32-c3-devkitm-1']}),'review')
 assert.equal(fit(bin('ESP32-C3'),{name:'platformio.ini',targets101:['esp32-s3-devkitc-1']}),'conflict')
-assert.equal(fit({name:'bootloader.bin'},bin('ESP32-C3')),'match')
+assert.equal(fit({name:'bootloader.bin'},bin('ESP32-C3')),'review')
 assert.equal(fit({name:'bootloader.bin',chip:'ESP32-S3'},bin('ESP32-C3')),'conflict')
 assert.equal(fit({name:'fw/bootloader.bin',chip:'ESP32-C3'},bin('ESP32-C3')),'match')
 assert.match(api.reviewBlock101({material46:{evidence:mcu}},{firmware:{entries:[bin('ESP32-S3'),bin('ESP32-S3')]}},5),/ESP32-S3/)
@@ -206,3 +206,38 @@ assert.equal(fit({name:'platformio.ini',targets101:['esp32-c3-devkitm-1'],partia
  assert.equal(api.programFiles101(index,choice)[0].name,'local.bin')
 }
 console.log('workflow101 OK · adding a board, changing a program and rejecting mismatching sets')
+
+for(const note of ['未写入','本次尚未写入，等待配套固件','固件版本 1.2，写入失败']){
+ assert.ok(api.programResult102('written',note))
+}
+assert.ok(api.programResult102('failed','固件 1.2'))
+assert.ok(api.programResult102('pending','已测试'))
+assert.equal(api.programResult102('notNeeded','无需烧录，作者说明这是纯模拟电路'),'')
+assert.equal(api.programResult102('written','固件 1.2，已写入，正常启动'),'')
+for(const name of ['firmware.bootloader.bin','sub/project_bootloader.bin']){
+ assert.equal(fit({name,chip:'ESP32-S3'},bin('ESP32-C3')),'conflict')
+ assert.equal(fit({name,chip:'ESP32-C3'},bin('ESP32-C3')),'match')
+}
+assert.equal(fit({name:'bootloader.bin',chip:'ESP32-C3'},{name:'b.bootloader.bin',chip:'ESP32-C3'},bin('ESP32-C3')),'review')
+assert.equal(api.firmwareFit101({groups61:[{valid:false,conflict102:'U1 型号冲突'}]},[bin('ESP32-S3')]).level,'conflict')
+{
+ const ev=board('test','K1','顶面')
+ ev.groups61[0].refs.push('C2')
+ ev.groups61[0].qty=2
+ ev.links57.push({ref:'C2',side:'顶面'})
+ ev.view59.pads.C2=[[1,1]]
+ for(const p of ev.links57)Object.assign(p,{linked:true,label:'完整'})
+ const rule={kind:'optional',refs:['C2'],quote:'可省略',countable:true}
+ const key=JSON.stringify([rule.quote,['保留','省略']])
+ const c={material46:{evidence:ev},decisions60:{[key]:'省略'},assembly101:{key:api.key80(ev),url,choices60:[rule]}}
+ const check=()=>api.parts101(c,url).groups[0]
+ assert.equal(check().count,1)
+ for(const i of [0,1])assert.equal(api.setPart101(c,url,ev,'stock',i,true),true)
+ assert.equal(check().ready,true)
+ rule.refs=['C1']
+ assert.equal(check().ready,false)
+ c.decisions60[key]='保留'
+ assert.equal(check().count,2)
+ assert.equal(check().ready,false)
+ assert.equal(api.parts101(c,url).stock[1],true)
+}

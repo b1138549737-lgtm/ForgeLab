@@ -97,6 +97,10 @@ def hydrate(bridge,record,ui):
                     cart['bank66']=others
                     cart.pop('plan83',None)
     stored=ui.get('cart') or {}
+    active=(stored.get('material46') or {}).get('evidence')
+    if active:
+        # Prior saves sometimes retained the public preview of a different PCB.
+        ui['publicTag']=active.get('tag87') or ''
     saved=[(stored.get('material46') or {}).get('evidence'),*(stored.get('bank66') or [])]
     bridge._saved93=(state['id'],[v for v in saved if isinstance(v,dict) and v.get('origin66')=='live'])
     bridge._active_export=batch

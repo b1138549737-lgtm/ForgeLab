@@ -20,6 +20,9 @@ function target101(text,config=false){
  if(config&&/^(PICO|PICOW|RPIPICO)$/.test(s))return 'RP2040'
  return s.match(/RP(?:2040|2350)|CH32[A-Z]\d{3}|(?:STM|AT)32[A-Z]\d{3}/)?.[0]||''
 }
+function bootFile102(name){
+ return /bootloader[^/\\]*\.bin$/i.test(String(name))
+}
 function firmwareFit101(ev,files){
  const unique=xs=>[...new Set(xs.filter(Boolean))]
  const hardware=unique((ev?.groups61||[]).filter(g=>g.valid&&!g.hold101).map(g=>target101(g.model101??g.label)))
@@ -28,12 +31,15 @@ function firmwareFit101(ev,files){
  const configs=entries.filter(x=>/(^|[\\/])platformio\.ini$/i.test(x.name))
  const usable=images.filter(x=>!/异常|空文件|不能单独/.test(x.status||''))
  const binaries=unique(usable.map(x=>target101(x.chip)))
- const boot=unique(entries.filter(x=>/(?:^|[\\/])bootloader[^/\\]*\.bin$/i.test(x.name)).map(x=>target101(x.chip)))
+ const loaders=entries.filter(x=>bootFile102(x.name))
+ const boot=unique(loaders.map(x=>target101(x.chip)))
  const environments=configs.flatMap(x=>x.targets101||[]).map(s=>target101(s,true))
  const configured=unique(environments)
  const targets=unique([...binaries,...configured])
  const result=(level,message)=>({level,message,hardware,targets})
  const separate=(a,b)=>a.length&&b.length&&!a.some(x=>b.includes(x))
+ const conflict=ev?.groups61?.find(g=>g.conflict102)
+ if(conflict)return result('conflict',conflict.conflict102)
  if(images.length&&!usable.length)
    return result('conflict','候选程序的格式检查均未通过，请重新获取配套文件。')
  if(!images.length&&!configs.length){
@@ -52,10 +58,10 @@ function firmwareFit101(ev,files){
    return result('conflict','工程配置指向 '+configured.join('、')+'，当前板物料为 '+hardware.join('、')+'。请核对工程版本。')
  if(binaryKnown&&configKnown&&separate(binaries,configured))
    return result('conflict','文件头与工程配置的主控不一致。请分别核对来源与板件版本。')
- if(images.length>1||configs.length>1||hardware.length>1||targets.length>1||boot.length>1)
+ if(images.length>1||configs.length>1||hardware.length>1||targets.length>1||loaders.length>1)
    return result('review','存在多份程序、环境或主控，先按板名、版本和功能确定一组。')
  if(!hardware.length||!targets.length)return result('unknown','没有足够信息确认程序目标，请按作者说明核对芯片与版本。')
- if(images.length&&!binaryKnown||configs.length&&!configKnown)
+ if(images.length&&!binaryKnown||configs.length&&!configKnown||loaders.length&&!boot.length)
    return result('review','有程序或编译目标未识别。请核对实际使用的文件、环境和主控型号。')
  const hint=(images.length?'文件头':'工程配置')+'指向 '+targets[0]+'，当前板物料为 '+hardware[0]+'。'
  return result('match',hint+'只核对了芯片系列，仍需确认板件版本、分区和作者说明。')
@@ -71,8 +77,22 @@ function acceptance101(checks,total){
  if(!states.includes('正常'))return '至少需要一项正常的实测结果。'
  return ''
 }
+function programResult102(result,note){
+ const text=String(note||'').trim()
+ if(result==='failed')return '写入失败，请保留报错并排查后再确认。'
+ if(result!=='written'&&result!=='notNeeded')return '请先选择实际烧录结果。还没操作可以先预习。'
+ if(!text)return result==='written'?'请记录实际使用的固件版本与运行现象。':'请记录作者说明或电路依据。'
+ if(/(?:未|没(?:有)?|无法|尚未|没有成功)(?:完成|成功)?(?:写入|烧录|刷入)|(?:烧录|写入|刷入|校验).{0,8}(?:失败|报错|超时)|^(?:失败|待处理|待核)$/.test(text))
+   return '记录中还有未完成或失败的操作，请核对实际结果。'
+ if(result==='written'&&/无[需须]|不用烧录|不需要烧录/.test(text))return '记录与写入结果不一致，请核对是否需要烧录。'
+ return ''
+}
 function reviewBlock101(cart,data,step){
  const ev=cart.material46?.evidence
+ if([3,4].includes(step)){
+   const mismatch=ev?.groups61?.find(g=>g.conflict102)
+   if(mismatch)return mismatch.conflict102
+ }
  if(step===5){
    const fit=firmwareFit101(ev,programFiles101(data,cart))
    return fit.level==='conflict'?fit.message:''

@@ -16,7 +16,7 @@ function proof55(state,tag,linked,cart,step,verified,docs){
  const items=[
   ['设计图',pcb?'已关联板图，核对版本':localPCB?'已读 PCB 位号，待核版':board?'有设计线索，待核对 PCB':'待补图纸',1],
   ['制板',gerber?'已有 Gerber，待预览':'待核实制板文件',2],
-  ['采购',bom?(rows?.length?rows.length+' 组单板 BOM':'已有 BOM')+'，待核实选配':localBOM?'本机 BOM，待核版':'待核对 BOM',3],
+  ['采购',head.includes('缺独立 BOM')?'板图推算，缺独立 BOM':bom?(rows?.length?rows.length+' 组单板 BOM':'已有 BOM')+'，待核实选配':localBOM?'本机 BOM，待核版':'待核对 BOM',3],
   ['程序',images?images+' 个镜像候选，待配版':programs?programs+' 个资料包，待辨认':'先判断是否需要烧录',5]
  ]
  const actions=[

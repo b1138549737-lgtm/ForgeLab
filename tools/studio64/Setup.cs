@@ -13,18 +13,18 @@ class Setup {
         string parent = test ? Path.GetTempPath() : Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
         string work = Path.Combine(parent, "ForgeLab-preview-" + Guid.NewGuid().ToString("N"));
-        string target = Path.Combine(parent, "ForgeLab-0.3.0-preview101");
+        string target = Path.Combine(parent, "ForgeLab-0.3.0-preview102");
         try {
             if (!test) {
                 if (Directory.Exists(target)) {
                     MessageBox.Show("已存在此版本的安装目录，未覆盖原文件。\n\n"+target+"\n\n可从开始菜单打开此版本，或使用免安装版。", "ForgeLab");
                     return 1;
                 }
-                if (MessageBox.Show("为当前用户安装 ForgeLab 0.3.0 预览版 101？\n\n"+target+"\n保留已有工作区和凭据。需要 Windows WebView2。", "ForgeLab", MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
+                if (MessageBox.Show("为当前用户安装 ForgeLab 0.3.0 预览版 102？\n\n"+target+"\n保留已有工作区和凭据。需要 Windows WebView2。", "ForgeLab", MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
             }
             Directory.CreateDirectory(work);
             string root = Path.GetFullPath(work)+Path.DirectorySeparatorChar;
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("studio101.zip"))
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("studio102.zip"))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
                 foreach(var file in zip.Entries) {
                     string path=Path.GetFullPath(Path.Combine(root,file.FullName));
@@ -48,7 +48,7 @@ class Setup {
             Directory.Move(work,target);
             string exe = Path.Combine(target,"ForgeLab.exe");
             string menu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-            var link = Path.Combine(menu,"ForgeLab 0.3.0 Preview 101.lnk");
+            var link = Path.Combine(menu,"ForgeLab 0.3.0 Preview 102.lnk");
             if(!File.Exists(link)){
                 dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                 dynamic shortcut=shell.CreateShortcut(link);
