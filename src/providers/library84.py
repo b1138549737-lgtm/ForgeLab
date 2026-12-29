@@ -48,6 +48,8 @@ def scan(name, blob):
             entries=sorted(z.infolist(), key=lambda x:not re.search(r'(?i)(?:main\.|platformio\.ini|\.ino$)',x.filename))
             for f in entries:
                 fn=PurePosixPath(f.filename.replace('\\','/')).name
+                if re.search(r'(?i)(?:^|/)(?:\.pio|examples?|demos?|tests?|node_modules|libdeps|third_party|libraries)(?:/|$)',f.filename.replace(chr(92),'/')):
+                    continue
                 if f.is_dir() or not FILE.fullmatch(fn) or f.file_size>min(350000,budget):
                     continue
                 budget-=f.file_size
@@ -126,7 +128,7 @@ def sources(req, raw):
     return {k:rows or [missing] for (k,rows),missing in zip(items.items(),MISSING)}
 
 
-def tree(state):
+def tree(state, public=None):
     result=[]
     library=state['资料工具']
     for board in state['工程分支']:
@@ -150,16 +152,16 @@ def tree(state):
         if not rows:
             hints.append('补本板原理图和 PCB，保留原板名')
         if library['source']==[MISSING[3]] and '已写入程序' not in board['用户记录']:
-            hints.append('先确认本板是否需要固件，再补程序资料')
+            if (public or {}).get('源码线索数'):
+                hints.append('已发现公开源码线索，核对适用板与版本')
+            else:
+                hints.append('先确认本板是否需要固件，再补程序资料')
         result.append(dict(board=board['板名'], steps=steps, checks=hints[:6]))
     return result
 
 
-def public_index(lib, get=None):
-    """Retry only published code archives discovered on the current project page."""
-    from src.agent_lab.resources import get as download
-    get=get or download
-    results={'attachments':[], 'source':[]}
+def public_pairs(lib):
+    """Only the bounded, unsigned, project-hosted candidates are eligible."""
     seen=set()
     for pair in getattr(lib,'downloads84',[])[:40]:
         if not isinstance(pair,(list,tuple)) or len(pair)!=2:
@@ -171,12 +173,24 @@ def public_index(lib, get=None):
                 or url in seen):
             continue
         seen.add(url)
+        yield name,url
+        if len(seen)>=2:
+            break
+
+
+def public_index(lib, get=None):
+    """Retry only published code archives discovered on the current project page."""
+    from src.agent_lab.resources import get as download
+    get=get or download
+    results={'attachments':[], 'source':[]}
+    for name,url in public_pairs(lib):
         try:
             payload=scan(name,get(url,8*1024*1024))
             results['attachments'].append(name+' · 已读取')
+            results['attachments'].extend(payload['attachments'][:5])
             results['source'].extend(payload['source'])
         except Exception:
             results['attachments'].append(name+' · 仅读到文件名')
-        if len(seen)>=2 or results['source']:
+        if results['source']:
             break
     return results

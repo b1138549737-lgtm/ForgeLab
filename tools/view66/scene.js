@@ -92,6 +92,19 @@ function envelope(p,box,z,std){
   }
   return {category,side,cubes}
 }
+// Project cached object centres after camera updates, including exploded layers.
+function pointers104(host,camera,anchors){
+ if(!host.pointers104)return
+ const points=[]
+ for(const [ref,{center,mesh,sign}] of anchors){
+  if(mesh&&!mesh.visible||sign&&camera.position.z*sign<0)continue
+  const v=center.clone()
+  if(mesh)v.z+=mesh.position.z
+  v.project(camera)
+  if(Math.abs(v.z)<=1)points.push([ref,(1+v.x)/2,(1-v.y)/2])
+ }
+ host.pointers104(points)
+}
 export function mount(host,board,box,side,still,lost){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
@@ -113,11 +126,12 @@ export function mount(host,board,box,side,still,lost){
   if(!list.length)continue
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({metalness:.22,roughness:.58}),list.length)
   list.forEach(([color,x,y,h,w,d,t],i)=>{mesh.setMatrixAt(i,new T.Matrix4().makeScale(w,d,t).setPosition(x,y,h));mesh.setColorAt(i,new T.Color(color))})
-  layers.push({mesh,n,sign});group.add(mesh)
+  layers.push({mesh,n,sign,list});group.add(mesh)
  }
  const ctl=new OrbitControls(camera,renderer.domElement)
  let step=3,spread=false,job=0,disposed=false
- const paint=()=>{if(!disposed)renderer.render(scene,camera)}
+ const anchors=new Map()
+ const paint=()=>{if(!disposed){renderer.render(scene,camera);pointers104(host,camera,anchors)}}
  const reset=()=>{
   camera.position.set(0,-.65,side===2?-1:1).normalize().multiplyScalar(Math.max((box.height*.53+size*.13),box.width*.56/camera.aspect)/Math.tan(.5*camera.fov*Math.PI/180)+box.height*.27+size*.07)
   camera.up.set(0,1,0);ctl.target.set(0,0,0);ctl.update();paint()
@@ -143,9 +157,42 @@ export function mount(host,board,box,side,still,lost){
   }
   draw(start)
  }
- const snapshot=()=>({step,spread,total:parts.length,count:parts.filter(p=>p.category<=step).length})
- return {snapshot,reset,stage(n){step=n;animate();return snapshot()},explode(){spread=!spread;animate();return spread},
- dispose(){disposed=true;ro.disconnect();cancelAnimationFrame(job);ctl.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost)
+ let selected95='',flight95=0
+ function stop95(){cancelAnimationFrame(flight95);flight95=0}
+ ctl.addEventListener('start',stop95)
+ function locate95(ref,refs=[ref]){
+   anchors.clear()
+   const wanted=new Set(refs)
+   stop95()
+   let hit
+   for(const l of layers){
+     l.list.forEach(([color,x,y,h,w,d,t,key],i)=>{
+       const match=wanted.has(key)
+       if(match&&!anchors.has(key))anchors.set(key,{center:new T.Vector3(x,y,h+l.sign*t/2),mesh:l.mesh,sign:l.sign})
+       if(match&&!hit)hit={x,y,sign:l.sign}
+       l.mesh.setColorAt(i,new T.Color(match?0xffc21f:color))
+     })
+     l.mesh.instanceColor.needsUpdate=true
+   }
+   selected95=hit?ref:''
+   if(!hit){paint();return false}
+   if(step<3){step=3;animate()}
+   const bounds=new T.Box3().setFromPoints([...anchors.values()].map(a=>a.center))
+   const target=bounds.getCenter(new T.Vector3()),span=bounds.getSize(new T.Vector3())
+   const distance=Math.max(size*.22,span.x*.74,span.y*.85)/Math.tan(camera.fov*Math.PI/360)/Math.min(1,camera.aspect)
+   const end=target.clone().add(new T.Vector3(0,-.65,hit.sign).normalize().multiplyScalar(distance))
+   const from=camera.position.clone(),origin=ctl.target.clone(),start=performance.now()
+   function frame(now){
+     if(disposed)return
+     const a=still()?1:Math.min(1,Math.max(0,(now-start)/540)),k=a*a*(3-2*a)
+     camera.position.lerpVectors(from,end,k);ctl.target.lerpVectors(origin,target,k);ctl.update();paint()
+     flight95=a<1?requestAnimationFrame(frame):0
+   }
+   frame(start);return true
+ }
+ const snapshot=()=>({marked104:anchors.size,selected95,step,spread,total:parts.length,count:parts.filter(p=>p.category<=step).length})
+ return {snapshot,locate95,reset(){stop95();reset()},stage(n){step=n;animate();return snapshot()},explode(){spread=!spread;animate();return spread},
+ dispose(){stop95();disposed=true;ro.disconnect();cancelAnimationFrame(job);ctl.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost)
  group.children.forEach(m=>{m.geometry.dispose();m.material.map?.dispose();m.material.dispose();m.dispose?.()})
  renderer.dispose();renderer.forceContextLoss()}}
 }
@@ -169,7 +216,8 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
  host.append(renderer.domElement)
  const ctl=new OrbitControls(camera,renderer.domElement)
- const draw=()=>renderer.render(world,camera)
+ const anchors=new Map()
+ const draw=()=>{renderer.render(world,camera);pointers104(host,camera,anchors)}
  let coat=null,mode=0
  try{coat=coat71(board,artBox,meshData,group,renderer);if(coat)mode=1}catch{}
  function display71(value){if(coat){mode=value;coat.show(mode);draw()}}
@@ -191,7 +239,7 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
  }
  ctl.addEventListener('change',draw);renderer.domElement.addEventListener('webglcontextlost',lost)
  const ro=new ResizeObserver(resize);ro.observe(host);resize()
- function focus(indices=selection,layer=face,instant=false){
+ function focus(indices=selection,layer=face,instant=false,closeUp=false){
   stop();selection=indices;face=layer
   if(!indices.length&&!path72){reset();return}
   const bounds=new T.Box3()
@@ -204,7 +252,7 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
   const dim=bounds.getSize(new T.Vector3()),target=bounds.getCenter(new T.Vector3())
   if(!Number.isFinite(dim.length())||!dim.length())return
   const fill=probes73 ? .89 : path72 ? .62 : .83
-  const dist=Math.max((dim.y+dim.z)*fill,dim.x*fill/camera.aspect,size.length()*.023,probes73?Math.max(2.9,size.z*.46):0)/Math.tan(camera.fov*Math.PI/360)+dim.z
+  const dist=Math.max((dim.y+dim.z)*fill,dim.x*fill/camera.aspect,size.length()*(closeUp||path72||probes73 ? .023:.16),probes73?Math.max(2.9,size.z*.46):0)/Math.tan(camera.fov*Math.PI/360)+dim.z
   const end=target.clone().add(new T.Vector3(0,-.63,layer===2?-1:1).normalize().multiplyScalar(dist))
   const from=camera.position.clone(),origin=ctl.target.clone(),start=performance.now()
   detail=true
@@ -289,7 +337,13 @@ export function real(host,meshes,side,lost,still=()=>false,board=null,artBox=nul
   }
   step(start)
  }
- function highlight(indices,pin=false){
+ function highlight(indices,pin=false,targets=[]){
+  anchors.clear()
+  for(const [ref,ids,layer] of targets){
+   const bounds=new T.Box3()
+   for(const id of ids)if(meshData[id])bounds.expandByObject(meshData[id])
+   if(!bounds.isEmpty())anchors.set(ref,{center:bounds.getCenter(new T.Vector3()),sign:layer===2?-1:1})
+  }
   clear72()
   if(ghost){group.remove(ghost);ghost=null}
   if(pin&&indices.length===1&&meshData[indices[0]]){

@@ -60,7 +60,7 @@ button.primary,#go{background:#08786b;color:white}button.primary:hover,#go:hover
 .stepCoach details{margin:10px 0 0}
 .coachTask{font-size:16px;font-weight:600;margin:12px 0 4px}
 </style>
-<header><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#09685f"/><path d="M8 24V8H24M9 16H20" stroke="white" stroke-width="4" fill="none"/><circle cx="23" cy="23" r="3" fill="#86f6cf"/></svg><strong>ForgeLab</strong><small>硬件复刻工作室　/　0.2.2</small><div class=grow></div><button id=switchMode hidden>详细清单</button><button id=espEntry>ESP 烧录台</button><button id=edaEntry>EDA 工程</button><button id=classic>经典工具箱</button><button id=config>⚙　AI 设置</button></header>
+<header><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#09685f"/><path d="M8 24V8H24M9 16H20" stroke="white" stroke-width="4" fill="none"/><circle cx="23" cy="23" r="3" fill="#86f6cf"/></svg><strong>ForgeLab</strong><small>硬件复刻工作室　/　0.2.2</small><div class=grow></div><button id=switchMode hidden>详细清单</button><button id=espEntry>ESP 烧录台</button><button id=edaEntry>EDA 工程</button><button id=config>⚙　AI 设置</button></header>
 <main>
 <section class=hero>
 <svg viewBox="0 0 250 220" fill="none" stroke="#9daaff" stroke-width="1.5">
@@ -118,12 +118,18 @@ button.primary,#go{background:#08786b;color:white}button.primary:hover,#go:hover
   <p id="espStatus" role="status" class="fcResult"></p>
  </div>
 </dialog>
-<dialog id=peek style="width:min(720px,90vw)"><h2>核对本次资料</h2><section id="edaHelp" hidden style="padding:14px;background:#eef6f4;border-radius:12px">
-<strong>补齐工程 · 需要你打开 PCB</strong>
-<ol><li>回到立创原页，找到「设计图」，点「在编辑器中打开」。</li>
-<li>专业版请保留原名，另存到本地并用桌面专业版打开。在左侧双击主板 PCB，看到铜线和焊盘后停下。</li>
-<li>回到这里，点下方按钮。读取期间会逐板切换并导出资料，请勿编辑。标准版可用下方「重选本地附件」补充 BOM。</li></ol>
-<button type="button" id="readOpened">已看到铜线，读取已打开的工程</button></section><div id="captureState" role="status"></div><button type="button" id="retrySource" class="retry">重读网页</button><br>只提交有权分享的内容。优先读取公开 BOM，附件最多取 8 个，通常每个不超过 8 MiB，一份依赖库 RAR 可到 24 MiB。未解析的附件只显示名称。<div id=picinfo></div><div class=photos id=photos></div><textarea id=excerpt readonly style="height:27vh"></textarea><button id=backpage>取消</button><button id=nofiles>仅用网页</button><button id=pickfiles>重选本地附件</button><button class=primary id=usepage></button></dialog>
+<style>
+#captureState.busy87,.reply.busy87{display:flex;align-items:center;gap:12px;background:#eaf1ff;color:#1749c7;border:1px solid #b6ceff;padding:15px;border-radius:13px;margin:12px 0;font-weight:650;line-height:1.65}
+#captureState.busy87:before,.reply.busy87:before{content:"";flex:none;width:16px;height:16px;border:3px solid #b2c8ff;border-top-color:#2658de;border-radius:50%;animation:spin87 .85s linear infinite}
+@keyframes spin87{to{transform:rotate(360deg)}}
+#captureState.done87{padding:14px;background:#def7ed;color:#126349;border-radius:12px;font-weight:650}
+@media(prefers-reduced-motion:reduce){.busy87:before{animation:none!important}}
+</style><!--LOCAL85--><dialog id=peek style="width:min(720px,90vw)"><h2>核对本次资料</h2><section id="edaHelp" hidden style="padding:14px;background:#eef6f4;border-radius:12px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>关联嘉立创 EDA</strong>
+<button type="button" class="help85" onclick="showLocal85()" style="background:#e0ebff;color:#154dc4;font-weight:700">我不知道如何在本地打开 PCB ？</button></div>
+<p>打开桌面专业版，双击目标 PCB。看到铜线后点下方按钮。读取时请勿切换板件。</p>
+<button type="button" class="primary" id="readOpened">读取 PCB 与 BOM</button>
+<div id="localResult86" aria-live="polite"></div></section><div id="captureState" role="status"></div><button type="button" id="retrySource" class="retry">重读网页</button><br>只提交有权分享的内容。优先读取公开 BOM，附件最多取 8 个，通常每个不超过 8 MiB，一份依赖库 RAR 可到 24 MiB。本地可选 4 份，ZIP 最大 32 MiB、展开 64 MiB，单文件最大 8 MiB。未解析的附件只显示名称。<div id=picinfo></div><div class=photos id=photos></div><textarea id=excerpt readonly style="height:27vh"></textarea><button id=backpage>取消</button><button id=nofiles>仅用网页</button><button id=pickfiles>重选本地附件</button><button class=primary id=usepage></button></dialog>
 <dialog id=extra style="width:min(640px,90vw)"><h2>补充复刻资料</h2>
 <p>按步骤补充作者勘误、料号、教程笔记或实际报错。只保存在进度中的资料不会自动发送。链接按文字留存，不会自动访问。</p>
 <select id=docStep></select> <input type=file id=docFile accept=".txt,.md,.csv,.log">
@@ -188,7 +194,7 @@ let selectionOK=false
 /*PROJECT_SPACE*/
 /*COACH44*/
 function restartWizard(){selectionOK=false;pos=verified=0;notes=[];guided=true;boardData=null}
-function goStep(n){if(pos!==n)$('question').value='';pos=n;stage=route[n][5];render();$('wizard').scrollIntoView({block:'start'})}
+function goStep(n){if(pos!==n)$('question').value='';pos=n;stage=route[n][5];render();spaceChanged();$('wizard').scrollIntoView({block:'start'})}
 function mcuRoute(){
  const entries=data.firmware?.entries||[]
  const lines=data.kit?.lines||[]
@@ -522,7 +528,11 @@ function wizard(){
  
  
  const note=el('textarea','');note.rows=2;note.className='stepNote';note.value=notes[pos]||'';note.placeholder=pos===6?'请填写真实观察结果与差异' :pos===5?'记录程序版本和实际结果，或无需烧录的依据':'可选 · 记录疑问或核对结果，仅随进度导出'
- note.oninput=()=>{const changed=!!notes[pos]?.trim()!==!!note.value.trim();notes[pos]=note.value;refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(note)
+ note.oninput=()=>{const changed=!!notes[pos]?.trim()!==!!note.value.trim();notes[pos]=note.value
+  if(pos>=5&&verified>pos&&blocker()){
+    verified=pos;invalidate98(cart);setTimeout(wizard,0)
+  }
+  refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(note)
  const localStop44=window.coach44?.noteHelp(note,pos)
  const status=el('div','','wStatus');status.setAttribute('role','status')
  const foot=el('div','','wActions')
@@ -549,14 +559,24 @@ function wizard(){
   if(pos===5&&data.kit?.circuit?.alerts.some(x=>/工程目标|源码配置指向/.test(x)))return '目标不一致，核实对应版本并更新工程或配置后再继续。'
   if(pos===5&&modulePlan()&&!modulePlan().matched)return '先核对改键软件及唯一候选文件。'
   if(pos===2&&missingGerber)return '缺少 Gerber，不能确认制板。可继续预习其他步骤。'
-  if(pos>=1&&!board&&!(partial&&pos<4))return '请先关联真实 PCB，或使用预习浏览。'
+  const hasGuide=window.studio64&&boardReady101(cart.material46?.evidence)
+  if(pos>=1&&!board&&!hasGuide&&!(partial&&pos<4))return '请先关联真实 PCB，或使用预习浏览。'
+  if(window.studio64){
+   const hold=reviewBlock101(cart,data,pos)
+   if(hold)return hold
+   if(pos===5){
+    const pending=programResult102(cart.flashResult102,note.value)
+    if(pending)return pending
+   }
+  }
   if(pos===4&&selector&&!selectionOK)return '请先核对电源选择题。'
-  if(pos===4&&$('fcount').textContent.split(' / ')[0]!==String(points.length))return '还有位置未复核。可先预习烧录，不要直接操作实板。'
+  if(pos===4&&!hasGuide&&$('fcount').textContent.split(' / ')[0]!==String(points.length))return '还有位置未复核。可先预习烧录，不要直接操作实板。'
   if(pos===5&&flashSessions.get(data)?.block)return flashSessions.get(data).block
   if(pos===5&&isCore()&&!data.groups[3].some(t=>Array.isArray(t.inventory)&&t.inventory.some(n=>/\.(hex|wvproj|mrs-workspace)$/i.test(n)))&&!note.value.trim())return '缺少固件依据。请重读目录，或在笔记记录已人工核对的工程与版本。'
   if(pos>=5&&(!note.value.trim()||/^(未测试|未实测|未验证|未烧录|待测试|待验证|暂无|无|跳过|未完成|未操作|没测|未测|待测|未开始|预习)[。！.!…]*$/.test(note.value.trim())))return pos===5?'请记录实际使用的固件版本与运行现象，或说明无需烧录的依据。':'请填写预期效果和实际观察，未测试时保留此步。'
   return ''
  }
+ body.addEventListener('progress101',()=>refresh())
  body.addEventListener('flashcheck',()=>refresh())
  const advance=btn(pos===6?'确认自查完成':'确认并继续 →',()=>{if(blocker()||pos!==verified)return;verified++;goStep(Math.min(verified,6))},'primary')
  function refresh(){const msg=blocker();advance.disabled=!!msg;status.textContent=msg}
@@ -590,9 +610,34 @@ async function pickPCB(tag,first=false){
  switching=true
  const version=liveId
  try{
-  const out=await api.public_board(version,tag)
+   const owner=cart
+   if(first&&!cart.material46?.evidence){
+    const result=await api.guide_exports87(version)
+    if(version!==liveId||cart!==owner)return
+    const items=result?.items||[]
+    if(items.length){
+     const current=items.find(x=>x.tag87===tag)||items[0]
+     tag=current.tag87
+     const all=[current,...items.filter(x=>x!==current)]
+     if(JSON.stringify(all).length<=3300000){
+      change80(cart,all,data.url)
+     }else if(JSON.stringify(current).length<=3300000){
+      change80(cart,[current],data.url)
+     }
+    }
+   }
+   const out=await api.public_board(version,tag)
   if(!out.token||version!==liveId)return
-  rememberBoard();clearBoard();publicTag=out.tag
+   const bank=[cart.material46?.evidence,...cart.bank66||[]]
+   const previous101=keepStage101(cart,notes,verified)
+   const found=bank.find(x=>x?.tag87===out.tag)
+   if(found&&found!==bank[0])change80(cart,[found,...bank.filter(x=>x!==found)],data.url)
+   const before101=verified
+   rememberBoard();clearBoard();publicTag=out.tag
+   if(!first&&found){
+    const restored=switched101(cart,previous101,notes,before101,true)
+    verified=restored.verified;notes=restored.notes
+   }
   window.bindPublicBoard(out)
   const saved=boardWork[publicTag]
   if(saved&&linkedBoard){
@@ -601,7 +646,14 @@ async function pickPCB(tag,first=false){
    linkedBoard.count=$('fcount').textContent
   }
   $('msg').textContent=out.label
-  if(!first){revised('目标板变化');wizard();journey()}
+  if(!first){
+    if(!found){
+     if(cart.material46?.evidence) supplement80(cart,{note:'',vision:''})
+     cart.checks88={};delete cart.stages101
+     revised('目标板变化')
+    }
+    wizard();journey()
+   }
  }finally{switching=false;spaceChanged()}
 }
 function drawKit(body,btn){
@@ -869,22 +921,69 @@ async function readLink(manual=false){
  }catch{$('msg').textContent='读取失败，请打开原页再读或仅分析文字。'}
  finally{for(const id of ['url','go','quick','restore','portal','readpage','plus'])$(id).disabled=false}
 }
-$('readOpened').onclick=async()=>{
+async function fallback87(token,reason){
+ const area=$('localResult86')
+ const r=await api.local_boards86(token)
+ if(token!==ticket)return
+ if(!r.items?.length){$('captureState').textContent=reason+' '+(r.error||'');return}
+  $('captureState').textContent='请核对上方工程名和板件。确认后会逐板读取，不会修改工程。'
+  for(const item of r.items||[]){
+   const card=document.createElement('section')
+   card.style.cssText='background:white;color:#20344d;padding:12px;border-radius:10px;margin-top:10px'
+   const title=document.createElement('b'),desc=document.createElement('p'),confirm=document.createElement('button')
+   title.textContent=item.title+' · 当前 '+item.active
+   desc.textContent='将读取 '+item.boards.length+' 块 PCB · '+item.boards.join('、')+'。网页版本未自动核实。'
+   confirm.type='button';confirm.className='primary';confirm.textContent='确认是这个副本，读取 '+item.boards.length+' 块板'
+   confirm.onclick=()=>{if(token===ticket)readProject86(item.key)}
+   card.append(title,desc,confirm);area.append(card)
+  }
+}
+$('readOpened').onclick=()=>readProject86(null)
+async function readProject86(key){
  const token=ticket,buttons=$('peek').querySelectorAll('button:not([disabled])')
  buttons.forEach(b=>b.disabled=true)
- $('captureState').textContent='正在核对打开的工程与板件，可能需要几分钟…'
+ const status87=$('captureState')
+ status87.className='busy87'
+ $('readOpened').textContent='读取中…'
+ $('peek').scrollTop=0
+ const started=Date.now()
+ let probing=false
+ let phase='',polling=false
+ const update86=()=>{
+  if(ticket!==token)return
+  const secs=Math.floor((Date.now()-started)/1000)
+  status87.textContent=(probing?'查找本地副本':phase||'核对工程入口')+' · 已用 '+secs+' 秒。保持 PCB 页打开，暂时不要切换。'+(secs>=10?'画布暂时变灰时请等待。本轮结束后若失败，等铜线恢复再重试。':'')
+  if(secs&&!polling&&!probing&&api.phase105){polling=true;Promise.resolve(api.phase105(token)).then(s=>{if(typeof s==='string')phase=s}).catch(()=>{}).finally(()=>polling=false)}
+ }
+ update86()
+ const clock86=setInterval(update86,1000)
  try{
-  const pcb=await api.acquire_public(token)
+  $('localResult86').replaceChildren()
+  const pcb=await api.acquire_public(token,key)
   if(ticket!==token)return
   $('captureState').textContent=pcb.error||pcb.label
+  if(pcb.error){
+   $('edaHelp').hidden=false
+   probing=true;update86()
+   await fallback87(token,pcb.error)
+  }
   if(pcb.text&&!pcb.error){
+   status87.className='done87'
+   $('nofiles').hidden=true
    $('excerpt').value=pcb.text
    $('edaHelp').hidden=true
-   $('recap39').textContent='请检查上方板件数量与缺项，再生成方案。'
-   if(!secret)$('usepage').textContent='生成本机方案'
+   $('recap39').textContent='工程已加入本次资料。进入向导后，在「元件采购」点击有焊盘的位号可定位。'
+   const go87=el('button','进入复刻向导 →','primary')
+   go87.type='button'
+   go87.onclick=()=>$('usepage').click()
+   if(!secret)status87.append(document.createElement('br'),go87)
+   if(!secret)$('usepage').textContent='进入复刻向导'
   }
  }catch{$('captureState').textContent='读取中断。检查 PCB 标签页后重试，或先用网页。'}
- finally{buttons.forEach(b=>b.disabled=false)}
+ finally{
+  clearInterval(clock86);buttons.forEach(b=>b.disabled=false)
+  if(ticket===token){status87.classList.remove('busy87');$('readOpened').textContent='重新读取 PCB 与 BOM'}
+ }
 }
 $('retrySource').onclick=()=>{if($('go').disabled)return;if(!confirm('重新读取将替换当前预览中的编辑内容，继续吗？'))return;$('peek').close();$('go').click()}
 $('quick').onclick=()=>start(false)
@@ -893,12 +992,15 @@ async function preview(choose,ready){
  $('readpage').disabled=true;
  $('msg').textContent='正在读取正文和附件，请稍候…';
  let r;
- try{r=ready||await api.preview_project(choose)}finally{$('readpage').disabled=false}
+ const pick=$('pickfiles')
+ if(choose){$('usepage').disabled=true;pick.disabled=true;$('captureState').textContent='请选择文件，正在核对本地内容…'}
+ try{r=ready||await api.preview_project(choose)}finally{$('readpage').disabled=false;pick.disabled=false;$('usepage').disabled=false}
  $('msg').textContent='请核对摘录和未解析项。';
  $('captureState').textContent=r.capture||'本次仅核对网页与附件，请单独检查工程。'
  $('retrySource').hidden=!ready||!!pendingDocs
  if(r.error){$('peek').close();$('msg').textContent=r.error+' 也可点「仅分析文字」生成教程，附件需另补。';return}
- $('edaHelp').hidden=!r.token||!!pendingDocs||!!r.capture&&!r.noBoard; $('excerpt').value=r.text;pendingPics=r.images||{};ticket=r.token
+ $('localResult86').replaceChildren();$('captureState').className='';$('nofiles').hidden=false
+ $('readOpened').textContent='读取 PCB 与 BOM'; $('edaHelp').hidden=!r.token||!!pendingDocs||!!r.capture&&!r.noBoard; $('excerpt').value=r.text;pendingPics=r.images||{};ticket=r.token
  $('photos').replaceChildren()
  $('picinfo').textContent=Object.keys(pendingPics).length?(secret?'可点图放大。只发送勾选的公开配图，最多 4 张，勾选烧录截图时最多两次 Go 请求。':'仅本机预览，未开启识图。'):'未提取可用正文配图，按文字分析。'
  for(let [id,src] of Object.entries(pendingPics)){
@@ -908,6 +1010,9 @@ async function preview(choose,ready){
 
  let recap=$('recap39')
  if(!recap){recap=el('p','');recap.id='recap39';$('captureState').after(recap)}
+ let report=$('report105')
+ if(!report){report=el('div','');report.id='report105';recap.after(report)}
+ report.replaceChildren(...(r.status105||[]).map(line=>el('p',line)))
  recap.textContent='已读取 '+r.text.length+' 字符、'+Object.keys(pendingPics).length+' 张图。'+(secret?'核对后生成七步教程。仅勾选的图片会发送。':'先在本机生成引导，进入步骤后可向 DeepSeek 提问。')
  $('usepage').textContent=r.noBoard&&!secret?'先用网页预习 · 可提问':secret?'发送摘录与所选图给 Go，生成教程':'仅在本机生成计划';
  if(!$('peek').open)$('peek').showModal()
@@ -943,7 +1048,7 @@ async function start(fromPage=false,provided=null){
   try{
    if(r.url===url)restoreContext44(context44,r)
    if(r.hasBoard&&r.groups){
-    await pickPCB(null,true)
+    await pickPCB(null,true);wizard()
    }
   }finally{busy(false);await saveSpace()}
  }}
@@ -1032,6 +1137,6 @@ $('file').onchange=async()=>{try{let f=$('file').files[0];if(f.size>3000000)thro
  notes=Array.isArray(r.notes)?r.notes.slice(0,7).map(v=>String(v||'').slice(0,800)):[]
  pos=Number.isInteger(r.pos)&&r.pos>=0&&r.pos<7?r.pos:0
  checked=new Set(r.done);pictures={};liveId=null;data=r.data;stage=r.stage;$('url').value=data.url;$('msg').textContent='已恢复笔记和清单。重新核对版本和板图后继续，未联网。';render()}catch{$('msg').textContent='无法读取进度文件。'}}
-window.addEventListener('pywebviewready',()=>{api=pywebview.api;Promise.resolve(useStored()).then(()=>listSpaces(true)).finally(()=>{$('go').disabled=false});$('go').onclick=readLink;$('url').onkeydown=e=>{if(e.key==='Enter')readLink()};$('classic').onclick=()=>api.legacy()})
+window.addEventListener('pywebviewready',()=>{api=pywebview.api;Promise.resolve(useStored()).then(()=>listSpaces(true)).finally(()=>{$('go').disabled=false});$('go').onclick=readLink;$('url').onkeydown=e=>{if(e.key==='Enter')readLink()}})
 render()
 </script></html>

@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from src.web_intake.plan import make_plan
 from src.web_intake.public_page import canonicalize_public_url
 from src.agent_lab.reader import project, cleaned
+from .evidence101 import author_brief, indexed_source101
 
 ROUTE={"版本":0,"采购":0,"制板":1,"加工":1,"教程":1,"装配":2,"软件":3,"烧录":3,"验收":4}
 
@@ -27,6 +28,8 @@ def merge(base,result):
 class Bridge:
     def __init__(self):
         from src.agent_lab.esp_station import Station
+        from src.agent_lab.build96 import Build
+        self._builder=Build()
         self._station=Station()
         from .project_space import Projects
         self._projects=Projects()
@@ -37,6 +40,32 @@ class Bridge:
     def inspect_joint(self,meta,design,actual):
         from src.ui.solder_coach import Coach
         return Coach().inspect_joint(meta,design,actual)
+
+    def guide_images85(self):
+        """Only the three bundled help images. No project or caller-supplied paths."""
+        import base64
+
+        here = Path(__file__).resolve().parent
+        folder = here / "guide85"
+        if not getattr(sys, "frozen", False) and not folder.is_dir():
+            folder = here.parents[1] / ".forgelab-build/web64/guide85"
+        result = [""] * 3
+        for i in range(3):
+            image = folder / f"step{i}.png"
+            try:
+                if image.is_symlink() or not image.is_file():
+                    continue
+                with image.open("rb") as source:
+                    data = source.read(131073)
+                if 24 <= len(data) <= 131072 and data.startswith(b"\x89PNG\r\n\x1a\n"):
+                    result[i] = "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+            except OSError:
+                pass  # The illustrated menu path remains usable offline.
+        return result
+
+    def photo93(self,code,label):
+        from src.agent_lab.catalog93 import photo
+        return photo(code,label)
 
     def product_cards(self,rows,online=False):
         from src.agent_lab.products import cards,CACHE
@@ -258,8 +287,8 @@ class Bridge:
             return dict(error='请重新打开项目')
         try:
             if op=='public':
-                from src.providers.library84 import public_index
-                result=public_index(self._snapshot[1])
+                from src.providers.workspace100 import recover_public101
+                result=recover_public101(self._snapshot[1],self.state.get('url'))
             elif op=='sheets':
                 result=dict(manuals=sheets(args))
             elif op=='circuit':
@@ -267,21 +296,51 @@ class Bridge:
                 if not selected.get('boards'):
                     return dict(error=selected.get('error','未选中完整工程'))
                 result=dict(boards=circuit(selected))
+            elif op=='table105':
+                import webview
+                from .local105 import read,describe,summary
+                picked=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=False,file_types=('BOM (*.xlsx;*.csv;*.tsv;*.zip)',))
+                if not picked:return dict(cancel=True)
+                path=Path(picked[0])
+                info=summary(describe(path.name,read(str(path))))
+                if not info['rows']:return dict(error='未识别到物料表，请单独选择带表头的 XLSX 或 CSV。')
+                info.update(programs=[],symbols=[])
+                result=dict(table105=info)
             elif op=='source':
                 import webview
                 from src.intake.bom_file import read_local_bytes
                 paths=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=False,
-                       file_types=('源码与压缩包 (*.zip;*.ino;*.cpp;*.c;*.h;*.ini;*.py)',))
+                       file_types=('Firmware (*.zip;*.ino;*.cpp;*.c;*.h;*.ini;*.py;*.hex;*.bin;*.uf2)',))
                 if not paths:return dict(cancel=True)
                 p=Path(paths[0])
-                result=scan(p.name,read_local_bytes(str(p)))
+                from .local105 import read,describe,summary
+                local=read(str(p))
+                info=describe(p.name,local)
+                index=info['programs']
+                try:
+                    result=scan(p.name,local)
+                except ValueError:
+                    if not index:raise
+                    result=dict(attachments=[],source=[])
+                from hashlib import sha256
+                result['programs101']=index
+                result['report105']=summary(info)
+                result['digest101']=sha256(local).hexdigest()
+                snapshot=getattr(self,'_snapshot',None)
+                if snapshot and index:
+                    packages=getattr(snapshot[1],'fw_blobs',{})
+                    identical=[label for label,blob in packages.items() if local==blob]
+                    if len(identical)==1:
+                        result.update(known95=True,linkedPackage101=identical[0])
             else:
                 return dict(error='不支持的资料类型')
             if self.state.get('id')==number:
                 return result
+        except ValueError as exc:
+            if type(exc)==ValueError and str(exc).startswith(('请','不处理','压缩包','文件大小')):return dict(error=str(exc)[:120])
         except Exception:
             pass
-        return dict(error='未读取到可用资料。请核对版本、格式和大小，压缩包请选小于 8 MiB 的 ZIP。')
+        return dict(error='未能读取。请选择完整的本地 ZIP（最多 32 MiB，展开 64 MiB），或单独导入 8 MiB 以内的固件或源码。')
 
     def import52(self,number):
         import webview,json
@@ -432,13 +491,40 @@ class Bridge:
             pass
         return dict(error='识读未完成，请手动输入。')
 
+    def _resume_step93(self,number,fingerprint):
+        from types import SimpleNamespace
+        from src.eda import bridge57
+        old=getattr(self,'_saved93',None)
+        if not old or old[0]!=number or self.state.get('id')!=number or self.state.get('busy'):
+            return None
+        candidates=[v for v in old[1] if v.get('fingerprint57')==fingerprint]
+        if len(candidates)!=1:return None
+        expected=candidates[0]
+        probe=SimpleNamespace(state=dict(id=number))
+        windows=bridge57.request(probe,number,'list','')['items']
+        if len(windows)!=1:return None
+        board=bridge57.request(probe,number,'identify',windows[0]['key'])
+        if board.get('board')!=expected.get('board66') or not board.get('board'):return None
+        fresh=bridge57.request(probe,number,'read',board['key'])
+        import json
+        fresh=json.loads(json.dumps(fresh))
+        from src.eda.step93 import same_board
+        if not same_board(expected, fresh):
+            return None
+        if self.state.get('id')!=number or self.state.get('busy'):return None
+        return probe._live67
+
     def step67(self,number,fingerprint):
         import base64
         from src.eda import bridge57
-        source=getattr(self,'_live67',None)
+        original=getattr(self,'_live67',None)
+        source=original
+        if not source or (source[0],source[3])!=(number,fingerprint):
+            try:source=self._resume_step93(number,fingerprint)
+            except Exception:source=None
         def valid():
-            return (source and source is getattr(self,'_live67',None) and number==source[0]==self.state.get('id')
-                    and fingerprint and fingerprint==source[3] and not self.state.get('busy'))
+            return (source and original is getattr(self,'_live67',None) and number==source[0]==self.state.get('id')
+                    and fingerprint and not self.state.get('busy'))
         if not valid():return dict(error='请先在工程核对重新读取当前专业版 PCB，再取同一会话的 STEP。')
         try:
             _,sid,target,_=source
@@ -590,15 +676,10 @@ class Bridge:
         self.stopper.set()
         self.state=dict(self.state,busy=False,msg="已停止，保留当前清单。")
 
-    def legacy(self):
-        import subprocess
-        cmd=[sys.executable,"--classic"] if getattr(sys,"frozen",False) else [sys.executable,"-m","src.ui.preview"]
-        subprocess.Popen(cmd,creationflags=subprocess.CREATE_NO_WINDOW)
-
-    def open_project(self,url):
+    def open_project(self,url,background=False):
         from .project_window import Portal
         try:
-            self._portal=Portal(self._main,url.strip())
+            self._portal=Portal(self._main,url.strip(),background is True)
             view=self._portal.win
             self._project_windows.add(view)
             def forget():
@@ -606,14 +687,14 @@ class Bridge:
             view.events.closed+=forget
             return "在原页完成验证、展开正文并下载所需附件。保留窗口，回这里点「读取原页」。"
         except Exception:
-            return "请检查立创项目链接，使用 https://oshwhub.com/作者/项目。"
+            return "请检查立创项目链接，使用 https://oshwhub.com/kakaka/3Plus。"
 
     def read_link(self,url):
         from .project_window import target
         try:
             url=target(url.strip())
             previous=getattr(self,'_portal',None)
-            message=self.open_project(url)
+            message=self.open_project(url,True)
             page=getattr(self,'_portal',None)
             if not page or page is previous:
                 return dict(error=message)
@@ -646,6 +727,7 @@ class Bridge:
                     prior=size
                 except Exception:
                     continue
+            if self._portal is page:page.win.show()
             return dict(error='请在原页完成验证或等待正文加载，再点「读取原页和公开附件」。')
         except Exception:
             return dict(error='请输入立创公开项目链接。')
@@ -675,7 +757,29 @@ class Bridge:
         except Exception:
             return dict(error='请先打开当前项目原页，等待加载后再试。')
 
-    def acquire_public(self,token):
+    def local_boards86(self,token):
+        from .project_window import target
+        from src.eda.public_board import local_choices
+        import secrets
+        try:
+            page=self._portal
+            cached=page.cached
+            if not token or token!=page.token or target(page.win.get_current_url())!=page.url:
+                return dict(error='项目页已变化，请重读网页。')
+            choices={secrets.token_hex(12):item for item in local_choices(cached[0])}
+            if not choices:
+                return dict(error='未找到与原页同名的本地 PCB。请保留作者的工程名并选中 PCB，或在向导第 2 步手动选板。')
+            page.local86=(token,cached,choices)
+            return dict(items=[dict(key=k,title=t['title'],active=t['board'],boards=[i['name'] for i in rows])
+                               for k,(_,t,rows) in choices.items()])
+        except Exception:
+            return dict(error='读取本地窗口失败，请确认专业版已启动、工程保持打开。')
+
+    def phase105(self,token):
+        page=getattr(self,'_portal',None)
+        return getattr(page,'stage105','') if token and token==getattr(page,'token',None) else ''
+
+    def acquire_public(self,token,choice86=None):
         from .project_window import target
         from src.eda.public_board import read_opened,attach,LINKS
         import copy,secrets
@@ -685,8 +789,15 @@ class Bridge:
             if not cached or not token or token!=page.token or target(page.win.get_current_url())!=page.url:
                 raise ValueError('stale')
             title,lib,body,preview=cached
-            entries=page.win.evaluate_js(LINKS)
-            if not any(kind=='pcb' for kind,_ in entries):
+            page.stage105='匹配项目与活动板'
+            selected=None
+            if choice86:
+                stamp,owner,choices=page.local86
+                if stamp!=token or cached is not owner or choice86 not in choices:
+                    return dict(error='资料已更新，请重新选择本地工程。')
+                selected=choices.pop(choice86)
+            entries=[] if selected else page.win.evaluate_js(LINKS)
+            if not selected and not any(kind=='pcb' for kind,_ in entries):
                 import time
                 for delay in (.5,1,2):
                     time.sleep(delay)
@@ -710,6 +821,7 @@ class Bridge:
                 raise ValueError('duplicate')
             models33=[]
             def geometry(sid,t,files,pts):
+                page.stage105='读取焊盘与板框'
                 tmp=Bridge()
                 tmp._eda_target=tmp._export_identity=sid,t
                 tmp._eda_data=('local',files,pts)
@@ -719,6 +831,7 @@ class Bridge:
                     from src.agent_lab.assembly33 import read_models
                     name=t.get('board') or t.get('title') or 'PCB'
                     found=[]
+                    page.stage105='读取三维模型'
                     for model in read_models(name+'.step',assembly_step(sid,t)):
                         model['name']=name+' · 3D（可能缺件）'
                         model['board']=name
@@ -729,17 +842,26 @@ class Bridge:
                     pass
                 return board
             from src.eda.multiple import integrate
-            if not any(kind=='pcb' for kind,_ in entries):
-                return dict(error='当前没有加载出 PCB 入口。等原页设计图与附件可见后，重新读取链接。')
-            results=read_opened(entries,title,geometry)
+            page.stage105='等待 EDA 返回板件、BOM 和制板文件'
+            if selected:
+                from src.eda.public_board import read_confirmed
+                results=read_confirmed(selected,geometry)
+            else:
+                if not any(kind=='pcb' for kind,_ in entries):
+                    return dict(error='未发现 PCB 入口，可手动选择本地副本。')
+                results=read_opened(entries,title,geometry)
             lib=copy.deepcopy(lib)
+            page.stage105='核对板件与文件归属'
             bundles=integrate(lib,results)
+            if selected:
+                lib.add('E',['用户选择的本地副本，未自动验证与网页版本一致。'])
             lib.models33=[x for x in getattr(lib,'models33',[]) if not x.get('board')]+models33
             fab=sum('gerber' in row['files'] for row in lib.board_index)
             label=f'工程 {len(bundles)}/{len(results)} 块 · 已识别制板包 {fab}/{len(results)}'
             for row in lib.board_index:
                 if 'gerber' not in row['files']:
                     label+=' · '+row['tag']+' '+(row.get('gap') or '需手动选板')
+            if selected:label='已读取本地副本（网页版本待核） · '+label
             gap='请核对每块板的用途。'
             if page is not self._portal or page.cached is not cached or page.token!=token or target(page.win.get_current_url())!=page.url:
                 raise ValueError('stale')
@@ -752,8 +874,8 @@ class Bridge:
             page.cached=(title,lib,body,preview)
             return dict(text=preview,label=label,gap=gap)
         except Exception as exc:
-            if isinstance(exc,ValueError) and str(exc)=='no matching editor':
-                return dict(error='未找到唯一匹配工程。请核对原工程名称，关闭重复副本并选中主板 PCB，等铜线出现再点读取。也可先用网页。')
+            from src.eda.public_board import EditorProblem
+            if isinstance(exc,EditorProblem):return dict(error=str(exc))
             if isinstance(exc,ValueError) and str(exc)=='no exports':
                 return dict(error='识别到 PCB 入口，但未取得板文件。从原页「设计图」打开专业版，保留原工程名，用桌面版打开并双击主板 PCB。看到铜线后保持打开，回到这里重试。已有记录可取消后从工作区打开。仅凭网页无法确认采购或烧录版本。')
             return dict(error='未能核对工程标识或取得 PCB。请登录专业版或从设计图另存后手动选板。'+type(exc).__name__)
@@ -879,13 +1001,59 @@ class Bridge:
     def preference64(self,name,value=None):
         return self._projects.preference64(name,value)
 
+    def practice103(self, revision):
+        from tempfile import TemporaryDirectory
+        from examples.public.make_demo import create_demo
+        from src.check.compatibility import check
+        if revision not in ("A","B"):
+            raise ValueError("revision")
+        with TemporaryDirectory() as tmp:
+            root=create_demo(Path(tmp)/"fixture")
+            result=check(root/"Diagram-B",root/("Package-"+revision))
+            return dict(status=result["overall"], file=result["file_check"]["status"],
+                        lines=result["signal_checks"])
+
+    def archive103(self,key=None):
+        import webview
+        try:
+            if key:
+                chosen=self._main.create_file_dialog(webview.FileDialog.SAVE,save_filename="ForgeLab.flbackup")
+            else:
+                chosen=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=False,
+                                                    file_types=("ForgeLab (*.flbackup)",))
+            if not chosen:return ""
+            path=Path(chosen if isinstance(chosen,str) else chosen[0])
+            if path.suffix.lower()!=".flbackup":return "请使用 .flbackup 文件名。"
+            if key:
+                self._projects.backup103(key,path)
+                return "已导出当前项目的本机加密备份。"
+            info=self._projects.restore103(path,preview=True)
+            if not self._main.create_confirmation_dialog("恢复为独立副本",
+                     f"项目 {info['title']} · 已确认 {info['done']}/7。仅新建副本，原项目不变。确认恢复？"):
+                return "已取消，未恢复。"
+            self._projects.restore103(path,expected=info['digest'])
+            return "已恢复为独立副本，原项目未修改。"
+        except FileExistsError:
+            return "为保护已有备份，请换一个文件名。"
+        except Exception:
+            return "操作未完成。请核对文件完整性、访问权限和 Windows 用户。"
+
     def workspace_list(self):
-        try:return dict(items=self._projects.listing())
+        try:
+            from .project_space import local_path
+            return dict(items=self._projects.listing(),location=str(self._projects.path or local_path()))
         except Exception:return dict(error='无法读取工作区。')
 
     def workspace_save(self,number,key,ui):
         try:return dict(key=self._projects.save(self,number,key,ui))
-        except Exception as e:return dict(error=type(e).__name__)
+        except ValueError as exc:
+            if str(exc)=='concurrent':
+                return dict(code='concurrent',error='另一个窗口已更新此项目。当前改动不会覆盖它。')
+            if str(exc) in ('large','size'):
+                return dict(code='large',error='记录超出本机存档上限。请先减少补充资料或分板保存。')
+            return dict(error='项目状态已变化，请检查当前板件后重试。')
+        except Exception:
+            return dict(error='未能写入本机工作区，请检查可用空间和写入权限。')
 
     def workspace_open(self,key):
         try:
@@ -894,6 +1062,7 @@ class Bridge:
             if self._snapshot:
                 from src.providers.deep42 import author_indexes
                 result['data'].update(author_indexes(self._snapshot[1],result['data'].get('url','')))
+                result['data']['author101']=author_brief(self._snapshot[1])
             self._station.device=self._station.pending=None
             return result
         except Exception as e:return dict(error=type(e).__name__)
@@ -977,6 +1146,28 @@ class Bridge:
         if state.get('busy') or number!=state['id'] or not state.get('firmware'):return []
         return [probe(t['tool']) for t in state['firmware']['tools']]
 
+    def build96(self,number,label,op):
+        import hashlib
+        current=getattr(self,'_snapshot',None)
+        if not current or self.state.get('id')!=number or self.state.get('busy') or not isinstance(label,str):
+            return dict(msg='请等待项目加载完成')
+        blob=getattr(current[1],'fw_blobs',{}).get(label)
+        if not isinstance(blob,bytes):return dict(msg='请先读取源码包')
+        key=(number,hashlib.sha256(blob).hexdigest())
+        if op=='save':
+            try:return dict(note=self._builder.save(self,key))
+            except Exception:return dict(note='请选择新的文件名，已有文件不会覆盖。')
+        if op=='help':
+            with self._builder.lock:
+                if self._builder.key!=key or not self._builder.state.get('brief'):return {}
+                brief=self._builder.state['brief']
+            from src.providers.deep42 import completion
+            try:
+                response=completion('给初学者用中文简述原因和一个检查动作，80字以内。不要建议执行命令或烧录。'+brief,400)
+                return dict(advice=response['choices'][0]['message']['content'][:320])
+            except Exception:return dict(advice='暂时无法连接 DeepSeek，保留上方本地诊断。')
+        return self._builder.dispatch(key,blob,op)
+
     def save_program(self,number,index):
         import webview
         from pathlib import Path
@@ -990,8 +1181,8 @@ class Bridge:
             if ext not in ('.zip','.rar','.bin','.uf2','.hex','.ino'):return '不支持保存此类型'
             paths=self._main.create_file_dialog(webview.FileDialog.SAVE,save_filename=name if __import__('re').fullmatch(r'[\w ().-]{1,120}',name) else 'ForgeLab-program-'+str(index+1)+ext)
             if not paths:return '已取消'
-            dest=Path(paths[0])
-            if dest.suffix.lower()!=ext or ':' in str(dest)[2:] or self.state['id']!=number:return '请保持原后缀并重新确认项目'
+            dest=Path(paths if isinstance(paths,str) else paths[0])
+            if dest.suffix.lower()!=ext or ':' in str(dest)[2:] or self.state['id']!=number or self._snapshot[1] is not lib:return '请保持原后缀并重新确认项目'
             with dest.open('xb') as out:out.write(blob)
             return '已保存原附件，请勿运行其中未知脚本。' if dest.read_bytes()==blob else '写入校验失败'
         except Exception:return '保存失败，请选择新文件名或重新读取原页'
@@ -1029,6 +1220,30 @@ class Bridge:
         from src.agent_lab.matrix44 import lookup
         return lookup(self,number,tag)
 
+    def save_fab88(self,number,tag):
+        import webview
+        batch=getattr(self,'_active_export',None)
+        if not batch or self.state.get('id')!=number or tag not in batch[1]:return '请重新打开项目'
+        blob=batch[1][tag][1].get('gerber')
+        if not blob:return '缺少制板包'
+        import re
+        name=re.sub(r'[^一-鿿a-zA-Z0-9_-]','_',batch[1][tag][4]['target']['board'])[:50]
+        try:
+            paths=self._main.create_file_dialog(webview.FileDialog.SAVE,save_filename=tag+'-'+name+'-Gerber.zip')
+            if not paths:return '已取消'
+            dest=Path(paths if isinstance(paths,str) else paths[0])
+            if self._active_export is not batch or dest.suffix.lower()!='.zip' or ':' in dest.name:return '请重新选择 ZIP 文件'
+            with dest.open('xb') as f:f.write(blob)
+            return '已保存并核对文件' if dest.read_bytes()==blob else '校验失败'
+        except FileExistsError:return '文件已存在，请换一个名字'
+        except Exception:return '保存失败，请检查目标目录'
+
+    def guide_exports87(self,number):
+        from src.eda.coach66 import exported87
+        batch=getattr(self,'_active_export',None)
+        if not batch or self.state.get('id')!=number:return {}
+        return exported87(batch[1])
+
     def public_board(self,number,tag=None):
         result=getattr(self,'_active_export',None)
         if not result or self.state.get('id')!=number:
@@ -1049,7 +1264,7 @@ class Bridge:
             text=page.preview(choose)
             import secrets
             page.token=secrets.token_hex(12)
-            return dict(text=text,metrics66=getattr(page,'progress66',{}),images=page.cached[1].pics,flash=getattr(page.cached[1],'flash_ids',[]),token=page.token)
+            return dict(text=text,status105=getattr(page.cached[1],'localStatus105',[]),reports105=getattr(page.cached[1],'reports105',[]),metrics66=getattr(page,'progress66',{}),images=page.cached[1].pics,flash=getattr(page.cached[1],'flash_ids',[]),token=page.token)
         except Exception:
             return dict(error="请保持原项目页打开，完成验证并等正文加载后再读。")
 
@@ -1340,7 +1555,8 @@ class Bridge:
         self._allowed_pics=set(images or []) if captured else set()
         self._packs=getattr(captured[1],'packages',{}) if captured else {}
         stop=self.stopper
-        self.state=dict(id=self.state["id"]+1,busy=True,url=url,hasBoard=bool(self._active_export),fromPage=bool(captured),msg="读取项目与物料表…")
+        from src.eda.fabrication import outlines88
+        self.state=dict(id=self.state["id"]+1,busy=True,url=url,fab88=outlines88(self._active_export[1]) if self._active_export else {},hasBoard=bool(self._active_export),fromPage=bool(captured),msg="读取项目与物料表…")
         def update(**kw):
             if not stop.is_set() and self.stopper is stop:
                 self.state=dict(self.state,**kw)
@@ -1390,7 +1606,8 @@ class Bridge:
                 from src.agent_lab.vision import prepare as cover_images
                 cover_url=getattr(lib,'cover64','').split('?')[0]
                 cover=cover_images([cover_url]).get('I1','') if cover_url else ''
-                update(title=title,cover=cover,metrics66=getattr(lib,"metrics66",{}),groups=base,**author_indexes(lib,url),kit40=kit40(lib),assembly33=assembly,partialMaterials=getattr(lib,'partial_bom_rows',{}),firmware=getattr(lib,'fw_plan',None),kit=calculate(lib,{}),coverage=coverage(lib),msg="基础清单已就绪。"+("AI 正在补充…" if key else "可在设置中启用 AI。"))
+                metrics=getattr(lib,'metrics66',None) or dict(chars=sum(len(v) for k,v in lib.blocks.items() if k.startswith('P')),partial=bool(getattr(lib,'partial',False)))
+                update(title=title,cover=cover,reports105=getattr(lib,'reports105',[]),author101=author_brief(lib),metrics66=metrics,groups=base,**author_indexes(lib,url),kit40=kit40(lib),assembly33=assembly,partialMaterials=getattr(lib,'partial_bom_rows',{}),firmware=getattr(lib,'fw_plan',None),kit=calculate(lib,{}),coverage=coverage(lib),msg="基础清单已就绪。"+("AI 正在补充…" if key else "可在设置中启用 AI。"))
                 if not stop.is_set():
                     try:
                         from src.agent_lab.plan39 import build
@@ -1486,12 +1703,13 @@ class Bridge:
         return ""
 
 
-def launch(proof=None):
-    import webview
-    webview.settings["ALLOW_DOWNLOADS"]=True
-    api=Bridge()
+def desktop_page():
+    """Compose exactly the desktop assets for both WebView2 and isolated verification."""
     page=Path(__file__).with_name("workshop.html").read_text(encoding="utf8")
     here=Path(__file__).parent
+    # The help dialog fetches its fixed images on demand, outside the initial
+    # WebView2 navigation payload, even when local guide assets are installed.
+    page=page.replace("<!--LOCAL85-->",(here/"local85.html").read_text("utf8"))
     page=page.replace("<!--EDA_PANEL-->",(here/"eda_panel.html").read_text(encoding="utf8").replace("__EDA_MAP__",(here/"placement.html").read_text(encoding="utf8")))
     page=page.replace("__REAL_PCB__",(here/"pcb_view.html").read_text(encoding="utf8"))
     page=page.replace('/*BUDGET*/',(here/'market.js').read_text(encoding='utf8')+'\n'+(here/'budget.js').read_text(encoding='utf8'))
@@ -1499,7 +1717,7 @@ def launch(proof=None):
     page=page.replace('/*FLASH_COACH*/',(here/'flash_coach.js').read_text(encoding='utf8')).replace('</style>',(here/'flash_coach.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*COMPANION*/',(here/'companion.js').read_text(encoding='utf8')).replace('</style>',(here/'studio.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*PROJECT_SPACE*/',(here/'project_space.js').read_text(encoding='utf8'))
-    page=page.replace('/*COACH44*/',(here/'ledger61.js').read_text(encoding='utf8')+'\n'+(here/'configure60.js').read_text(encoding='utf8')+'\n'+(here/'mount59.js').read_text(encoding='utf8')+'\n'+(here/'matrix44.js').read_text(encoding='utf8')+'\n'+(here/'companion44.js').read_text(encoding='utf8'))
+    page=page.replace('/*COACH44*/',(here/'ledger61.js').read_text(encoding='utf8')+'\n'+(here/'workflow101.js').read_text(encoding='utf8')+'\n'+(here/'configure60.js').read_text(encoding='utf8')+'\n'+(here/'mount59.js').read_text(encoding='utf8')+'\n'+(here/'matrix44.js').read_text(encoding='utf8')+'\n'+(here/'companion44.js').read_text(encoding='utf8'))
     page=page.replace('</style>',(here/'matrix44.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('</style>',(here/'companion44.css').read_text(encoding='utf8')+'</style>',1)
     guide=(here/'parts.js').read_text(encoding='utf8').replace('/*PART_DATA*/ null','{}')
@@ -1541,11 +1759,21 @@ def launch(proof=None):
         page=page.replace('REPLICA   /   52','REPLICA   /   53')
         page=page.replace('</style>',(base49/'photo53.css').read_text('utf8')+'</style>',1)
         import json as json53
-        examples=Path('dist/Studio-53/index.json')
+        # Historical demo data belongs only to the development checkout. Never
+        # read similarly named files from a desktop shortcut's working directory.
+        examples=here.parents[1]/'dist/Studio-53/index.json'
         if __import__('os').environ.get('FL54')=='1':
-            examples=Path('dist/Studio-54/index.json')
+            examples=here.parents[1]/'dist/Studio-54/index.json'
             page=page.replace('REPLICA   /   53','REPLICA   /   54')
-        payload=json53.dumps(json53.loads(examples.read_text('utf8')),ensure_ascii=True).replace('<','\\u003c') if examples.exists() else 'null'
+        payload='null'
+        if not getattr(sys,'frozen',False):
+            try:
+                if examples.is_file() and examples.stat().st_size <= 32768:
+                    sample=json53.dumps(json53.loads(examples.read_text('utf8')),ensure_ascii=True).replace('<','\\u003c')
+                    if len(sample)<=32768:
+                        payload=sample
+            except (OSError, ValueError, RecursionError):
+                pass
         page=page.replace(at49,'window.samples53='+payload+';\n'+(base49/'photo53.js').read_text('utf8')+'\n'+at49,1)
     if __import__('os').environ.get('FL55')=='1':
         page=page.replace('</style>',(here/'flow55.css').read_text('utf8')+'</style>',1)
@@ -1558,23 +1786,40 @@ def launch(proof=None):
         page=page.replace('async function home46(){','async function home46(){return library56()} async function legacyHome46(){',1)
         page=page.replace(at49,(here/'guide63.js').read_text('utf8')+'\n'+(here/'workspace56.js').read_text('utf8')+'\n'+at49+'setup56();',1)
         if __import__('os').environ.get('FL64','1')!='0':
-            import json as json64
+            import base64, gzip
             script64=(here/'flow66.js').read_text('utf8')+'\n'+(here/'studio64.js').read_text('utf8')
             for key,file in [('HOME64','home64.html'),('GUIDE64','guide64.html')]:
                 template=(here/file).read_text('utf8')
+                version=(here.parent.parent/'VERSION').read_text('ascii').strip()
+                build=(here.parent.parent/'PREVIEW').read_text('ascii').strip()
+                if not re.fullmatch(r'\d+\.\d+\.\d+',version) or not build.isdigit():raise ValueError('version')
+                template=template.replace('__VERSION103__',version+' · 预览 '+build)
                 insert=template.rfind('<script>')
                 template=template[:insert]+'<style>'+(here/'theme66.css').read_text('utf8')+'</style>'+template[insert:]
-                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','route72.js','meter73.js','diagnose74.js','stages66.js'] if key=='GUIDE64' else [])
+                scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','route72.js','meter73.js','diagnose74.js','stages66.js','walk88.js','build96.js'] if key=='GUIDE64' else [])
                 addons='\n'.join((here/js).read_text('utf8') for js in scripts)
                 addons=addons.replace((here/'model67.js').read_text('utf8').split('// VIEW67')[0],'')
                 template=template.replace('host.loaded(window,',addons+'\nhost.loaded(window,')
                 template=template.replace('/*WA_THEME*/',(here/'components64.css').read_text('utf8'))
                 template=template.replace('/*WA_JS*/',(here/'components64.js').read_text('utf8'))
-                script64=script64.replace(key,json64.dumps(template,ensure_ascii=False).replace('</',r'<\/'))
+                # WebView2 rejects large NavigateToString payloads before the bridge
+                # even starts. Pack only trusted application assets, independently
+                # of the project size. No local HTTP server or writable HTML cache.
+                packed=gzip.compress(template.encode('utf8'),compresslevel=5,mtime=0)
+                script64=script64.replace('__'+key+'__',base64.b64encode(packed).decode('ascii'))
             hook64=at49+'setup56();'
             page=page.replace('listSpaces(true)','listSpaces(false)')
             page=page.replace(hook64,script64+'\n'+hook64+'window.studio64.boot();',1)
             page=page.replace('</style>',(here/'studio64.css').read_text('utf8')+(here/'flow66.css').read_text('utf8')+'</style>',1)
+    return page
+
+
+def launch(proof=None):
+    import webview
+    webview.settings["ALLOW_DOWNLOADS"]=True
+    api=Bridge()
+    studio46=os.environ.get('FL46')=='1'
+    page=desktop_page()
     win=webview.create_window("ForgeLab   /   开源硬件复刻助手" if __import__('os').environ.get('FL55')=='1' else "ForgeLab   /   复刻向导 54" if __import__("os").environ.get("FL54")=="1" else "ForgeLab   /   复刻向导 53" if __import__('os').environ.get('FL53')=='1' else "ForgeLab   /   复刻向导 52" if __import__('os').environ.get('FL52')=='1' else "ForgeLab   /   复刻向导 51" if __import__('os').environ.get('FL51')=='1' else "ForgeLab   /   复刻向导 50" if __import__('os').environ.get('FL50')=='1' else "ForgeLab   /   复刻向导 49" if __import__('os').environ.get('FL49')=='1' else (("ForgeLab   /   复刻向导 48" if __import__('os').environ.get('FL48')=='1' else "ForgeLab   /   复刻向导 47") if __import__('os').environ.get('FL47')=='1' else "ForgeLab   /   复刻向导 46") if studio46 else "ForgeLab   /   硬件复刻工作室",html=page,js_api=api,width=1190,height=790,
         min_size=(880,610),background_color="#f5f6fa",text_select=True)
     from src.ui.caption64 import style
@@ -1583,25 +1828,42 @@ def launch(proof=None):
     closing=threading.Event()
     finished=threading.Event()
     def flush_project():
-        import json
         try:
-            raw=win.evaluate_js('window.workspaceLast?.()')
-            if raw:
-                number,key,ui=json.loads(raw)
-                if not api.workspace_save(number,key,ui).get('key'):
-                    win.evaluate_js("document.getElementById('spaceStatus').textContent='关闭前保存失败，请导出进度后重试。'")
+            # Serialize close with the same JS save queue as autosave. In
+            # particular, the first key may still be travelling back to the UI.
+            if win.evaluate_js('Boolean(window.flushSpace101)'):
+                win.evaluate_js('window.flushSpace101(true);true')
+                for _ in range(200):
+                    result=win.evaluate_js('window.flushResult101')
+                    if result=='saved':break
+                    if result=='failed':return
+                    if result=='changed':win.evaluate_js('window.flushSpace101(true);true')
+                    time.sleep(.075)
+                else:
+                    win.evaluate_js("window.saveNotice101?.('保存耗时过长，窗口已保留。请稍后重试。')")
                     return
             finished.set()
             win.destroy()
-        finally:closing.clear()
+        except Exception:
+            # A failed renderer must not silently discard an edited snapshot.
+            try:win.evaluate_js("window.saveNotice101?.('未能确认存档，请重试关闭。')")
+            except Exception:pass
+        finally:
+            if not finished.is_set():
+                try:win.evaluate_js('window.releaseClose101?.();true')
+                except Exception:pass
+            closing.clear()
     def save_before_close():
-        if finished.is_set():return True
+        # No project can have been edited before the WebView bridge loads.
+        # In particular, a WebView initialization error must not trap a window.
+        if finished.is_set() or not win.events.loaded.is_set():return True
         if not closing.is_set():
             closing.set()
             threading.Thread(target=flush_project,daemon=True).start()
         return False
     win.events.closing+=save_before_close
     win.events.closed+=api.cancel
+    win.events.closed+=api._builder.stop.set
     def release_serial():
         api._station.monitor.stop()
         api._station.monitor.clear()

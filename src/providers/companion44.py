@@ -501,7 +501,12 @@ def exchange(bridge, number, raw, preview):
                 return dict(preview=message, plan83=True)
             if preview != message:
                 raise InputIssue('计划依据已变化，请重新预览。')
-            response = run83(state)
+            if state.get('公开补查'):
+                from .workspace100 import lookup
+                from functools import partial
+                response = run83(state, partial(lookup, bridge._snapshot[1], bridge.state.get('url')))
+            else:
+                response = run83(state)
             if plan83(prepare(bridge, number, raw), raw, bridge.state) != proposal:
                 raise InputIssue('资料已改变，旧规划已丢弃。')
             return response

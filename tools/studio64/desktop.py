@@ -12,11 +12,6 @@ def main():
     root = Path(os.environ["LOCALAPPDATA"]) / "ForgeLab"
     root.mkdir(exist_ok=True)
     os.chdir(root)
-    if "--classic" in sys.argv:
-        from src.ui.preview import main as classic
-        sys.argv = sys.argv[:1]
-        classic()
-        return
     from src.ui.workshop import launch
     launch()
 

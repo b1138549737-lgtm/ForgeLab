@@ -1,13 +1,11 @@
 """Read one user-selected visible Pro PCB. Never open, switch or save documents."""
-import base64, json, shutil, subprocess
-from pathlib import Path
+import base64, json, subprocess
 from .live import INFO, CHECK
 from src.providers import fusion52, board47
 
 def cli(*args, code=None):
-    exe=Path('D:/lceda-pro/lceda-pro.exe')
-    if not exe.is_file():
-        exe=shutil.which('lceda-pro.exe')
+    from .live import editor_executable
+    exe=editor_executable()
     if not exe: raise ValueError('请先安装并打开嘉立创专业版。')
     p=subprocess.run([exe,*args],input=code.encode() if code else None,
         capture_output=True,timeout=90,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -46,6 +44,8 @@ def capture(sid,target):
 def link(board,rows):
     """Join only unique BOM references, preserving the supplier's group quantity."""
     from collections import defaultdict
+    import re
+    from .parts101 import identity
     from src.web_intake.bom import designators
     entries=defaultdict(list)
     groups=[]
@@ -55,23 +55,34 @@ def link(board,rows):
     for i,row in enumerate(rows,1):
         refs=designators(row['ref']) or []
         if not refs:
-            names=[n.strip().upper() for n in row['ref'].split(',')]
-            if names and all(n in board['parts'] for n in names) and len(names)==len(set(names)):
+            # Retain repeated literal designators for review. Do not silently
+            # collapse "R1,R1" into a valid one-piece purchase.
+            names=re.split(r'[,，、;；\s]+',row['ref'].strip().upper())
+            if names and all(n in board['parts'] for n in names):
                 refs=names
         if duplicate:
             refs=[r for r in refs if r not in duplicate]
         label=' '.join(dict.fromkeys(filter(None,(board47.field(row.get(k)) for k in ('name','model','spec','package','code')))))
         qty=row.get('qty')
-        ok=bool(refs and qty==len(set(refs))==len(refs) and '不装' not in row.get('status',''))
+        status=board47.field(row.get('status'))
+        info=identity(board47.field(row.get('model')),label=label,status=status,note=board47.field(row.get('note')))
+        ok=bool(refs and type(qty) is int and qty==len(set(refs))==len(refs)
+                and not info['hold101'])
         if not ok:issues.append(f'第 {i} 组装配状态或数量待核')
-        desc=f"BOM 第{i}组 · {label or '规格待补'} · 表列 {qty or '待核'} · {board47.field(row.get('status'))}".rstrip(' ·')
-        groups.append(dict(group=i,label=label or '规格待补',refs=refs,qty=qty,status=board47.field(row.get('status')),valid=ok))
+        detail=' · '.join(filter(None,(status,info['reason101'])))
+        desc=f"BOM 第{i}组 · {label or '规格待补'} · 表列 {qty or '待核'} · {detail}".rstrip(' ·')
+        groups.append(dict(group=i,label=label or '规格待补',refs=refs,qty=qty,status=status,valid=ok,**info))
         lines.append(desc+' · '+','.join(refs))
         for ref in refs:entries[ref].append((desc,ok))
     parts=board['parts']
     if not parts or not rows:raise ValueError('请确认当前板有器件和可读 BOM。')
     missing=entries.keys()-parts.keys()
     if missing:issues.append('仅 BOM · '+','.join(sorted(missing)))
+    for group in groups:
+        if any(len(entries[r])>1 for r in group['refs']):
+            group.update(valid=False,reason101='BOM 位号重复，请核对同版原表')
+        elif missing.intersection(group['refs']):
+            group.update(valid=False,reason101='部分位号仅在 BOM 中，先核对板版')
     links=[]
     for ref,d in sorted(parts.items()):
         sch=d.get('sch') or {}
@@ -104,7 +115,7 @@ def link(board,rows):
         good=['同组同面只列一个装配示例，完整位号见本机清单。',*sample.values()]
     text='\n'.join([head,*issues,*lines,*good])
     if len(text)>50000 or len(links)>1500:raise ValueError('单板摘要过大，请分开补充。')
-    return dict(duplicates62=duplicate,groups61=groups,head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
+    return dict(board66=name,duplicates62=duplicate,groups61=groups,head=head,issues=issues,lines=lines,checks=[],units=None,text=text,links57=links)
 
 def evidence(target,project,bom,pins=None,art=None):
     import hashlib

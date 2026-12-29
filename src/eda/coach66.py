@@ -41,6 +41,7 @@ def pad(item):
 
 
 def snapshot66(board):
+    from .parts101 import identity, mount_note
     name = plain(board['name'], 70)
     ensure(name and len(board['layers']) <= 5 and 0 < len(board['points']) <= 800)
     layers = {}
@@ -66,11 +67,13 @@ def snapshot66(board):
         label = ' '.join(plain(line.get(k, '')) for k in ('model', 'spec', 'pkg', 'code')).strip()
         qty = line['qty']
         ensure(type(qty) is int and 0 < qty <= 10000)
-        valid = qty == len(refs) and bool(label)
-        status = '快照表列，待核选配' if valid else '型号或数量待核'
+        info = identity(plain(line.get('model', '')), label=label,
+                        note=mount_note(line), status=plain(line.get('status', '')))
+        valid = qty == len(refs) and bool(label) and not info['hold101']
+        status = info['reason101'] or ('快照表列，待核选配' if valid else '型号或数量待核')
         if not valid:
             issues.append(f'第{index}组型号或数量待核')
-        groups.append(dict(group=index, label=label, refs=refs, qty=qty, status=status, valid=valid))
+        groups.append(dict(group=index, label=label, refs=refs, qty=qty, status=status, valid=valid, **info))
         lines.append(f'BOM 第{index}组 · {label} · 表列 {qty} · {status} · {",".join(refs)}')
     if set(pads) - seen:
         issues.append('不在快照 BOM 的位号 ' + '、'.join(sorted(set(pads) - seen)))
@@ -93,3 +96,26 @@ def load_boards(path):
     ensure(len({b['board66'].casefold() for b in boards}) == len(boards))
     ensure(len(json.dumps(boards, ensure_ascii=False).encode()) <= 2_800_000)
     return boards
+
+
+def exported87(batch):
+    """Normalize the in-memory editor export exactly like a re-opened snapshot."""
+    boards, gaps = [], []
+    for tag, row in batch.items():
+        model = row[3]
+        if not model:
+            gaps.append(tag)
+            continue
+        try:
+            normalized = dict(model, layers={str(k): v for k, v in model['layers'].items()})
+            ev = snapshot66(normalized)
+            ev.update(origin66='live', tag87=tag)
+            ev['head'] = ev['head'].replace('板图快照', 'EDA 工程', 1)
+            ev['text'] = ev['text'].replace('板图快照', 'EDA 工程', 1)
+            ev['view59']['warning'] = '已读取 PCB 与 BOM，原理图连接须另行核对。'
+            for link in ev['links57']:
+                link['issue'] = '原理图未核对'
+            boards.append(ev)
+        except (ValueError, KeyError, TypeError, IndexError):
+            gaps.append(tag)
+    return dict(items=boards, gaps=gaps)

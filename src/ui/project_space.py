@@ -49,6 +49,13 @@ def capture(bridge):
     source=getattr(bridge,'_snapshot',None)
     lib=source[1] if source else None
     assets={k:getattr(lib,k) for k in FIELDS if hasattr(lib,k)}
+    # Only retain public project attachment addresses, never signed query strings.
+    import re
+    if lib and getattr(lib,'downloads84',None):
+        assets['downloads84']=[(x[0],x[1]) for x in lib.downloads84[:40]
+            if isinstance(x,(list,tuple)) and len(x)==2 and all(isinstance(v,str) for v in x)
+            and re.fullmatch(r'[\w .()+（）-]{1,100}\.(?:zip|ino|cpp|c|h|py|ini)',x[0],re.I)
+            and re.fullmatch(r'https://image\.lceda\.cn/(?:attachments|oshwhub/project)/[\w/-]+\.[a-zA-Z0-9]{1,8}',x[1])]
     batch=getattr(bridge,'_active_export',None)
     # Drop old session tokens. They are regenerated when the local snapshot opens.
     boards={k:v[1:] for k,v in batch[1].items()} if batch else {}
@@ -59,6 +66,12 @@ def hydrate(bridge,record,ui):
     state=dict(item,id=bridge.state['id']+1,busy=False)
     if 'kit' in ui:state['kit']=ui['kit']
     lib=SimpleNamespace(**record['assets'])
+    if not state.get('author101') and getattr(lib,'blocks',None):
+        from src.ui.evidence101 import author_brief
+        state['author101']=author_brief(lib)
+    if state.get('firmware') and getattr(lib,'fw_blobs',None):
+        from src.agent_lab.firmware import environment95
+        environment95(state['firmware'].get('entries',[]),lib.fw_blobs)
     if state.get('kit'):
         from src.agent_lab.keypad import layout
         state['kit']=dict(state['kit'],keyboard=layout(lib))
@@ -66,6 +79,30 @@ def hydrate(bridge,record,ui):
     batch=(secrets.token_hex(12),boards) if boards else None
     lib.partial_bom_rows=partial_rows(batch)
     state['partialMaterials']=lib.partial_bom_rows
+    if batch:
+        from src.eda.coach66 import exported87
+        from src.eda.fabrication import outlines88
+        state['fab88']=outlines88(boards)
+        cart=ui.get('cart') or {}
+        active=(cart.get('material46') or {}).get('evidence') or {}
+        if active.get('origin66')=='live' and not active.get('tag87') and not cart.get('bank66'):
+            items=exported87(boards)['items']
+            def refs(board):
+                return {p['ref'] for p in board['links57']}
+            matches=[b for b in items if b['board66']==active.get('board66') and refs(b)==refs(active)]
+            if len(matches)==1 and (not ui.get('publicTag') or ui['publicTag']==matches[0]['tag87']):
+                others=[b for b in items if b is not matches[0]]
+                if len(json.dumps([ui,others],ensure_ascii=False))<3700000:
+                    active['tag87']=matches[0]['tag87']
+                    cart['bank66']=others
+                    cart.pop('plan83',None)
+    stored=ui.get('cart') or {}
+    active=(stored.get('material46') or {}).get('evidence')
+    if active:
+        # Prior saves sometimes retained the public preview of a different PCB.
+        ui['publicTag']=active.get('tag87') or ''
+    saved=[(stored.get('material46') or {}).get('evidence'),*(stored.get('bank66') or [])]
+    bridge._saved93=(state['id'],[v for v in saved if isinstance(v,dict) and v.get('origin66')=='live'])
     bridge._active_export=batch
     bridge._decision=record['decision']
     bridge._offline_project=True
@@ -82,7 +119,7 @@ def validate(ui):
     if not isinstance(ui,dict) or any(type(ui.get(k))!=int or not 0<=ui[k]<=n for k,n in [('pos',6),('verified',7),('stage',5)]):
         raise ValueError('step')
     if not isinstance(ui.get('notes'),list) or len(ui['notes'])>7:raise ValueError('notes')
-    if not isinstance(ui.get('done'),list) or not isinstance(ui.get('seq'),int):raise ValueError('done')
+    if not isinstance(ui.get('done'),list) or type(ui.get('seq')) is not int or not 0<=ui['seq']<2**53:raise ValueError('done')
     if len(json.dumps(ui,ensure_ascii=False))>4000000:raise ValueError('large')
 
 class Projects:
@@ -90,6 +127,7 @@ class Projects:
         self.path=path
         self.lock=threading.RLock()
         self.current=None
+        self.last_seq=None
 
     def connect(self):
         path=self.path or local_path()
@@ -100,13 +138,55 @@ class Projects:
 
     def preference64(self, name, value=None):
         import re
-        if not re.fullmatch('fold|star:[a-f0-9]{32}|look66:(dark|motion|jade|violet|manual3d|staychat|sheet70)',name):
+        if not re.fullmatch('fold|star:[a-f0-9]{32}|look66:(dark|motion|jade|violet|manual3d|staychat|sheet70|large101|list101|homefold101)',name):
             raise ValueError
         with self.lock,closing(self.connect()) as db,db:
             db.execute('CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value INTEGER)')
             if isinstance(value,bool):
                 db.execute('INSERT OR REPLACE INTO preferences VALUES (?,?)',(name,int(value)))
             return bool((db.execute('SELECT value FROM preferences WHERE name=?',(name,)).fetchone() or [0])[0])
+
+    def backup103(self, key, path):
+        # Only copy the three already protected fields. Never export credentials or preferences.
+        with self.lock, closing(self.connect()) as db:
+            row=db.execute("SELECT summary,ui,assets FROM projects WHERE id=?", (key,)).fetchone()
+        if not row or any(not 0<len(blob)<=LIMIT+1048576 for blob in row):
+            raise ValueError("invalid snapshot")
+        with Path(path).open("xb") as stream:
+            stream.write(b"FLBACK01")
+            for blob in row:
+                stream.write(len(blob).to_bytes(4,"big"))
+                stream.write(blob)
+
+    def restore103(self, path, *, preview=False, expected=None):
+        records=[]
+        with Path(path).open("rb") as stream:
+            if stream.read(8)!=b"FLBACK01":
+                raise ValueError("format")
+            for _ in range(3):
+                size=int.from_bytes(stream.read(4),"big")
+                if not 0<size<=LIMIT+1048576:
+                    raise ValueError("size")
+                blob=stream.read(size)
+                if len(blob)!=size:
+                    raise ValueError("incomplete")
+                records.append(blob)
+            if stream.read(1):
+                raise ValueError("extra data")
+        summary,ui,assets=map(decode,records)
+        validate(ui)
+        if not isinstance(assets,dict) or not isinstance(summary.get("title"),str):
+            raise ValueError("invalid project")
+        from hashlib import sha256
+        digest=sha256(b''.join(records)).hexdigest()
+        if preview:
+            return dict(title=summary["title"][:160],done=ui["verified"],digest=digest)
+        if expected is not None and digest!=expected:raise ValueError("changed backup")
+        key=secrets.token_hex(16)
+        with self.lock, closing(self.connect()) as db, db:
+            db.execute("INSERT INTO projects VALUES(?,?,?,?,?,?)",
+                       (key,time.time_ns(),ui["seq"],*records))
+        return key
 
     def listing(self):
         with self.lock,closing(self.connect()) as db:
@@ -136,12 +216,16 @@ class Projects:
                     assets=encode(capture(bridge))
                     if bridge.state is not state:raise ValueError('changed')
                     db.execute('INSERT INTO projects VALUES(?,?,?,?,?,?)',(key,stamp,ui['seq'],meta,small,assets))
-                    self.current=(key,number)
                 else:
                     if self.current!=(key,number):raise ValueError('wrong')
-                    cur=db.execute('UPDATE projects SET stamp=?,seq=?,summary=?,ui=? WHERE id=? AND seq<?',
-                                   (stamp,ui['seq'],meta,small,key,ui['seq']))
-                    if cur.rowcount!=1:raise ValueError('stale')
+                    # A faster editor in another process may have superseded this
+                    # snapshot. A merely larger incoming sequence must not win.
+                    if self.last_seq is None or ui['seq']<=self.last_seq:raise ValueError('stale')
+                    cur=db.execute('UPDATE projects SET stamp=?,seq=?,summary=?,ui=? WHERE id=? AND seq=?',
+                                   (stamp,ui['seq'],meta,small,key,self.last_seq))
+                    if cur.rowcount!=1:raise ValueError('concurrent')
+            self.current=(key,number)
+            self.last_seq=ui['seq']
             return key
 
     def open(self,bridge,key):
@@ -153,6 +237,7 @@ class Projects:
             validate(ui)
             result=hydrate(bridge,decode(row[0]),ui)
             self.current=(key,result['data']['id'])
+            self.last_seq=ui['seq']
             db.execute('UPDATE projects SET stamp=? WHERE id=?',(time.time_ns(),key))
             db.commit()
             return result

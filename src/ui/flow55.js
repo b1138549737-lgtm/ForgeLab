@@ -5,24 +5,24 @@ function proof55(state,tag,linked,cart,step,verified,docs){
  const rows=tag?state.partialMaterials?.[tag]:null
  const imported=board?.standard?cart.sources?.[board.standard]?.lines:null
  const ev=cart.material46?.evidence, head=ev?.head||'',issues=ev?.issues?.length||0
- const localPCB=/PCB 识别 [1-9]\d* 个位号/.test(head)
- const localBOM=/BOM [1-9]\d* 组/.test(head)
+ const localPCB=!!ev?.links57?.length||/PCB 识别 [1-9]\d* 个位号/.test(head)
+ const localBOM=!!ev?.groups61?.length||/BOM [1-9]\d* 组/.test(head)
  const bom=files.has('bom')||rows?.length||imported?.length
  const gerber=files.has('gerber'), pcb=!!linked
  const programs=state.firmware?.packages?.length||0
- const entries=state.firmware?.entries||[]
+ const entries=typeof programFiles101==='function'?programFiles101(state,cart):state.firmware?.entries||[]
  const images=entries.filter(e=>/\.(bin|hex|uf2)$/i.test(e.name||'')).length
- const name=[tag,board?.name||linked?.name].filter(Boolean).join(' · ')||(localPCB?'本机补充工程 · 待确认版号':'尚未关联目标板')
+ const name=ev?.board66||[tag,board?.name||linked?.name].filter(Boolean).join(' · ')||(localPCB?'本机补充工程 · 待确认版号':'尚未关联目标板')
  const items=[
   ['设计图',pcb?'已关联板图，核对版本':localPCB?'已读 PCB 位号，待核版':board?'有设计线索，待核对 PCB':'待补图纸',1],
   ['制板',gerber?'已有 Gerber，待预览':'待核实制板文件',2],
-  ['采购',bom?(rows?.length?rows.length+' 组单板 BOM':'已有 BOM')+'，待核实选配':localBOM?'本机 BOM，待核版':'待核对 BOM',3],
+  ['采购',head.includes('缺独立 BOM')?'板图推算，缺独立 BOM':bom?(rows?.length?rows.length+' 组单板 BOM':'已有 BOM')+'，待核实选配':localBOM?'本机 BOM，待核版':'待核对 BOM',3],
   ['程序',images?images+' 个镜像候选，待配版':programs?programs+' 个资料包，待辨认':'先判断是否需要烧录',5]
  ]
  const actions=[
   boards.length>1?'先选择要复刻的板件，确认替代版本和配套板。':'先核对作者项目版本，再确定目标板件。',
   pcb||localPCB?'对照板名、丝印和版本。核对后再检查制板包。':'在专业版打开目标 PCB，再点「补充工程与 BOM」选择窗口。',
-  gerber?'打开 Gerber 预览，核对外形、钻孔和版本。':'先找同版 Gerber，缺失时从目标 PCB 导出。暂缓下单。',
+  gerber?'打开 Gerber 预览，核对外形、钻孔和版本。':localPCB?'在 EDA 选中目标 PCB，打开快捷打样预览，核对板框和钻孔。':'先找同版 Gerber，缺失时从目标 PCB 导出。暂缓下单。',
   bom||localBOM?'按实际板数核对数量，剔除不贴和选装，另查外壳、线材。':'先补这块板的 BOM，确认位号和规格后再列订单。',
   ev?.links57?.length?'展开物料定位，按位号核对原理图页、板面与封装方向。':pcb?'先在板图核对首个器件的位号、方向和封装。':'缺少可定位板图，先回到工程步骤关联同版 PCB。',
   images?'不要按文件名选固件。逐项核对板版、芯片、地址和作者说明。':'先核实是否需要程序。若需要，向作者索取同版固件或编译说明。',
@@ -48,7 +48,7 @@ function mount55(body,btn,open,tools){
  if(!data.coverage?.hazard){
    if(p.issues&&[3,4].includes(pos)){row.append(btn('查看异常',()=>{const d=card.querySelector('.issues55');d.open=true;d.scrollIntoView({block:'center'})}))}
    else if(pos===1&&!linkedBoard&&!p.localPCB)row.append(btn('打开设计入口',open))
-   else if(pos===4&&!linkedBoard)row.append(btn('返回工程',()=>goStep(1)))
+   else if(pos===4&&!linkedBoard&&!p.localPCB)row.append(btn('返回工程',()=>goStep(1)))
    else row.append(btn('查看本步依据',()=>{tools.open=true;(tools.isConnected?tools:body.querySelector('.evidenceCard')||body).scrollIntoView({block:'start'})}))
  }
  card.append(head,grid,row)

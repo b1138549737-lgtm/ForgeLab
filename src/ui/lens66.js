@@ -11,7 +11,7 @@ function frame66(pads,layer,std,fit,aspect=1){
  }
  const a=Math.max(.25,Math.min(5,aspect))
  const maxH=Math.max(fit[2]/a,fit[3])
- const h=Math.min(maxH,Math.max((r-l)/a*1.85,(d-t)*2.15,maxH/14))
+ const h=Math.min(maxH,Math.max((r-l)/a*1.85,(d-t)*2.15,maxH*.30))
  const width=a*h
  if(![l,t,r,d,width,h].every(Number.isFinite)||width<=0||h<=0)return null
  return [(l+r-width)/2,(t+d-h)/2,width,h]
@@ -23,7 +23,9 @@ function flight66(from,to,t){
  const a=from.map((x,i)=>i<2?x+from[i+2]/2:x)
  const z=to.map((x,i)=>i<2?x+to[i+2]/2:x)
  const distance=Math.hypot(z[0]-a[0],z[1]-a[1])
- const arc=Math.max(0,distance-Math.max(a[2],z[2],a[3],z[3])*.42)
- const [x,y,w,h]=a.map((n,i)=>i<2?n+(z[i]-n)*p:n*Math.pow(z[i]/n,p)+4*p*(1-p)*arc*.66)
+ // Keep nearby groups at the same scale. Pull back slightly for long moves.
+ const span=Math.max(a[2],z[2],a[3],z[3])
+ const arc=Math.min(.24,Math.max(0,distance/span-.8)*.18)
+ const [x,y,w,h]=a.map((n,i)=>i<2?n+(z[i]-n)*p:n*Math.pow(z[i]/n,p)*(1+4*p*(1-p)*arc))
  return [x-w/2,y-h/2,w,h]
 }

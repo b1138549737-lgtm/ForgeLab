@@ -89,7 +89,7 @@ def decode_file(name,blob,*,allow_zip=True):
     except (BadZipFile,UnicodeError,KeyError,RuntimeError,NotImplementedError,EOFError,OverflowError):
         raise ValueError("表格无法读取，可能损坏或不受支持。") from None
 
-def read_local_bytes(path):
+def read_local_bytes(path, *, limit=MAX_BYTES):
     p=Path(path)
     if not p.is_absolute() or str(p).startswith("\\\\") or ":" in str(p)[2:]:
         raise ValueError("请选择本机盘符中的普通文件。")
@@ -97,10 +97,12 @@ def read_local_bytes(path):
         info=item.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info,"st_file_attributes",0)&0x400:
             raise ValueError("不读取链接或重解析点。")
-    if not stat.S_ISREG(info.st_mode) or info.st_size>MAX_BYTES:
-        raise ValueError("只读普通小文件。")
+    if not stat.S_ISREG(info.st_mode) or info.st_size>limit:
+        raise ValueError(f"请选择普通文件，最大 {limit//1048576} MiB。大包请单独选择 BOM、固件或源码。")
     with p.open("rb") as handle:
-        return handle.read(MAX_BYTES+1)
+        data=handle.read(limit+1)
+        if len(data)>limit:raise ValueError("文件大小变化，请重新选择。")
+        return data
 
 def read_local(path):
     return decode_file(Path(path).name,read_local_bytes(path))

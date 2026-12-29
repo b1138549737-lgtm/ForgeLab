@@ -211,7 +211,6 @@ def snapshot(url,raw,paths):
     if target(raw['url'])!=target(url):
         raise ValueError
     from src.agent_lab.resources import inspect
-    from src.intake.bom_file import read_local_bytes
     lib=Library()
     lib.cover64=raw.get('cover','')
     lib.links=[s for s in raw['links'] if re.fullmatch(r'https://github\.com/[\w.-]+/[\w.-]+',s)]
@@ -231,19 +230,35 @@ def snapshot(url,raw,paths):
     from .board_files import inventory,finish
     inventory(lib,raw)
     files=[]
+    lib.reports105=[]
+    for extra in paths[4:]:
+        files.append(cleaned(Path(extra).name)+' · 跳过，本次最多 4 个本地文件')
     for path in paths[:4]:
         name=cleaned(Path(path).name)
         try:
             from .board_files import record
-            data=read_local_bytes(path)
-            record(lib,name,data)
+            from .local105 import read,describe,summary
+            data=read(path)
+            info=describe(name,data)
+            brief=summary(info)
+            lib.reports105.append(brief)
+            for table in info['tables']:
+                rows=[[cleaned(str(r.get(k) or '—'))[:120] for k in ('name','model','spec','package','code','qty','ref','status')] for r in table['rows'][:100]]
+                lib.add('A',['本地物料表 · '+cleaned(table['title'])+' · 版本待核']+[' · '.join(row)[:220] for row in rows])
+                lib.boms.append(dict(name='核对 '+table['title'],source='本地附件 · 版本待核',text=f"共 {len(table['rows'])} 行，仅供核对",bom=rows))
+            if name.lower().endswith('.zip') or info['tables'] or info['programs']:
+                files.append(f"{name} · {len(data)/1048576:.2f} MiB · 物料 {brief['rows']} 行 · 程序候选 {len(info['programs'])} · 源码标记 {len(info['symbols'])} · 未核版")
+            try:record(lib,name,data)
+            except Exception:files.append(name+' · 制板内容未核实')
+            if len(data)>8*1024**2 or info['tables'] or info['programs']:continue
             excerpt=inspect(name,data)
             if not excerpt.strip():
                 raise ValueError
             lib.add('A',['附件摘录 '+name]+[cleaned(s) for s in excerpt.splitlines()])
             files.append(name+' · 已摘录')
-        except Exception:
-            files.append(name+' · 未解析')
+        except Exception as e:
+            files.append(name+' · 跳过 · '+(str(e) if type(e)==ValueError and str(e).startswith(('请选择','不处理','压缩包')) else '格式不支持或内容损坏，请拆分后导入'))
+    lib.localStatus105=files[:]
     for name,sheets,value,state in public_files(raw.get('downloads',[]),8-len(paths),lib):
         files.append(name+' · '+state)
         if name in lib.rar_index:
@@ -315,7 +330,7 @@ def snapshot(url,raw,paths):
     return title,lib,body,preview
 
 class Portal:
-    def __init__(self,main,url):
+    def __init__(self,main,url,background=False):
         import webview
         self.main=main
         self.url=target(url)
@@ -324,7 +339,7 @@ class Portal:
         self.cached=None
         self.progress66={}
         self.win=webview.create_window('ForgeLab   /   立创原页 · 验证后返回工作台',self.url,
-            width=1060,height=730,text_select=True)
+            width=1060,height=730,text_select=True,hidden=background)
         from src.ui.caption64 import style
         style(self.win,main)
         self.win.events.loaded+=self.bind
@@ -370,7 +385,7 @@ class Portal:
         self.cached=snapshot(self.url,raw,self.files)
         lib=self.cached[1]
         self.progress66=dict(self.progress66,stage='images',boms=len(lib.boms),gaps=len(lib.gaps),
-                             reports=len(lib.file_report), programs=len(lib.programs))
+                             reports=len(lib.file_report), programs=len(lib.programs)+sum(len(r['programs']) for r in lib.reports105))
         from src.agent_lab.vision import prepare
         urls=list(dict.fromkeys(raw.get("images",[])))
         priority=raw.get('flashImages',[])

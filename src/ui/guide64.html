@@ -17,10 +17,12 @@ wa-button:focus-visible,button:focus-visible{outline:3px solid #a9bfff;outline-o
 body{background:#fff}nav{width:214px;padding:21px 16px;background:#f7f9fc}nav button{font-size:14px;position:relative;margin:3px 0;padding:11px 9px}nav button span{height:23px;width:23px;display:grid;place-items:center;border:1px solid #dae0ec;border-radius:50%;background:white;z-index:1}nav .on span{background:var(--blue);color:#fff;border:1px solid var(--blue);box-shadow:0 0 0 4px #d4dcff}nav .checked span{background:#dcf6ee;color:#00876a;border-color:#dcf6ee}.line:not(.last):before{content:'';position:absolute;top:30px;left:20px;width:1px;height:32px;background:#d6deeb}.progress{margin:15px 9px 18px;font-size:12px;font-weight:600}.bar{display:flex;gap:3px;margin-top:9px}.bar i{flex:1;height:5px;border-radius:3px;background:#e0e6ef}.bar .past{background:#1abb90}.bar .now{background:var(--blue)}
 .content{max-width:920px;padding-top:34px}.content h1{font-size:27px;letter-spacing:-.5px;margin-bottom:8px}.source{margin:16px 0;background:#f5f7ff;border:1px solid #e2e7ff;border-radius:12px;padding:15px 19px}.box{padding:18px;margin:18px 0}.kicker{display:flex;align-items:center;gap:10px}.end{position:sticky;bottom:0;padding:15px 0;background:white;border-top:1px solid var(--line);z-index:1}.end button{padding:11px 16px}.brief{background:#122443;position:relative;border-radius:16px;overflow:hidden;padding:26px;color:white;margin:20px 0;min-height:180px;display:flex;align-items:center}.brief img{width:52%;height:100%;object-fit:cover;position:absolute;right:0;top:0;mask-image:linear-gradient(to right,transparent,#000 38%)}.brief div{position:relative;max-width:58%}.brief small{color:#a9c5ff}.brief strong{font-size:22px;display:block;margin:9px 0 18px}.brief a{color:white;font-size:13px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:17px 0}.metrics button{text-align:left;border:1px solid #e1e7f0;padding:14px;border-radius:12px}.metrics b{display:block;font-size:23px;margin-top:6px}.metrics button:last-child b{color:#b56b13}.check{display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer;color:#3c485e}.check input{width:17px;height:17px;accent-color:#4055eb;flex-shrink:0}.check:has(:checked){color:#008368}.stepbox{border-top:1px solid #e6eaf0;padding-top:14px;margin:20px 0 8px}.stepbox strong{display:block;margin-bottom:6px}.ribbon{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f6f8fb;border-radius:11px;padding:13px;margin:12px 0}.ribbon span{font-size:12px}.ribbon b{font-size:13px}.ribbon button{background:white;border:1px solid #e1e6ef}.ribbon .grow{min-width:140px}.scroll{max-height:215px}.entry{box-shadow:0 2px 14px #2640870d}.mode{background:none}.mode .on{box-shadow:none;background:#eef1ff}#des{cursor:default;font-size:12px}.smallcap{color:#677992;font-size:12px}.assistant{display:flex;flex-direction:column;width:clamp(354px,33%,530px);background:#f8faff;border-left:1px solid #e1e6f1;min-width:0;animation:fade .25s}.assistant[hidden]{display:none}.assistant .composer{padding:12px 16px;margin:0}.assistant .entry{background:white}.assistant .chips button{background:white}.chatTop{border-bottom:1px solid var(--line);padding:18px 17px;background:white}.chatTop strong{color:var(--blue)}.stream{padding:19px;flex:1;overflow:auto}.stream .box{background:white;margin:0}.stream .source{font-size:13px}.composer .row{flex-wrap:wrap}.composer small{font-size:11px}.reply{line-height:1.65}.reply button{margin-right:5px}.chatTop .grow{overflow-wrap:anywhere}.stream .mine{background:#4056df;color:white}.stream .reply{background:white;padding:13px;border-radius:12px;border:1px solid #e6ebf5}#hint{font-size:13px}.chipRow{display:flex;gap:7px;flex-wrap:wrap}.chipRow button{font-size:12px;background:#e9eeff;color:#3048ca}.hintText{margin:7px 0 10px;line-height:1.7}.jump{font-size:12px;display:inline-flex;gap:4px;color:var(--blue);padding:6px}.onboard{font-size:13px;line-height:1.85;padding-left:21px}.onboard li{margin:8px 0}#dock{width:40%}#dock.expand{width:auto}#assistantBtn{white-space:nowrap}#dock small{color:#c0cadd}#pin{white-space:nowrap}
 @media(max-width:1150px){nav{width:152px;padding:14px 8px}nav button{font-size:12px;gap:7px}.assistant{width:340px}.content{padding-top:22px}.metrics button{padding:9px}.metrics small{font-size:11px}header #name{display:none}}@media(max-width:925px){.assistant{position:fixed;right:0;bottom:0;top:64px;width:min(410px,100vw);box-shadow:-14px 0 45px #1726481c;z-index:6}#dock{width:auto}.mode{display:none}}@media(max-width:620px){nav{width:auto;padding:4px}nav button{padding:8px 6px;gap:2px;font-size:12px}nav button span,nav .progress,.line:before{display:none}.end button{font-size:12px;padding:9px}.content h1{font-size:21px}.brief strong{font-size:17px}header select{display:block;max-width:77px!important;padding:4px}.ribbon{gap:6px}.ribbon .grow{min-width:94px}.metrics{gap:5px}.metrics b{font-size:18px}.metrics button{padding:8px}.box{padding:12px}.assistant{width:100%}header{gap:3px}}
+.result102{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:8px 0;margin:12px 0}.result102 legend{font-weight:600}.result102 label{cursor:pointer;border-radius:9px;padding:8px;background:#f3f6fa}.result102 label:has(:checked){background:#e5ecff;color:#2349bb}.result102 input{width:auto;vertical-align:middle;margin:0 5px 0 0}
+@media(max-width:1100px){body main:has(#dock:not([hidden]))>article,body main:has(#dock:not([hidden]))>nav{visibility:hidden}body main #dock:not([hidden]){position:fixed;width:100%;left:0;right:0;bottom:0;top:64px;box-sizing:border-box}}
 </style>
-<header><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22forge%22%20x2%3D%22.74%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%235c80ff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23253add%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2217%22%20fill%3D%22url(%23forge)%22%2F%3E%3Cpath%20d%3D%22M15%2024%2033%2013h20L42%2024H26v21L15%2052Z%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M30%2029h19L38%2040h-8z%22%20fill%3D%22%23a8fce1%22%2F%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2247%22%20r%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E"><button onclick="parent.studio64.home()">← 首页</button><b id=name></b><select id=boardSel onchange="switchB(+this.value)"></select><div class=grow></div><div class=mode><button id=rep class=on>复刻向导</button><button id=des disabled title="后续开放">AI 设计 · 预留</button></div><div class=grow></div><small class=mut></small><button onclick="host.advanced()">全部工具</button><wa-button variant="brand" size="small" onclick="host.ask()">✦ 助手</wa-button><wa-tooltip for="pin">查看真实焊盘 · 焊接时自动打开</wa-tooltip><button id=pin onclick="dock($('dock').hidden)"></button></header>
-<main><nav id=rail></nav><article><div id=flow><div class=content id=content></div></div></article>
-<aside id=dock hidden><div class=row><strong>PCB</strong><small id=bname></small><span class=grow></span><button title="展开或还原" onclick="$('dock').classList.toggle('expand')">⛶</button><button onclick="dock(false)">✕</button></div><div class=tools id=faces></div><div id=pad><svg id=svg></svg><div id="reticle66" hidden></div><div id="stamp66"></div><div id="scene66" hidden></div><div id="modelLabel66" hidden>焊盘实坐标 · 器件尺寸、高度与装配顺序为示意</div></div><div class="tools lens67" role="toolbar" aria-label="板图视角"><button aria-label="缩小" title="缩小" onclick="mag(1.3)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button aria-label="放大" title="放大" onclick="mag(.76)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button aria-label="显示全板" title="显示全板" onclick="move66(fit)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button><button aria-label="定位所选器件" title="定位所选器件" onclick="center()"><svg viewBox="0 0 24 24"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M19 12a7 7 0 1 0-14 0 7 7 0 0 0 14 0M11 12h2"/></svg></button><button onclick="open3D66()" id="angle"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10"/></svg>3D 装配</button></div><div id="steps66" hidden></div><div id=info></div><div id="answer66" hidden></div></aside></main>
+<header><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22forge%22%20x2%3D%22.74%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%235c80ff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23253add%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2217%22%20fill%3D%22url(%23forge)%22%2F%3E%3Cpath%20d%3D%22M15%2024%2033%2013h20L42%2024H26v21L15%2052Z%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M30%2029h19L38%2040h-8z%22%20fill%3D%22%23a8fce1%22%2F%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2247%22%20r%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E"><button onclick="parent.studio64.home()">← 首页</button><b id=name></b><select id=boardSel aria-label="切换当前板" onchange="switchB(+this.value)"></select><div class=grow></div><div class=mode><button id=rep class=on>复刻向导</button><button id=des disabled title="后续开放">AI 设计 · 预留</button></div><div class=grow></div><small class=mut></small><button onclick="host.advanced()">项目资料</button><wa-button variant="brand" size="small" onclick="host.ask()">✦ 助手</wa-button><button id=helpBoard101 onclick="host.tool('local85')" title="如何在本地打开 PCB">PCB 帮助</button><wa-tooltip for="pin">查看或收起工程板图</wa-tooltip><button id=pin aria-expanded=false aria-controls=dock onclick="dock($('dock').hidden)"></button></header>
+<main><nav id=rail aria-label="复刻步骤"></nav><article aria-labelledby="headline101"><div id=flow><div class=content id=content></div></div></article>
+<aside id=dock aria-label="PCB 板图" hidden><div class=row><strong>PCB</strong><small id=bname></small><span class=grow></span><button aria-label="展开或还原板图" title="展开或还原" onclick="$('dock').classList.toggle('expand')">⛶</button><button aria-label="收起板图" onclick="dock(false)">✕</button></div><div class=tools id=faces></div><div id=pad><svg id=svg></svg><div id="markers104" aria-hidden="true"></div><div id="reticle66" hidden></div><div id="stamp66"></div><div id="scene66" hidden></div><div id="modelLabel66" hidden>焊盘实坐标 · 器件尺寸、高度与装配顺序为示意</div></div><div class="tools lens67" role="toolbar" aria-label="板图视角"><button aria-label="缩小" title="缩小" onclick="mag(1.3)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button aria-label="放大" title="放大" onclick="mag(.76)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button aria-label="显示全板" title="显示全板" onclick="move66(fit)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button><button aria-label="定位所选器件" title="定位所选器件" onclick="center()"><svg viewBox="0 0 24 24"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M19 12a7 7 0 1 0-14 0 7 7 0 0 0 14 0M11 12h2"/></svg></button><button onclick="open3D66()" id="angle"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10"/></svg>3D 装配</button></div><div id="steps66" hidden></div><div id=info></div><div id="answer66" hidden></div></aside></main>
 <style>
 [hidden]{display:none!important}nav{flex:none;overflow:auto;transition:width .2s}nav.mini{width:68px;padding:15px 8px}nav.mini button{justify-content:center}nav.mini button:before{display:none!important}nav svg{width:19px;height:19px}header #name{max-width:18vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .verify{display:flex;gap:10px;align-items:center;line-height:1.7}.verify input{accent-color:var(--blue);width:17px;height:17px;flex:none}
@@ -39,14 +41,19 @@ const stageNames=['选配与测试点','低矮阻容','芯片','接口','机械�
 let b,idx=0,part,layer=1,mirror=false,silk=true,copper=true,marked=new Set(),qty=[],machines=1,scope,fit,panning=null,skips=new Set()
 const key=p=>idx+'-'+p.ref
 const order=()=>[...b.points].sort((a,b)=>a.stage-b.stage||a.ref.localeCompare(b.ref,'en',{numeric:true}))
-function viewport(v){scope=v;st.view=v;$('svg').setAttribute('viewBox',v.join(' '))}
+function viewport(v){scope=v;st.view=v;$('svg').setAttribute('viewBox',v.join(' '));schedule104()}
 function draw(reset=true){
- let root=$('svg');root.replaceChildren()
+ render92($('svg'),b,reset,layer,mirror,silk,copper,part,pathEnds,functionRefs,marked,false)
+ schedule104()
+}
+function render92(root,b,reset,layer,mirror,silk,copper,part,pathEnds,functionRefs,marked,preview){
+ root.replaceChildren()
  let g=svg('g',{transform:'scale('+(mirror?-1:1)+(b.std?' 1)':' -1)')},root)
  let edge=svg('path',{d:b.border,fill:b.outlineWarning?'none':'#105145',stroke:'#91c7ad','stroke-width':.55},g)
  let {x,y,width:w,height:h}=edge.getBBox()
- fit=[(mirror?-x-w:x)-8,b.std?y-8:-y-h-8,w+16,h+16]
- if(reset)viewport(fit)
+ const bounds=[(mirror?-x-w:x)-8,b.std?y-8:-y-h-8,w+16,h+16]
+ if(preview)root.setAttribute('viewBox',bounds.join(' '))
+ else {fit=bounds;if(reset)viewport(fit)}
  function paint(n,col){
   const paths=new Map()
   for(const [size,d] of b.layers[n]||[]){
@@ -61,13 +68,13 @@ function draw(reset=true){
  for(const p of [...b.points].sort((u,v)=>Number(u===part)-Number(v===part))){
   for(const [pin,l,x,y,type,w,h,a,hole] of p.pads){
    if(l!==12&&l!==layer)continue
-   let selected=p===part,group=svg('g',{transform:'translate('+x+' '+y+') rotate('+a+')'},g)
+   let selected=p===part||(!preview&&batch104?.has(p.ref)),group=svg('g',{transform:'translate('+x+' '+y+') rotate('+a+')'},g)
    const inPath=pathEnds.some(([r,n])=>r===p.ref&&String(pin)===n)
    if(pathEnds.length?inPath:functionRefs.has(p.ref))svg('rect',{x:-w/2-.6,y:-h/2-.6,width:w+1.2,height:h+1.2,stroke:'#00ffff',fill:'none','stroke-width':.32,'pointer-events':'none','data-function':p.ref},group)
    if(selected)svg('rect',{x:-w/2-1,y:-h/2-1,width:w+2,height:h+2,rx:.65,fill:'#ffca4955',stroke:'#ffe779','stroke-width':.38,'pointer-events':'none'},group)
    let pad=svg('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:type==='RECT'?0:Math.min(w,h)/2,fill:pathEnds.length?(inPath?'#ffdf55':'#9a937e'):selected?'#ffdd37':functionRefs.has(p.ref)?'#00ffff':marked.has(key(p))?'#5bd3bf':'#dbab72',class:'pad','data-ref':p.ref},group)
    svg('title',{},pad).textContent=p.ref+' · '+pin
-   pad.onclick=()=>pick(p,true,'',true)
+   if(!preview)pad.onclick=()=>pick(p,true,'',true)
    if(hole){let a=hole[1]/10,b=(hole[2]||hole[1])/10;svg('rect',{x:-a/2,y:-b/2,width:a,height:b,rx:Math.min(a,b)/2,fill:'#071822','pointer-events':'none'},group)}
   }
  }
@@ -78,27 +85,89 @@ $('svg').onpointerdown=e=>{halt66();if(e.target.closest('.pad'))return;drag=[e.c
 $('svg').onlostpointercapture=()=>drag=null
 $('svg').onpointermove=e=>{if(!drag)return;let [x,y,w,h]=drag[2],k=Math.max(w/$('svg').clientWidth,h/$('svg').clientHeight);viewport([x-(e.clientX-drag[0])*k,y-(e.clientY-drag[1])*k,w,h])}
 const icons=['M3 5h7l2 3h9v12H3Z','M4 4h16v16H4z M8 8h8v8H8z M2 9h2m16 6h2','M2 8l10-5 10 5-10 5z M3 13l9 5 9-5M3 17l9 5 9-5','M3 4h3l3 12h10l2-8H7M10 20h1m6 0h1','M4 20l5-2 12-12-4-4L5 14z M12 7l5 5','M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6','M21 12a9 9 0 1 1-9-9M8 11l4 4 9-10']
-const headlines=['这次要做什么？','找到对应的 EDA 工程','核对制板资料','按板卡核对物料','找到焊接位置','确认固件与工具','核对预期效果']
+const headlines=['了解用途，确认版本','关联要核对的 PCB','核对制板预览','对照清单，找出缺件','核对元件位置与方向','先确认这块板需要什么程序','对照预期，记录实际表现']
 const titles=['了解项目','工程核对','PCB 打样','元件采购','焊接装配','固件烧录','通电验收']
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(text,cmd,cls='')=>'<button class="'+cls+'" onclick="'+cmd+'">'+esc(text)+'</button>'
 const tool=(s,t,c)=>btn(s,"host.tool('"+t+"')",c)
 let m,previousTag,mini=!!host.folded,timer,manual=null
 function toast(t){$('notice').textContent=t;$('notice').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,3400)}
-function chatState(v){document.body.classList.toggle('chat',v);if(v)dock(false,false)}
+let chatView95=''
+function chatState(v){
+ document.body.classList.toggle('chat',v)
+ if(v){
+  if(!$('dock').hidden)chatView95=scene66?($('stepRefs67')?'model':'sketch'):'2d'
+  dock(false,false)
+ }
+}
 function switchB(i){if(i>=0)host.switchBoard(m.boards[i].tag).finally(()=>host.refresh())}
 function toggleSteps65(){if(mini)fold();else host.next(Math.min(m.verified,6))}
-function fold(){mini=!mini;host.folded=mini;host.pref(mini);rail()}
-function rail(){
- const k=m.pos,n=m.verified
- $('rail').classList.toggle('mini',mini)
- $('rail').innerHTML=(!mini&&m.cover?'<img alt="项目封面" src="'+m.cover+'">':'')+'<button onclick="fold()" title="展开或收起步骤">'+(mini?'☰':'复刻进度 <i class=grow></i> ‹')+'</button>'+
- (mini?'':'<div class=progress id=prog>已确认　'+n+' / 7<div class=bar>'+titles.map((_,j)=>'<i class="'+(j<n?'past':j===k?'now':'')+'"></i>').join('')+'</div></div>')+
- titles.map((s,i)=>'<button title="'+s+'" class="line '+(i===k?'on ':'')+(i<n?'checked ':'')+(i===6?'last':'')+'" onclick="host.next('+i+')">'+(mini?'<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="'+icons[i]+'"/></svg>':'<span>'+(i<n?'✓':'0'+(i+1))+'</span>'+s)+'</button>').join('')+
- btn(mini?'★':m.star?'★ 已收藏':'☆ 收藏项目','host.favorite()')
+function fold(){
+ mini=!mini;host.folded=mini;host.pref(mini)
+ rail()
+ $('fold101').focus({preventScroll:true})
 }
-function guard(){if($('advance'))$('advance').disabled=!$('check64').checked||!host.snapshot().can}
-function note(t){host.note(t);const r=host.snapshot();guard();$('lock').textContent=r.lock}
+function rail(){
+ const k=m.pos,n=m.verified,root=$('rail'),prior=document.activeElement
+ const restore=root.contains(prior)?prior.id:''
+ root.classList.toggle('mini',mini)
+ const prompt=mini?'展开步骤':'收起步骤'
+ const star=m.star?'取消收藏':'收藏项目'
+ root.innerHTML=(!mini&&m.cover?'<img alt="" src="'+esc(m.cover)+'">':'')+
+ '<button id="fold101" onclick="fold()" aria-label="'+prompt+'" aria-expanded="'+!mini+'" title="'+prompt+'">'+(mini?'☰':'复刻进度 <i class=grow></i> ‹')+'</button>'+
+ (mini?'':'<div class=progress id=prog>已确认　'+n+' / 7<div class=bar aria-hidden=true>'+titles.map((_,j)=>'<i class="'+(j<n?'past':j===k?'now':'')+'"></i>').join('')+'</div></div>')+
+ titles.map((s,i)=>{
+  const label='第 '+(i+1)+' 步 '+s+(i<n?' · 已确认':i>n?' · 可预习':' · 待确认')
+  return '<button id="step101-'+i+'" title="'+label+'" aria-label="'+label+'" '+(i===k?'aria-current="step"':'')+' class="line '+(i===k?'on ':'')+(i<n?'checked ':'')+(i===6?'last':'')+'" onclick="host.next('+i+')">'+
+   (mini?'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="'+icons[i]+'"/></svg>':'<span>'+(i<n?'✓':'0'+(i+1))+'</span>'+s)+'</button>'
+ }).join('')+
+ '<button id="star101" onclick="host.favorite()" title="'+star+'" aria-label="'+star+'" aria-pressed="'+!!m.star+'">'+(m.star?'★':'☆')+(mini?'':m.star?' 已收藏':' 收藏项目')+'</button>'
+ if(restore)$(restore)?.focus({preventScroll:true})
+ const active=$('step101-'+k)
+ if(active&&(root.scrollWidth>root.clientWidth||root.scrollHeight>root.clientHeight)&&!restore)active.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+}
+$('rail').addEventListener('keydown',event=>{
+ if(!event.target.matches('.line')||event.altKey||event.metaKey||event.ctrlKey)return
+ const buttons=[...$('rail').querySelectorAll('.line')],i=buttons.indexOf(event.target)
+ const j=({ArrowUp:i-1,ArrowLeft:i-1,ArrowDown:i+1,ArrowRight:i+1,Home:0,End:buttons.length-1})[event.key]
+ if(!Number.isInteger(j))return
+ event.preventDefault()
+ buttons[(j+buttons.length)%buttons.length].focus()
+})
+function footer91(k,r){
+ const active=k===m.verified, preview=k>m.verified
+ const condition=active&&k>=2?'<label class="gate88"><input type=checkbox id=check64 onchange="guard()"><span>'+esc(r[3])+'</span></label>':''
+ const nextBtn=k<6?btn((k>=m.verified?'预习 · ':'下一步 · ')+titles[k+1],'host.next('+(k+1)+')',k<m.verified?'blue':''):''
+ const back=k?btn('← 上一步','host.next('+(k-1)+')'):''
+ const resume=m.verified<7?btn('回到第 '+(m.verified+1)+' 步 · '+titles[m.verified],'host.next('+m.verified+')','blue'):btn('回到首页','host.home()','blue')
+ const label=k===0?'去核对工程 →':k===1?'已核对板件，去看打样 →':k===3?'清单已核对，去看装配 →':k===6?'确认自查完成':'确认并继续 →'
+ const confirm='<wa-button variant=brand id=advance aria-describedby="lock" onclick="if(!this.disabled)host.confirmStep()" disabled>'+label+'</wa-button>'
+ const state=preview?'正在预习，确认进度仍停在第 '+(m.verified+1)+' 步。':active?m.lock:'本步已确认'
+ const help=active?'<button id="unlock101" class="jump" hidden>查看详细检查</button>':''
+ return '<div class=end>'+condition+'<div class=mut id=lock role=status>'+esc(state)+'</div>'+help+back+'<span class=grow></span>'+(preview?nextBtn+resume:active?nextBtn+confirm:nextBtn+(k===6?resume:''))+'</div>'
+}
+function guard(snapshot){
+ const button=$('advance')
+ if(!button)return
+ const state=snapshot||host.snapshot(),k=m.pos
+ const issue=k===6?acceptanceState101().reason:k===5&&m.fit101?.level==='conflict'?(m.fit101.message||'程序目标不一致，请先核对。'):''
+ const gate=k>=2&&!$('check64')?.checked
+ button.disabled=gate||!state.can||!!issue
+ const detail=!state.can&&state.lock?state.lock:''
+ const boardMissing=/请先关联真实 PCB/.test(detail)
+ const contextFirst=boardMissing||/高压|实物操作|程序目标/.test(detail)
+ const text=(contextFirst?detail:issue)||detail||(!state.can?'请查看本步详细检查，补齐确认条件。':gate?'完成上方检查后勾选确认，或先预习后续步骤。':'')
+ if($('lock').textContent!==text)$('lock').textContent=text
+ const help=$('unlock101')
+ help.hidden=(!contextFirst&&!!issue)||state.can||/请记录实际使用|请填写预期效果|请记录各项实测结果|还有 \d+ 个位置未复核/.test(detail)||boardMissing&&k===1
+ const missingBom=/物料表|补表|缺少物料依据/.test(detail)
+ help.textContent=boardMissing?'去工程核对':missingBom?'补充物料表':'查看详细检查'
+ help.onclick=()=>boardMissing?host.next(1):host.tool(missingBom?'supply':'note')
+}
+function note(t){
+ host.note(t)
+ guard()
+}
 function metrics(){
  if([1,3].includes(m.pos)){
    const cells=[['工程位号',m.points.length||'待补',1],['物料组',m.lines.length||m.kit?.lines?.length||'待补',3],['待核对',m.ev?m.proof.issues:'未检查',3]]
@@ -109,9 +178,20 @@ function list(rows){return '<div class=scroll>'+rows.map(x=>'<div class=item>'+e
 function box(title,body){return '<section class=box><h3>'+esc(title)+'</h3>'+body+'</section>'}
 function paint(model){
  const changed=!m||m.id!==model.id,move=changed||model.pos!==m.pos
- const swap=changed||m.tag!==model.tag||m.name!==model.name||m.ev?.fingerprint57!==model.ev?.fingerprint57
- if(swap){geometry68=null;clear66();manual=null;part=null;mirror=false;layer=1}
- if(move&&!swap){manual=null;clear66()}
+ const swap=changed||m.tag!==model.tag||m.name!==model.name||m.ev?.fingerprint57!==model.ev?.fingerprint57||m.parts101?.scope!==model.parts101?.scope
+ const preserve=!move&&!swap&&m.revision101===model.revision101
+ const old=document.activeElement
+ const focus=preserve&&$('content').contains(old)?old:null
+ const search=preserve&&document.querySelector('.raw87 input[type=search]')
+ const state=preserve&&{
+   panel:[...document.querySelectorAll('.tabs90 button')].find(a=>a.getAttribute('aria-expanded')==='true')?.textContent,
+   query:search?.value,left:$('left89')?.checked,
+   list:document.querySelector('.raw87 .orders66,.joint88')?.scrollTop,
+   group:document.querySelector('.pager90 select')?.value,
+   scroll:$('flow').scrollTop
+ }
+ if(swap){chatView95='';geometry68=null;clear66();manual=null;part=null;mirror=false;layer=1}
+ if(move&&!swap){if($('dock').hidden)part=null;manual=null;clear66()}
  document.body.dataset.step=model.pos
  const ref=part?.ref
  m=model;b=m.board?.border?{...m.board,points:m.points.filter(x=>x.pads?.length)}:null
@@ -122,19 +202,55 @@ function paint(model){
  $('boardSel').innerHTML='<option value="-1">选择板件</option>'+m.boards.map((x,i)=>'<option value="'+i+'" '+(x.tag===m.tag?'selected':'')+'>'+esc(x.name||x.tag)+'</option>').join('')
  rail()
  const target=$('content')
- const keep=!move&&!swap&&m.tag===previousTag&&$('check64')?.checked&&m.verified===k;previousTag=m.tag;const draft=$('notes')&&document.activeElement===$('notes')&&!move?[$('notes').selectionStart,$('notes').selectionEnd]:null
- target.innerHTML='<div class=kicker>STEP 0'+(k+1)+' / 07　 ·　'+titles[k]+'<span class=grow></span>'+btn('✦ 询问这一步','host.ask(m.route[1])','jump')+'</div><h1>'+esc(headlines[k])+'</h1>'+
- (k===0?'<div class=brief>'+(m.cover?'<img src="'+m.cover+'">':'')+'<div><small>作者项目　/　立创开源硬件</small><strong>'+esc(m.title)+'</strong>'+btn('查看原项目 ↗','host.source()')+'</div></div>':'<div class=ribbon><wa-badge appearance=outlined variant=brand>当前板</wa-badge><span class=grow>'+esc(boardTag66())+'</span>'+btn('板图 ↗','dock(true)')+'</div>')+
- '<div class=source><b>'+(step.retained67?'沿用上次核对建议':m.ai&&!step.local?'AI 教程':'本机向导')+'　·　'+esc(p.next)+'</b><p>'+esc(m.ai?step.action||r[2]:r[2])+'</p>'+esc(step.source||step.ref)+'</div>'+
- planPanel83()+tasks84()+specific(k)+(m.group.length?'<details class=box><summary>相关资料 · '+m.group.length+' 条</summary>'+m.group.map(x=>'<p><b>'+esc(x.name)+'</b><br>'+esc(x.text)+'</p>').join('')+'</details>':'')+box('本步自查','<label class=verify><input type=checkbox id=check64 onchange="guard()" '+(k<m.verified?'checked disabled':'')+'>'+esc(r[3])+'</label>'+(m.ai?'<p>'+esc(step.check)+'</p>':'')+'<p class=mut>'+esc(step.missing||r[4])+'</p><textarea id=notes placeholder="记录本步依据、结果或疑问" oninput="note(this.value)"></textarea><div class=mut id=lock>'+esc(m.lock)+'</div>')+
- '<div class=end>'+(k?btn('← 上一步','host.next('+(k-1)+')'):'')+'<span class=grow></span>'+tool('详细检查','note')+(k<6?btn('先预习','host.next('+(k+1)+')'):'')+(k===m.verified?'<wa-button variant=brand id=advance onclick="if(document.getElementById(&quot;check64&quot;).checked)host.confirmStep()" '+'disabled'+'>确认'+(k===6?'自查完成':'并继续 →')+'</wa-button>':m.verified===7?btn('回到首页','host.home()','blue'):btn('回到第 '+(m.verified+1)+' 步','host.next(m.verified)','blue'))+'</div>'
- $('notes').value=m.notes;if(keep){$('check64').checked=true;guard()}
- if(draft){$('notes').focus();$('notes').setSelectionRange(...draft)}
- if(move)$('flow').scrollTop=0
+ const keep=preserve&&m.tag===previousTag&&$('check64')?.checked&&m.verified===k
+ previousTag=m.tag
+ const headline=k===1&&b?'核对板件与物料':k===5&&m.fit101?.level==='conflict'?'先处理程序与板件的冲突':headlines[k]
+ target.innerHTML='<div class=kicker>第 '+(k+1)+' / 7 步　 ·　'+titles[k]+'<span class=grow></span><span class="progress101">已确认 '+m.verified+' / 7</span></div><h1 id="headline101" tabindex="-1">'+esc(headline)+'</h1>'+
+ hint89(k)+step88(k)+
+ footer91(k,r)
+ $('notes').value=m.notes||''
+ if(keep&&$('check64'))$('check64').checked=true
+ guard()
  mountLook66()
- configure66()
- if(move||swap||$('dock').hidden)dock(!!b&&(manual??k===4)&&!document.body.classList.contains('chat'),false)
+ configure66();fit88()
+ if(move||swap||$('dock').hidden)dock(!!b&&(manual??(k===4&&innerWidth>1100))&&!document.body.classList.contains('chat'),false)
+ if(k===4&&(move||swap)&&!part)focus92()
+ if(preserve){
+   if(state.panel)[...document.querySelectorAll('.tabs90 button')].find(a=>a.textContent===state.panel)?.click()
+   const input=document.querySelector('.raw87 input[type=search]')
+   if(input){
+     input.value=state.query||''
+     $('left89').checked=!!state.left;filterBom87(input)
+   }
+   if(state.group!=null&&!part)document.querySelector('.pager90')?.show101(+state.group)
+   const list=document.querySelector('.raw87 .orders66,.joint88')
+   if(list&&state.list!=null)list.scrollTop=state.list
+   let next=focus?.id?$(focus.id):null
+   if(focus&&focus===search)next=input
+   if(focus?.matches('.pager90 select'))next=document.querySelector('.pager90 select')
+   if(focus?.matches('.result90 input'))next=[...document.querySelectorAll('.result90 input')].find(n=>n.name===focus.name&&n.value===focus.value)
+   if(next?.getClientRects().length){
+     next.focus({preventScroll:true})
+     if(next===input||next===$('notes'))next.setSelectionRange(focus.selectionStart,focus.selectionEnd)
+   }
+   $('flow').scrollTop=state.scroll
+ }else{
+   $('flow').scrollTop=0
+   if(move&&old!==document.body&&!document.querySelector('dialog[open]'))$('headline101').focus({preventScroll:true})
+   // Keep the scrolling controls on a stable layer when a modal closes on a board switch.
+   if(!still66()&&document.documentElement.dataset.motion!=='reduce'){
+     $('headline101').animate([{opacity:.65,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:170,easing:'ease-out'})
+   }
+ }
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(scene66)close3D66();else dock(false)}})
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||document.querySelector('dialog[open]')||e.defaultPrevented)return
+ if(scene66){close3D66();$('angle').focus();return}
+ if(!$('dock').hidden){dock(false);return}
+ const open=document.querySelector('.tabs90 button[aria-expanded=true]')
+ if(open&&!e.target.matches('input,textarea,select')){open.click();open.focus()}
+})
+$('scene66').pointers104=markers104
+new ResizeObserver(schedule104).observe($('svg'))
 host.loaded(window,'guide')
 </script></html>

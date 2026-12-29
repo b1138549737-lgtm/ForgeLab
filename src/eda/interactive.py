@@ -161,11 +161,15 @@ def convert(files,pads,positions,points,bom,name,*,partial=False):
         byref[ref]['pads'].append([num,layer,round(x,4),round(y,4),style[0],style[1]/10,style[2]/10,rotation,hole])
     if unverified:raise ValueError('copper mismatch '+str(unverified[:8]))
     if any(not p['pads'] for p in byref.values()):raise ValueError('missing pins')
+    from .parts101 import mount_note
     lines=[]
     for row in bom[1:]:
         entry=dict(zip(bom[0],row))
         refs=[s.strip() for s in entry['Designator'].split(',')]
-        lines.append(dict(refs=refs,qty=int(entry['Quantity']),model=entry.get('Manufacturer Part',''),spec=entry.get('Value') or entry.get('Comment'),pkg=entry.get('Footprint'),code=entry.get('Supplier Part','')))
+        line=dict(refs=refs,qty=int(entry['Quantity']),model=entry.get('Manufacturer Part',''),spec=entry.get('Value') or entry.get('Comment'),pkg=entry.get('Footprint'),code=entry.get('Supplier Part',''))
+        if note:=mount_note(entry):
+            line['status']=note
+        lines.append(line)
     fitted={ref for row in lines for ref in row['refs']}
     for ref,p in byref.items():
         p['missingBom']=ref not in fitted

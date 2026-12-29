@@ -22,11 +22,11 @@ def attach(window, owner=None):
     hover = color('e5ebfc')
     bar = F.Panel()
     bar.Dock = F.DockStyle.Top
-    bar.Height = px(40)
+    bar.Height = px(44)
     bar.BackColor = bg
     tip = F.ToolTip()
-    font = Font('Microsoft YaHei UI', 9)
-    bold = Font('Segoe UI', 11, FontStyle.Bold)
+    font = Font('Microsoft YaHei UI', 10)
+    bold = Font('Segoe UI', 12, FontStyle.Bold)
     glyph = Font('Segoe MDL2 Assets', 10)
     nodes = {}
     portal = owner is not None
@@ -38,7 +38,7 @@ def attach(window, owner=None):
         node.Font = glyph if icon else font
         node.Text = text
         node.Width = px(width)
-        node.Height = px(30)
+        node.Height = px(34)
         node.Top = px(5)
         node.BackColor = bg
         node.ForeColor = ink
@@ -110,8 +110,12 @@ def attach(window, owner=None):
         for n in (close, maximize, minimize, settings, more):
             x -= n.Width
             n.Left = x
-        stage.Visible = x > stage.Right + px(65)
-        project.Visible = x > project.Right + px(35)
+        room=x-project.Left-px(18)
+        stage.Visible=room>=px(320)
+        stage.Width=px(177)
+        project.Width=max(px(95),min(px(600),room-(px(187) if room>=px(320) else 0)))
+        stage.Left=project.Right+px(8)
+        project.Visible=room>=px(95)
         maximize.Text = '\ue923' if form.WindowState == F.FormWindowState.Maximized else '\ue922'
 
     restore_bounds = None
@@ -129,6 +133,10 @@ def attach(window, owner=None):
                     restore_bounds = None
             else:
                 restore_bounds = form.Bounds
+                screen=F.Screen.FromHandle(form.Handle)
+                area=screen.WorkingArea
+                from System.Drawing import Rectangle
+                form.MaximizedBounds=Rectangle(area.Left-screen.Bounds.Left,area.Top-screen.Bounds.Top,area.Width,area.Height)
                 form.WindowState = F.FormWindowState.Maximized
         elif key == 'close':
             form.Close()

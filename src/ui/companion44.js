@@ -166,6 +166,7 @@
   }
   function stopWaiting(){
     if(!pending)return
+    clearInterval(pending.clock87)
     pending=null
     notice='已停止等待，稍后返回的结果不会写入。已发出的请求仍可能计费。'
     sync()
@@ -232,24 +233,57 @@
     messages.append(el('small',pageTitle(t.step)+status,'step44'),el('div',t.q,'mine'))
     const a=t.reply, bubble=el('div','','reply answer44')
     const kind={local:'本机提示',reference:'AI 建议 · 可核对来源',question:'AI 追问 · 缺少直接依据'}
-    bubble.append(el('b',kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    bubble.append(el('b',a.plan83?.composed99?'AI 建议 · 当前进度':kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    if(a.review105?.length){
+      const checks=el('section','')
+      checks.append(el('b','打样前逐项核对 · 工作区补充'))
+      a.review105.forEach(([heading,fact,gap,next],i)=>{
+        checks.append(el('p',(i+1)+'　'+heading),el('div','依据　'+fact),el('div','未知　'+gap),el('div','下一步　'+next))
+      })
+      bubble.prepend(checks)
+    }
+    if(t.stats103){
+      const s=t.stats103
+      const info=[s.elapsed==null?'本机处理':s.elapsed+' 秒',s.calls==null?'请求数未返回':s.calls+' 次模型请求',
+        s.elapsed==null?'':('携带 '+s.history+' 条历史'),s.errors?s.errors+' 条纠错记录':'',t.tokens?t.tokens+' tokens':'']
+      bubble.append(el('small',info.filter(Boolean).join(' · ')))
+    }
+    if(a.recovery101){
+      const r=a.recovery101
+      const panel=el('details','','recovery101')
+      panel.append(el('summary','为什么这次需要你核对？'),el('p',r.reason||'部分资料尚未核实。'))
+      if(r.calls?.length)panel.append(el('p','已查阅 '+[...new Set(r.calls)].join('、')))
+      if(r.public100?.['状态'])panel.append(el('p','公开附件 · '+r.public100['状态']))
+      if(r.errors?.length)panel.append(el('small',r.errors.slice(0,2).join(' · ')))
+      bubble.append(panel)
+    }
     if(a.plan83){
       const info=a.plan83
-      if(info.fact)bubble.append(el('p','资料核对 · '+info.fact))
-      if(info.gaps?.length)bubble.append(el('p','待核对 · '+info.gaps.join(' / ')))
-      bubble.append(el('small','规划 · '+[...new Set(info.calls)].join(' / ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
-      for(const reason of info.errors)bubble.append(el('p','已重试 · '+reason))
+      const more=el('details','')
+      more.append(el('summary','查看核对依据'))
+      if(info.calls?.length)more.append(el('p','这次查了：'+[...new Set(info.calls)].join('、')))
+      if(info.public100)bubble.append(el('p','公开补查 · '+info.public100['状态']))
+      if(info.fact)more.append(el('p',info.fact))
+      if(info.gaps?.length)more.append(el('p',info.gaps.join(' / ')))
+      if(info.fact||info.calls?.length||info.gaps?.length)bubble.append(more)
     }
-    if(a.agent82){
-      const info=a.agent82
-      bubble.append(el('small','工程助手 · '+info.calls.map(c=>c==='bom'?'物料':'焊盘').join(' → ')+' · '+info.requests+' 次请求 · '+info.errors.length+' 次纠错'))
-      for(const reason of info.errors)bubble.append(el('p','已重试 · '+reason))
+    const found=a.plan83?.public100||a.recovery101?.public100
+    if(found?.['源码线索数']>0&&history().at(-1)===t&&t.rev===revision()&&t.step===here()&&!t.closed&&!cart.files84?.source?.length&&!cart.files84?.programs101?.length&&window.studio64?.acquire84){
+      const stamp=scope()
+      const adopt=control('采用公开源码线索',async()=>{
+        if(stamp!==scope()){adopt.disabled=true;adopt.textContent='资料已更新，请重新核对';return}
+        adopt.disabled=true;adopt.textContent='正在核对公开附件…'
+        let ok=false
+        try{ok=await window.studio64.acquire84('public')}
+        finally{adopt.disabled=!!ok;adopt.textContent=ok?'已补充到程序资料':'采用公开源码线索'}
+      },'usePublic101')
+      bubble.append(adopt)
     }
     if(a.citation){
       const d=el('details','')
       d.append(el('summary','查看引用资料'),el('p',a.citation));bubble.append(d)
     }
-    if(!t.reply.trace&&!t.closed&&t.rev===revision()&&(t.reply.kind==='local'||/问.{0,4}作者|找作者|发给作者|怎么问|帮我写|咨询作者/.test(t.q+t.reply.action))){
+    if(!t.reply.trace&&!t.closed&&!a.recovery101&&t.rev===revision()&&(t.reply.kind==='local'||/问.{0,4}作者|找作者|发给作者|怎么问|帮我写|咨询作者/.test(t.q+t.reply.action))){
       const card=authorCard(t.step,null,a.action?.startsWith('作者您好')?a.action:'')
       card.open=/问.{0,4}作者|发给作者|怎么问|帮我写/.test(t.q)
       bubble.append(card)
@@ -324,7 +358,7 @@
     $('qatitle').textContent='复刻助手 · '+label()
     const status=$('qaEvidence')
     status.hidden=false;status.replaceChildren()
-    status.append(el('b',pageTitle(step)),el('div',(step>verified?'仅预习':'已确认 '+verified+'/7')+' · '+(cart.material46?.evidence?.head|| (data.hasBoard?'已有工程资料':'网页资料，缺工程核对'))))
+    status.append(el('b',pageTitle(step)),el('div',(step>verified?'仅预习':'已确认 '+verified+'/7')+' · '+((cart.material46?.evidence?.tag87?cart.material46.evidence.board66+' · '+cart.material46.evidence.groups61.length+' 组 BOM':cart.material46?.evidence?.head)|| (data.hasBoard?'已有工程资料':'网页资料，缺工程核对'))))
     const local=localFacts(step)
     if(local)status.append(el('div','仅本机 · '+local,'local44'))
     const other=openIssues().find(n=>n!==step&&!(tracing()&&n===6))
@@ -344,7 +378,7 @@
     const saved=memory82(cart)
     if(saved&&!matrix()&&vendor46==='deepseek'){
       status.append(el('small','已记住 · '+saved.board+' / '+saved.ref+' · 可追问“它在板上哪里？”'))
-      status.append(control('忘记器件焦点',()=>{if(!pending&&!loading45){delete cart.agent82;spaceChanged();sync()}}))
+      status.append(control('忘记器件焦点',()=>{if(!pending&&!loading45){delete cart.agent82;window.studio64?.remember69(null);spaceChanged();sync()}}))
     }
     if(!tracing()&&(!last||last.step!==step||last.closed||last.rev!==revision())){
       const need=!data.hasBoard&&!cart.material46?.evidence&&step>0?'现在只有网页资料，不能确认板件配套。':''
@@ -354,9 +388,24 @@
     if(pending){
       if(mine)messages.append(el('div',pending.q,'mine'))
       const row=el('div',mine?'正在核对作者资料…':'另一页的请求尚未结束。','reply')
+      const job=pending
+      clearInterval(job.clock87)
+      if(mine){
+        const tick=()=>{row.firstChild.nodeValue=job.sent87?'正在生成回答 · '+Math.floor((Date.now()-job.sent87)/1000)+' 秒':'正在核对项目资料…'}
+        row.classList.add('busy87');tick()
+        job.clock87=setInterval(()=>{if(job!==pending||!row.isConnected)clearInterval(job.clock87);else tick()},1000)
+      }
       row.append(control('停止等待',stopWaiting));messages.append(row)
     }
-    if(notice)messages.append(el('div',notice,'reply notice44'))
+    if(notice){
+      const error=el('div',notice,'reply notice44')
+      error.setAttribute('role','status')
+      if(!pending&&input.value.trim()&&!/步骤或版本已改变/.test(notice)){
+        error.append(control('重新预览',()=>send()))
+        if(/凭据|密钥|余额|配置/.test(notice))error.append(control('查看模型设置',()=>$('config').click()))
+      }
+      messages.append(error)
+    }
     messages.scrollTop=messages.scrollHeight
     const recap=$('recap45')
     if(recap?.open&&!pending&&!notice)messages.scrollTop=Math.max(0,messages.scrollHeight-recap.offsetHeight-100)
@@ -406,8 +455,9 @@
   function preview(prompt, count){
     const d=el('dialog','','confirm44');d.id='confirm44'
     const area=el('textarea','');area.readOnly=true;area.value=prompt
+    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','初始提示约 '+prompt.length.toLocaleString()+' 字符。最多 8 次请求，每次最多输出 400 tokens，合计输出上限 3,200 tokens。输入随工具结果增加，金额以服务商账单为准。'))
     area.setAttribute('aria-label','将发送至 '+aiName()+' 的完整文字')
-    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','查询预览内的资料摘要和用户勾选进度，不发送本地备注，最多 6 次模型请求。不会勾选进度、下单或写入设备。'))
+    if(prompt.startsWith('你是复刻规划器'))d.append(el('p','查询预览内的资料摘要和用户勾选进度，不发送本地备注，最多 8 次模型请求。可定位本页内容。若预览含公开补查，可读当前公开页与最多两个源码附件，新增内容只反馈状态和计数。不会勾选进度、下单或写入设备。'))
     if(prompt.startsWith('你是只读复刻助手'))d.append(el('p','工程助手仅查询当前位号。最多 7 次模型请求，包含纠错。明确请求定位时会打开板图，不写入 EDA。'))
     d.append(el('h2','确认本轮对话'),el('p','发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)),area,
       control('返回修改',()=>d.close('cancel')),control('确认发送',()=>d.close('send'),'primary'))
@@ -419,6 +469,8 @@
   }
   async function send(){
     const typed=input.value.trim()
+    if(!typed){input.setCustomValidity('请先输入你的问题，再预览发送。');input.focus();input.reportValidity();input.addEventListener('input',()=>input.setCustomValidity(''),{once:true});return}
+    input.setCustomValidity('')
     const q=window.studio64?.follow69?.(typed)||typed
     if(!q||pending||loading45||!ready()||!active44())return
     const owner=cart,id=liveId,step=here(),v=version(),stamp=scope()
@@ -429,6 +481,8 @@
       request.agent82=true
       request.plan83=true
       request.tree84=true
+      request.progress98=progress98(cart,q,request.history)
+      request.workspace100=window.studio64?.targets100?.()
       request.branches84=branches84(cart).map(({board,done})=>({board,done}))
       request.library84=materials84(cart)
       request.followPlan83=cart.plan83?.rev===revision()&&cart.plan83.done===verified
@@ -455,21 +509,36 @@
       if(!result.local){
         if(!active44()||!dialog.open||!result.preview)return
         if(!await preview(result.preview,request.history.length)||!current())return
-        job.pulse=window.flow66?.begin(aiName()+' · 复刻助手','已确认发送','等待回答')
+        job.sent87=Date.now();sync()
         result=await api.companion44(id,request,result.preview)
         if(!current())return
       }
       const reply=result.reply||result.local
+      if(reply&&/(?:三|3)\s*(?:个|项|点|条)|逐项|分别/.test(q)){
+        const view=window.studio64?.snapshot?.()
+        const topic=q+' '+request.history.slice(-1).map(h=>h.q).join(' ')
+        if(view&&/打样|制板|Gerber|钻孔/i.test(topic)){
+          const named=view.ev?.board66, count=Object.keys(view.fab88||{}).length
+          reply.review105=[
+            ['板名和版本',named?'工程选中 '+named:'尚未关联板图','与作者附件是否同版','对照 PCB 丝印、作者版本说明和包名'],
+            ['板框和钻孔',count?'工程有 '+count+' 份制板预览记录':view.board?.border?'已读取板图，尚未核实生产文件':'没有可核实的制板预览','孔位、槽和外形是否与实物匹配','打开 EDA 打样预览，对照接口、固定孔、开槽和外形尺寸'],
+            ['打样参数',view.reports105?.length?'已导入本地资料，文件名不证明适配':'尚无本地附件核对记录','层数、板厚、拼板及数量是否适用','在作者说明查参数并与工程叠层设置对照，不确定时暂停提交']
+          ]
+        }
+      }
       if(!reply){notice=result.error||'没有取得建议，请稍后重试。';return}
       const log=changed()
       if(reply.plan83)cart.plan83={...reply.plan83,rev:revision(),action:reply.action,citation:reply.citation,from:step}
-      else if(!result.local)delete cart.plan83
+      else if(!result.local||reply.recovery101)delete cart.plan83
       const ev=cart.material46?.evidence,meta=reply.agent82
       if(meta&&meta.board===ev?.board66&&key80(ev)){
         cart.agent82={ref:meta.ref,board:meta.board,fp:ev.fingerprint57,step,
           project:cart.revision?.n||0,extra:cart.extraRev44||0,action:meta.action}
       }else if(/[A-Z]+\d+/i.test(q))delete cart.agent82
-      log.turns=[...log.turns.slice(-23),{q,reply,step,rev:revision(),localOnly:!!result.local,tokens:result.tokens||0}]
+      const usage=reply.plan83||reply.agent82||reply.recovery101
+      const stats103={elapsed:job.sent87?Math.round((Date.now()-job.sent87)/100)/10:null,
+        calls:usage?.requests??(job.sent87?null:0),history:request.history.length,errors:usage?.errors?.length||0}
+      log.turns=[...log.turns.slice(-23),{q,reply,step,rev:revision(),stats103,localOnly:!!result.local,tokens:result.tokens||0}]
       job.answer=log.turns.at(-1)
       if(reply.trace){
         log.open[6]=true
@@ -480,7 +549,7 @@
     }catch{
       if(current())notice='请求中断，请检查网络。原有对话和进度未改变。'
     }finally{
-      if(job.pulse)window.flow66?.end(job.pulse,!current()?'':job.answer?'已更新当前步骤的建议':notice,!current()?'dismiss':job.answer?'ok':'error')
+      clearInterval(job.clock87)
       if(pending===job){
         if(!current()&&owner===cart)notice='步骤或版本已改变，迟到的答复已丢弃。'
         pending=null;sync()
@@ -514,7 +583,7 @@
       const raw=note.value.trim()
       const text=raw.replace(/(?:没有|未出现|未见|无|未发生|未发现|并无|未发生过)(?:任何)?(?:故障|报错|错误|异常|问题|冒烟|焦味|短路|火花|过热|发热|异常发热|烧焦)/g,'')
       const alarm=/冒烟|火花|烧焦|焦味|烫手|严重发热|异常发热|电池鼓包|电池漏液/.test(text)
-      const practice=/(?:模拟|假设|仅预习|只是预习|尚未实测|未上板|未接实物|还没实测|尚未烧录|没有实物|没接设备|没接实物|仅演练|还未实测|未接设备)/.test(text)
+      const practice=/(?:模拟|假设|仅预习|只是预习|尚未实测|未上板|未接实物|还没实测|尚未烧录|没有实物|没接设备|没接实物|仅演练|还未实测|未接设备)/.test(text.replace(/模拟电路|模拟信号/g,''))
       const stuck=/卡住|没找到|不确定|不清楚|不认识|看不懂|分不清|找不到|不知道|失败|不能识别|无法|没法|没有图|缺少|缺图|不亮|缺行|缺列|黑屏|全灭|报错|没反应|错误|方向反|无法确认|没识别|异常|超时|断开了|连不上|闪退|不匹配|没有板图|只有原理图|只有网页|不显示|没亮/.test(text)||
           step===6&&/(?:只有|仅有|唯有|只剩|就剩).{0,9}(?:行|列|角|半|颗|个|片|一排).{0,3}(?:亮|有光|有显示)|只亮(?:了|着)?|偏色|亮度不均|花屏|闪烁|坏点|位置错位|显示错位|部分熄灭|全黑/.test(text)
       const resolved=/(?:已排除|已恢复正常|已经解决|问题已解决|已处理完|已解决|现已正常)[。！.\s]*$/.test(text)
@@ -815,7 +884,7 @@
         finally{delete live.dataset.busy;pick.disabled=save.disabled=false}
       }
       const scan=control('从已打开的嘉立创 EDA 读取',()=>connect('list'),'primary');scan.id='scan63'
-      live.append(scan,
+      live.append(scan,control('我不知道如何在本地打开',()=>window.showLocal85()),
         el('small','打开专业版 PCB 页 → 选择窗口 → 核对板名。原工程仅在内存中解析。'),choices)
       area.append(live)
       pick.id='pick47'
@@ -829,7 +898,10 @@
       if(JSON.stringify(updated)!==JSON.stringify(old)){
         if(old.evidence!==evidence&&cart.bank66?.length&&!window.confirm('替换工程会解除其他板件及其单独记录。只补充文字时请保留原工程。继续替换？'))return
         supplement80(cart,updated)
-        verified=Math.min(verified,1)
+        if(old.evidence!==evidence){
+          notes=[notes[0]||'']
+          verified=Math.min(verified,1)
+        }
         spaceChanged();wizard()
       }
       $('make45')?.click()
@@ -1027,7 +1099,7 @@
       finally{
         loading45=false;window.lessonBusy66=false
         flow?.end(pulse,made?'本机自查进度保持不变。':msg,!valid()||(!made&&!msg)?'dismiss':made?'ok':'error')
-        if(ready()){wizard();if(msg&&valid()&&$('lesson45'))$('lesson45').append(el('p',msg))}
+        if(ready()){wizard();window.studio64?.refresh();if(msg&&valid()&&$('lesson45'))$('lesson45').append(el('p',msg))}
       }
     },p?'':'primary')
     make.id='make45';make.disabled=loading45;card.append(make)
@@ -1046,7 +1118,12 @@
       }
       display59()
     }
-    if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,spaceChanged,row?.extras61,row?.intent62)
+    if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,()=>{
+      invalidate98(cart)
+      verified=Math.min(verified,3)
+      resetChecks101(cart)
+      spaceChanged()
+    },row?.extras61,row?.intent62)
   }
   function apply45(steps){
     const p=plan45()

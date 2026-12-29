@@ -18,7 +18,15 @@
   <a href="https://github.com/b1138549737-lgtm/ForgeLab/commits/main/">开发记录</a>
 </p>
 
-<p align="center">Windows · 0.3.0 源码预览　｜　<a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem">工具生态赛道</a> · #嘉立创EDA AI生态热身赛</p>
+<p align="center">Windows · 0.3.0 Preview 97　｜　<a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem">工具生态赛道</a> · #嘉立创EDA AI生态热身赛</p>
+
+## 下载 Windows x64 预览版
+
+[下载安装包](https://github.com/b1138549737-lgtm/ForgeLab/releases/download/v0.3.0-preview.97/ForgeLab-Setup.exe) · [免安装 ZIP](https://github.com/b1138549737-lgtm/ForgeLab/releases/download/v0.3.0-preview.97/ForgeLab-Windows-x64.zip) · [版本说明与校验值](https://github.com/b1138549737-lgtm/ForgeLab/releases/tag/v0.3.0-preview.97)
+
+双击安装包，确认后从开始菜单打开 ForgeLab 0.3.0 Preview 97。免安装版请完整解压，再运行 ForgeLab.exe。两种方式都需要 WebView2，无需另装 Python。此预览版未签名，请核对下载来源及 SHA-256。在线 AI 需自行配置密钥，专业版读板需要嘉立创 EDA 与 CLI。下文的源码启动说明供开发者使用。
+
+**源码进展**　[当前源码版本](VERSION) · [预览构建号](PREVIEW) · [备份恢复、离线练习和回归记录](docs/Studio103.md)。[Studio 101 的三项目实测与已知限制](docs/Studio101.md) 记录了多板合购、切板续做、同名程序复核与 AI 纠错。上方公开安装包仍为 Preview 97。
 
 ## 从链接到焊盘
 
@@ -181,6 +189,7 @@ npm.cmd install --prefix .forgelab-build/cad67 --ignore-scripts --no-audit --no-
 | 串联嘉立创 EDA、采购与焊接 | [分体键盘配置记录](docs/development.md) | 切换主控位置会更新 0 Ω 用量和装配分组，其他工程需另验 |
 | 按真实板图解释电路 | [3Plus 路径复核](docs/Studio72.md) | 已核对支持的几何，复杂铺铜和内层等未确认部分不补画 |
 | 根据反馈缩小故障范围 | [三种电源结构](docs/Studio74.md) | 已验证模拟读数与测点定位，未验证真实故障维修 |
+| 切回原板后接着做 | [七步向导实测](docs/Studio101.md) | 3Plus 两板独立记录。完成双窗口冲突和关窗保存测试，未验证实物装配 |
 
 ## 开发与反馈
 
@@ -188,4 +197,15 @@ npm.cmd install --prefix .forgelab-build/cad67 --ignore-scripts --no-audit --no-
 
 遇到问题时，请附上**公开项目链接、板版、所在步骤、预期与实际结果**，并注明使用标准版还是专业版。请先移除截图中的账号和私人路径。
 
+ForgeLab 自有代码采用 [MIT 许可证](LICENSE)。第三方组件、作者工程、商标、截图、模型及其他素材按各自授权使用。参见 [开发、打包与测试边界](docs/Studio103.md)。
+
 仓库提供源代码与离线案例。第三方工程、作者图片、固件和本机实测数据库未随仓库分发，依赖这些资料的测试需另备输入。引用的项目资料请遵守原作者的授权条件。
+
+## Star 增长趋势
+
+<a href="https://www.star-history.com/#b1138549737-lgtm/ForgeLab&amp;Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=b1138549737-lgtm/ForgeLab&amp;type=Date&amp;theme=dark">
+    <img src="https://api.star-history.com/svg?repos=b1138549737-lgtm/ForgeLab&amp;type=Date&amp;theme=light" alt="ForgeLab 的 GitHub Star 数量随时间变化" width="100%">
+  </picture>
+</a>

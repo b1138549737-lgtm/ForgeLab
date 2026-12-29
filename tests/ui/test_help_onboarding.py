@@ -81,7 +81,11 @@ class HelpOnboardingTests(unittest.TestCase):
                 self.assertEqual(pane.key.get(),"")
                 self.assertEqual(str(pane.address.cget("state")), "normal")
                 pane.tabs.select(pane.mcp)
-                pane._copy_mcp("opencode")
+                with patch.object(Path,'is_file',return_value=False):
+                    pane._copy_mcp("opencode")
+                    self.assertIn("未复制",pane.note.get())
+                with patch.object(Path,'is_file',return_value=True):
+                    pane._copy_mcp("opencode")
                 self.assertIn("forgelab", copy.call_args.args[0])
                 self.assertIn("未改动", pane.note.get())
                 remote.assert_not_called()

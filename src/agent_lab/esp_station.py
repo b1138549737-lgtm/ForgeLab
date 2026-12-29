@@ -13,7 +13,7 @@ import threading
 from .flash_coach import ports,local
 
 LOCK=threading.Lock()
-CHIPS={5:'ESP32-C3',9:'ESP32-S3'}
+from .flash_review import ESP_CHIPS as CHIPS
 ROLES=('bootloader','partition-table','app')
 OFFSETS=(0,0x8000,0x10000)
 

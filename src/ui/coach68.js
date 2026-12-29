@@ -49,6 +49,8 @@ function askMore68(){
 }
 async function teach68(p,desc,q){
  if(!lookup64(p.ref)||!side66(p))return
+ const view=scene66?($('stepRefs67')?'model':'sketch'):chatView95||'2d'
+ chatView95=''
  hideCoach68()
  pick(p,true,desc)
  const initial=/排线|线序|跨板|两端|另一端|待核|需要核对/.test(q)&&(p.pair70||profile69(p)==='afc')?4:/方向|朝向|极性|\d+\s*脚|正反|插入|引脚|号脚/.test(q)?1:/焊接前|试放/.test(q)?2:/怎么焊|如何焊|焊接顺序/.test(q)?3:/焊|装配|安装/.test(q)?2:0
@@ -63,10 +65,15 @@ async function teach68(p,desc,q){
  $('dock').append(node);$('dock').classList.add('coaching68')
  coachPage68(initial)
  if(host.look.sheet70&&p.manual70)search70()
- if(host.look.manual3d||m.ev?.origin66!=='live'||/只看\s*2D|仅用二维|不要三维|不要\s*3D/i.test(q)){if(!pathStart72(q)){const n=pinRequest69(q);if(n)pinOne68(n)}return}
- await open3D66()
- if(owner!==coach68||!scene66||!$('load67'))return
- await real67(true)
+ const request3d=/三维|3D/i.test(q)
+ if(view==='sketch'&&!request3d){
+  if(!scene66)await open3D66(true)
+  return
+ }
+ if((view==='2d'&&!request3d)||host.look.manual3d||m.ev?.origin66!=='live'||/只看\s*2D|仅用二维|不要三维|不要\s*3D/i.test(q)){if(!pathStart72(q)){const n=pinRequest69(q);if(n)pinOne68(n)}return}
+ if(!scene66)await open3D66()
+ if(owner!==coach68||!scene66)return
+ if($('load67'))await real67()
  if(owner!==coach68)return
  if(pathStart72(q))return
  if($('stepRefs67')?.value){

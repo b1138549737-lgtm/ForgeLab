@@ -1,5 +1,5 @@
 <dialog id=edaDlg style="width:min(1170px,96vw);max-height:92vh;overflow:auto"><div class=row><h2 class=grow>嘉立创专业版 · 工程直读</h2><button onclick="document.getElementById('edaDlg').close()">返回工作台</button></div>
-<p>请从原页打开设计图，另存到本地，用桌面专业版打开副本，选中目标 PCB。看到铜线和焊盘后再识别当前板。核对工程名与板名，再点读取。读取期间请保持标签页不变。</p>
+<p><button onclick="showLocal85()">我不知道如何在本地打开</button> 请打开本地工程，选中目标 PCB。看到铜线和焊盘后再识别当前板。核对工程名与板名，再点读取。读取期间请保持标签页不变。</p>
 <div class=row><select id=edaSession style="max-width:360px"></select><button id=edaProbe>识别当前板</button><button id=edaRun class=primary disabled>读取 BOM、坐标与制板包</button></div>
 <p id=edaInfo></p><div id=edaResults hidden><div class=row><button class=primary id=edaReal>读取焊盘并打开教练</button><button id=getbom>保存 BOM</button><button id=getpositions>保存贴片坐标</button><button id=getgerber>保存 Gerber</button></div><p id=edaLayers></p><section id=edaTrue hidden>__REAL_PCB__</section><section id=edaHost>__EDA_MAP__</section></div></dialog>
 <script>

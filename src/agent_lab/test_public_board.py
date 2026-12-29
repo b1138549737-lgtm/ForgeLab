@@ -40,13 +40,16 @@ class VisibleEditorTests(unittest.TestCase):
     @patch('src.eda.live.identify')
     @patch('src.eda.live.invoke')
     def test_exact_copy(self,invoke,identify,sessions):
-        from src.eda.public_board import matching_editor
+        from src.eda.public_board import EditorProblem,matching_editor
         ids={'a'*16,'b'*32}
         sessions.return_value=[dict(id='one')]
         identify.return_value=dict(uuid='a'*16,project='c'*64,title='demo')
         invoke.return_value=dict(project='c'*64,title='demo',items=[dict(uuid=u,name=u) for u in ids])
         self.assertEqual(matching_editor('x',ids,'demo')[0],'one')
-        self.assertIsNone(matching_editor('x',ids,'demo2'))
-        self.assertIsNone(matching_editor('x',{'a'*16},'demo'))
+        with self.assertRaisesRegex(EditorProblem,'工程名与作者原名不一致'):
+            matching_editor('x',ids,'demo2')
+        with self.assertRaisesRegex(EditorProblem,'无法自动确认'):
+            matching_editor('x',{'a'*16},'demo')
         sessions.return_value.append(dict(id='two'))
-        self.assertIsNone(matching_editor('x',ids,'demo'))
+        with self.assertRaisesRegex(EditorProblem,'多份匹配'):
+            matching_editor('x',ids,'demo')

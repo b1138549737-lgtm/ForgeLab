@@ -13,12 +13,16 @@ from src.help.summary import build_draft, redact
 from src.providers.compatible import GO_NAME, GO_MODEL, PRESETS, SYSTEM, ProviderError, complete, prepare
 
 
-def mcp_snippet(client):
+def mcp_path():
     if getattr(sys,"frozen",False):
         path=Path(sys.executable).with_name("ForgeLab-MCP.exe")
     else:
-        path=Path(r"E:\ForgeLab\dist\ForgeLab-0.2.2\ForgeLab-MCP.exe")
-    command=str(path)
+        root=Path(__file__).resolve().parents[2]
+        path=root/'dist'/('ForgeLab-'+(root/'VERSION').read_text('ascii').strip())/'ForgeLab-MCP.exe'
+    return path
+
+def mcp_snippet(client):
+    command=str(mcp_path())
     if client=="codex":
         return '[mcp_servers.forgelab]\ncommand = '+json.dumps(command,ensure_ascii=False)+"\n"
     if client=="opencode":
@@ -146,6 +150,10 @@ class HelpPane(ttk.Frame):
                   "在 AI 对话里说：“用 ForgeLab 分析这个项目，并标注证据出处。”",
                   wraplength=685).grid(row=1,column=0,sticky="w",pady=(0,5))
         self.mcp_example=self._scroll_text(frame,2,height=5)
+        if not mcp_path().is_file():
+            self.mcp_example.insert("1.0","当前版本未检测到 ForgeLab-MCP.exe。桌面预览版未捆绑 MCP，请使用单独构建的同版 MCP 工具。")
+            self.mcp_example.configure(state="disabled")
+            return
         self.mcp_example.insert("1.0","Codex · config.toml\n"+mcp_snippet("codex")+
                                 "\nOpenCode 2 · opencode.json(c)\n"+mcp_snippet("opencode"))
         self.mcp_example.configure(state="disabled")
@@ -157,6 +165,9 @@ class HelpPane(ttk.Frame):
 
     def _copy_mcp(self,client):
         try:
+            if not mcp_path().is_file():
+                self.note.set("缺少 ForgeLab-MCP.exe，未复制配置。")
+                return
             self.clipboard_clear()
             self.clipboard_append(mcp_snippet(client))
             self.note.set("已复制配置片段，未改动任何客户端设置。请合并到已有配置，不要覆盖。")

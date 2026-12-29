@@ -141,42 +141,100 @@ def attach(lib,summary,pts):
     return label,gap
 
 
+class EditorProblem(ValueError):
+    pass
+
+
 def matching_editor(project,anchors,title):
     # Local saves may change the project UUID. Require all PCB IDs and the exact public title.
     from .multiple import TREE,validate
     try:
         sessions=live.sessions()
-    except Exception:
-        return None
+    except Exception as exc:
+        raise EditorProblem('无法连接桌面专业版。请确认已启动，重装过请重启 ForgeLab，并检查专业版 CLI 版本。') from exc
+    if not sessions:
+        raise EditorProblem('未检测到打开的桌面工程。请打开本地工程，再双击 PCB。')
     matches=[]
+    active=0
+    title_mismatch=False
     for row in sessions:
         sid=row['id']
         try:
             target=live.identify(sid)
+            active+=1
             if target['uuid'] not in anchors:continue
             tree=live.invoke(sid,TREE)
+            if tree['title']!=target['title'] or tree['title']!=title.split(' - 立创开源硬件平台')[0].strip():
+                title_mismatch=True
+                continue
             items=validate(tree,target['project'],anchors,title)
-            if tree['title']!=target['title'] or tree['title']!=title.split(' - 立创开源硬件平台')[0].strip():continue
             if target['project']!=project and (len(anchors)<2 or len(items)!=len(anchors)):continue
             matches.append((sid,target))
         except Exception:
             continue
-    return matches[0] if len(matches)==1 else None
+    if len(matches)>1:
+        raise EditorProblem('检测到多份匹配的工程。请保留一份目标工程，保存并关闭重复副本后重试。')
+    if matches:return matches[0]
+    if not active:
+        raise EditorProblem('已检测到专业版，但没有读到活动 PCB。请双击左侧 PCB，看到铜线后保持标签页选中。')
+    if title_mismatch:
+        raise EditorProblem('PCB 标识相符，但工程名与作者原名不一致。请检查另存时添加的后缀，或先用网页进入向导，在第 2 步手动选择窗口。')
+    raise EditorProblem('无法自动确认网页与本地 PCB 的对应关系。若已另存工程，请点「选择本地工程副本」核对板名。')
+
+def local_choices(title):
+    """Local copies may regenerate every identifier. Never bind by name alone."""
+    from .multiple import TREE, validate
+    name=title.split(" - 立创开源硬件平台")[0].strip()
+    if not name:return []
+    choices=[]
+    for session in live.sessions():
+        sid=session['id']
+        try:
+            target=live.identify(sid)
+            if not re.fullmatch(re.escape(name)+r'(?:_copy(?:_?\d+)?|\s*\(\d+\))?',target['title'],re.I):
+                continue
+            tree=live.invoke(sid,TREE)
+            if tree['title']!=target['title']:continue
+            items=validate(tree,target['project'],{target['uuid']},target['title'])
+            if items[0]['name']!=target['board']:continue
+            choices.append((sid,target,items))
+        except Exception:
+            continue
+    return choices
+
+
+def read_confirmed(choice,geometry):
+    from .multiple import TREE,validate
+    sid,target,items=choice
+    if live.identify(sid)!=target:
+        raise EditorProblem('当前 PCB 已切换，请重新选择本地工程。')
+    tree=live.invoke(sid,TREE)
+    anchors={target['uuid']}
+    if tree['title']!=target['title'] or validate(tree,target['project'],anchors,target['title'])!=items:
+        raise EditorProblem('板件列表发生变化，请重新选择本地工程。')
+    return export_selected(sid,target,anchors,target['title'],geometry,items)
+
 
 def read_opened(entries,title,geometry):
     """Explicit user action only. Never launch EDA or open a cloud project."""
-    import json
-    from .multiple import collect
     project,anchors=resolve(entries,True)
     match=matching_editor(project,anchors,title)
     if not match:
         raise ValueError('no matching editor')
-    sid,target=match
+    return export_selected(*match,anchors,title,geometry)
+
+
+def export_selected(sid,target,anchors,title,geometry,expected=None):
+    import json
+    from .multiple import collect
     try:
-        return collect(sid,target['project'],anchors,title,geometry)
+        return collect(sid,target['project'],anchors,title,geometry,expected)
     finally:
         try:
-            if live.identify(sid)['project']==target['project']:
-                live.invoke(sid,'return await eda.dmt_EditorControl.activateDocument('+json.dumps(target['tab'])+')')
+            from .multiple import SELECT
+            # A STEP export may leave a non-PCB tab active. Reopen by PCB ID,
+            # with SELECT checking project identity inside the same invocation.
+            params=dict(project=target['project'],uuid=target['uuid'])
+            live.invoke(sid,'const item='+json.dumps(params)+';'+SELECT)
         except (OSError,ValueError):
             pass
