@@ -2250,7 +2250,7 @@ function assembly33(panel,btn,chosen){
   const MAX_TRI = 18000, LEVELS = 48, COLORS = ['#4aa8ff', '#35d69b', '#ffb454', '#c08cff', '#ff7892', '#5fe0e6', '#f6d35b', '#ff9361'];
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const easeOut = t => 1 - Math.pow(1 - t, 3);
-  const tag = (name, cls, text) => { const n = document.createElement(name); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const tag = (name, cls, text) => { const n = (globalThis.control108?.(name)||document.createElement(name)); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   let cssDone = false;
   function injectCSS() {
     if (cssDone || document.querySelector('style[data-view35]')) { cssDone = true; return; }
@@ -2445,7 +2445,7 @@ function mount35(body,k,g){
   const parts = Array.isArray(d.parts) ? d.parts : [], poses = Array.isArray(d.poses) ? d.poses : [];
   const evidence = Array.isArray(d.evidence) ? d.evidence : [], steps = Array.isArray(d.steps) ? d.steps : [];
   const NS = "http://www.w3.org/2000/svg";
-  const h = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
+  const h = (tag, cls, text) => { const el = (globalThis.control108?.(tag)||document.createElement(tag)); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
   const s = (tag, attrs, text) => { const el = document.createElementNS(NS, tag); for (const k in attrs || {}) el.setAttribute(k, attrs[k]); if (text != null) el.textContent = text; return el; };
   if (!document.getElementById("guide36-style")) {
     const st = document.createElement("style");
@@ -2895,7 +2895,7 @@ globalThis.focus39 = (host, d, act) => {
   const index = Math.min(Math.max(0, Math.trunc(Number(d.index)) || 0), Math.max(0, len - 1));
   const verified = Math.min(Math.max(0, Math.trunc(Number(d.verified)) || 0), len), cur = steps[index], busy = !!d.busy;
   const txt = v => (Array.isArray(v) ? v.join('；') : v == null ? '' : String(v)) || '—';
-  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const el = (tag, cls, text) => { const n = (globalThis.control108?.(tag)||document.createElement(tag)); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const card = el('section', 'f39'); card.setAttribute('lang', 'zh-CN');
   const hd = el('header', 'f39-hd');
   hd.appendChild(el('h2', 'f39-title', d.title || '未命名项目'));

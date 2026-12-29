@@ -45,7 +45,7 @@
 </section>
 <script>
 (()=>{
-const $=id=>document.getElementById('f'+id),el=(tag,s)=>{let e=document.createElement(tag);e.textContent=s;return e}
+const $=id=>document.getElementById('f'+id),el=(tag,s)=>{let e=(globalThis.control108?.(tag)||document.createElement(tag));e.textContent=s;return e}
 const svg=(tag,obj,parent)=>{let e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(let [k,v] of Object.entries(obj))e.setAttribute(k,v);parent.append(e);return e}
 const names=['选配与测试点','低矮阻容','芯片','接口','机械件']
 let boards=[],b,idx=0,part,layer=1,mirror=false,silk=true,copper=true,marked=new Set(),qty=[],machines=1,scope,fit,panning=null,skips=new Set()

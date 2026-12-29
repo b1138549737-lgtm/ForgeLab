@@ -1,5 +1,5 @@
 window.photo53=function(root,examples,ctx={}){
- const node=(tag,s='',cls='')=>{const x=document.createElement(tag);x.textContent=s;x.className=cls;return x}
+ const node=(tag,s='',cls='')=>{const x=(globalThis.control108?.(tag)||document.createElement(tag));x.textContent=s;x.className=cls;return x}
  const btn=(s,f)=>{const b=node('button',s);b.type='button';b.onclick=f;return b}
  const bar=node('div','','bar53'),chips=node('div','','bar53'),panel=node('div','','panel53'),info=node('div','','info53'),view=node('div','','view53'),msg=node('p','','msg53'),photo=node('img'),box=node('div','','picture53'),source=node('select'),stamp=node('small')
  root.classList.add('photo53')

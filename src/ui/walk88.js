@@ -701,7 +701,7 @@ function files105(kind){
  d.id='files105';d.className='modal66'
  const close=()=>d.close()
  d.onclose=()=>{d.remove()}
- const add=(type,text)=>{const e=type==='button'&&window.control108?window.control108(type):document.createElement(type);e.textContent=text;d.append(e);return e}
+ const add=(type,text)=>{const e=window.control108?.(type)||document.createElement(type);e.textContent=text;d.append(e);return e}
  const action=(label,fn)=>{const e=add('button',label);e.onclick=()=>{close();fn()};return e}
  add('h2',kind==='coach'?'照片复核 · 仅本机':m.pos===3&&kind==='details'?'采购与选配':'项目资料')
  action('返回本步',()=>{}).className='back105'

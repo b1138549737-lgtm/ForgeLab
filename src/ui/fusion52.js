@@ -1,5 +1,5 @@
 window.map52=function(root,project,ctx={}){
- const node=(tag,s='',cls='')=>{const n=document.createElement(tag);n.textContent=s;n.className=cls;return n}
+ const node=(tag,s='',cls='')=>{const n=(globalThis.control108?.(tag)||document.createElement(tag));n.textContent=s;n.className=cls;return n}
  const btn=(s,f)=>{const n=node('button',s);n.type='button';n.onclick=f;return n}
  const select=(values,fn)=>{const n=node('select');for(const [v,t] of values)n.add(new Option(t,v));n.onchange=()=>fn(n.value);return n}
  const boards=project.boards
