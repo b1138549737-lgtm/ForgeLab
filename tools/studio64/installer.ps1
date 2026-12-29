@@ -6,9 +6,9 @@ $zip="$PWD\.forgelab-build\web${preview}\studio${preview}-$([guid]::NewGuid().To
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if(Test-Path -LiteralPath $zip){throw "Use a fresh build directory for the installer archive."}
 [IO.Compression.ZipFile]::CreateFromDirectory("$PWD\dist\Studio${preview}\ForgeLab", $zip)
-$setup="$PWD/.forgelab-build/web$preview/Setup.cs"
+$setup=Join-Path $PWD ".forgelab-build/web$preview/Setup.cs"
 (Get-Content tools/studio64/Setup.cs -Raw -Encoding UTF8).Replace('__VERSION__',$version).Replace('__BUILD__',$preview) | Set-Content -LiteralPath $setup -Encoding UTF8
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /utf8output /codepage:65001 /win32icon:tools\studio64\ForgeLab.ico /out:dist\Studio${preview}\ForgeLab-Setup.exe /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll "/resource:$zip,studio${preview}.zip" "$setup"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /utf8output /codepage:65001 /win32icon:tools\studio64\ForgeLab.ico /out:dist\Studio${preview}\ForgeLab-Setup.exe /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll "/resource:$zip,studio${preview}.zip" ((Resolve-Path -LiteralPath $setup).ProviderPath)
 if($LASTEXITCODE){throw "Compile failed"}
 $p=Start-Process -FilePath "$PWD/dist/Studio${preview}/ForgeLab-Setup.exe" -WindowStyle Hidden -ArgumentList "--verify" -Wait -PassThru
 if($p.ExitCode){throw "Archive verification failed"}
