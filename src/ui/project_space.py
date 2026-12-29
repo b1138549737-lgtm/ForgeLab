@@ -115,6 +115,17 @@ def hydrate(bridge,record,ui):
     bridge.state=state
     return dict(data=state,pictures=getattr(lib,'pics',{}),ui=ui)
 
+def validate_summary107(summary, ui=None):
+    if not isinstance(summary,dict) or not isinstance(summary.get("title"),str):
+        raise ValueError("summary")
+    for key,limit in (("pos",6),("verified",7)):
+        value=summary.get(key)
+        if type(value) is not int or not 0<=value<=limit:
+            raise ValueError("summary")
+        if ui is not None and value!=ui[key]:
+            raise ValueError("inconsistent progress")
+
+
 def validate(ui):
     if not isinstance(ui,dict) or any(type(ui.get(k))!=int or not 0<=ui[k]<=n for k,n in [('pos',6),('verified',7),('stage',5)]):
         raise ValueError('step')
@@ -175,7 +186,8 @@ class Projects:
                 raise ValueError("extra data")
         summary,ui,assets=map(decode,records)
         validate(ui)
-        if not isinstance(assets,dict) or not isinstance(summary.get("title"),str):
+        validate_summary107(summary,ui)
+        if not isinstance(assets,dict):
             raise ValueError("invalid project")
         from hashlib import sha256
         digest=sha256(b''.join(records)).hexdigest()
@@ -195,8 +207,10 @@ class Projects:
             stars={row[0] for row in db.execute("SELECT name FROM preferences WHERE value=1")}
             for key,stamp,meta in db.execute('SELECT id,stamp,summary FROM projects ORDER BY stamp DESC'):
                 try:
-                    rows.append(dict(decode(meta),key=key,star='star:'+key in stars,date=time.strftime('%m-%d %H:%M',time.localtime(stamp/1e9))))
-                except Exception:rows.append(dict(key=key,title='本机无法解密的项目',date='',pos=0,verified=0))
+                    summary=decode(meta)
+                    validate_summary107(summary)
+                    rows.append(dict(summary,key=key,star='star:'+key in stars,date=time.strftime('%m-%d %H:%M',time.localtime(stamp/1e9))))
+                except Exception:rows.append(dict(key=key,title='项目摘要无法读取，进度未知',unreadable=True,date='',pos=0,verified=0))
             return rows
 
     def save(self,bridge,number,key,ui):

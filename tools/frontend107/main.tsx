@@ -3,7 +3,7 @@ import {flushSync} from "react-dom"
 import {Plus, House, Folder, Star, ArchiveRestore, CircleHelp, Settings, LayoutGrid, List, PanelsTopLeft, PanelLeftOpen} from "lucide-react"
 import {Button} from "./button"
 
-type Project = {id:number, name:string, tag:string, time:string, c:string, bg:string,
+type Project = {unreadable?:boolean, id:number, name:string, tag:string, time:string, c:string, bg:string,
   done:boolean[], step:number, star:boolean}
 type Page = 'home'|'all'|'fav'|'detail'
 type Home = {page:Page, id:number, projects:Project[], version:string, nav:(p:Page)=>void,
@@ -54,12 +54,13 @@ function Cards(h:Library){
   return items.map(p=>{
     const n=p.done.filter(Boolean).length,name=plain(p.name)
     return <Button variant="ghost" key={p.id} className="card" onClick={()=>h.openP(p.id)}>
+       {p.unreadable?<div className="meta"><h3>{name}</h3><small>尝试打开原存档</small></div>:<>
       <div className="cover" style={{background:'linear-gradient(135deg,'+p.bg+')'}}>
         {h.covers[p.id]?<img loading="lazy" src={h.covers[p.id]} alt="作者项目封面"/>:<strong>{name.slice(0,12)}</strong>}
         <b className="tag">{p.tag}</b></div>
       <div className="meta"><h3>{name}</h3><small>{plain(p.time)}　·　{n===7?'已完成自查':'当前步骤 · '+h.stage[p.step]}</small>
         <div className="row"><b>步骤自查</b><span>{n} / 7</span></div>
-        <div className="track"><i style={{background:p.c,width:n/7*100+'%'}}/></div></div>
+        <div className="track"><i style={{background:p.c,width:n/7*100+'%'}}/></div></div></>}
     </Button>
   })
 }
