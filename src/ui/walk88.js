@@ -77,7 +77,11 @@ function photos92(){
   const x=m.boards[+el.dataset.index]
   const ev=x.tag?.startsWith('local-')?m.fabViews92?.[+el.dataset.index]:x.tag&&m.fabViews92?.find(e=>e.tag87===x.tag)
   const view=ev?.view59||(!ev&&x.tag&&m.tag===x.tag?m.board:null)
-  if(!view?.border||!view.layers||view.outlineWarning)continue
+  if(view?.outlineWarning||view?.warning?.includes('虚拟范围')){
+    el.textContent='焊盘范围示意 · 缺真实板框，请在 EDA 核对外形与开槽'
+    continue
+  }
+  if(!view?.border||!view.layers)continue
   const points=ev?(ev.links57||[]).map(p=>({ref:p.ref,pads:view.pads?.[p.ref]||[]})):m.points
   if(!points?.some(p=>p.pads?.length))continue
   const side=[1,2].sort((u,v)=>points.reduce((n,p)=>n+p.pads.filter(a=>a[1]===v).length-p.pads.filter(a=>a[1]===u).length,0))[0]
@@ -135,7 +139,7 @@ async function save95(button){
 function route97(q,model){
  const hints=new Set(model.routes97||[])
  const labels=(model.ev?.groups61||[]).map(g=>g.label||'').join(' ')
- const chips=new Set((labels.toUpperCase().replace(/ESP32[ _]([CS]\d)/g,'ESP32-$1').match(/\b(?:ESP32(?:[-_][CS]\d+)?|STM32|CH32|AT32|STC\d+|RP2040|RP2350)/g)||[]))
+ const chips=new Set(model.fit101?.hardware?.length?model.fit101.hardware:(labels.toUpperCase().replace(/ESP32[ _]([CS]\d)/g,'ESP32-$1').match(/\b(?:ESP32(?:[-_][CS]\d+)?|STM32|CH32|AT32|STC\d+|RP2040|RP2350)/g)||[]))
  const probes=[...hints].filter(x=>/^(WCHLINK|STLINK|ATLINK|STCISP)/.test(x))
  const file=q.images[0], name=file?.name||''
  const source=q.configs.length||q.entries.length||q.extraFiles.length||model.files84?.source?.length
@@ -143,7 +147,7 @@ function route97(q,model){
   return ['可能无需安装程序','原文提到无需烧录。确认适用于当前版本后，直接进入功能验收。']
  if(q.images.length>1)return ['先选与这块板对应的程序','有多个文件，可能分属不同版本、功能或分区。先对照作者说明，别按顺序全部写入。']
  if(file&&/异常|空文件|不能单独/.test(file.status))return ['重新获取程序文件','文件检查未通过。请从作者原页重新下载，并确认压缩包完整。']
- if(file?.chip&&chips.size&&!chips.has(file.chip))
+ if(file?.chip&&chips.size&&!model.fit101&&!chips.has(file.chip))
   return ['程序与当前板的芯片不一致','文件标记为 '+file.chip+'，板上识别到 '+[...chips].join('、')+'。先检查是否选错板或下载包，请勿写入。']
  if(!file&&source)return null
  if(chips.size>1||probes.length>1||hints.has('skip')&&(file||source||hints.size>1))
@@ -533,7 +537,7 @@ function preview93(g,j){
  const code=g.label?.trim().match(/ (C[1-9][0-9]{0,9})$/)?.[1]
  const ref=g.refs.find(r=>m.points.some(p=>p.ref===r&&p.pads?.length))
  const can3d=ref&&m.ev?.origin66==='live'
- return '<div class="media93">'+(code?'<button type="button" class="pic93" data-code="'+code+'" onclick="expand93(this)" aria-label="查看 '+code+' 商品图">商品图</button>':'<span class="pic93">无料号</span>')+
+ return '<div class="media93">'+(code&&m.photos103!==true?'<span class="pic93">'+code+'</span>':code?'<button type="button" class="pic93" data-code="'+code+'" onclick="expand93(this)" aria-label="查看 '+code+' 商品图">商品图</button>':'<span class="pic93">无料号</span>')+
  (can3d?btn('◇ 3D','view93('+j+')','cad93'):'')+'</div>'
 }
 async function view93(j){
@@ -552,7 +556,7 @@ async function view93(j){
 function startPics93(){
  observer93?.disconnect()
  const root=document.querySelector('.raw87')
- if(!root)return
+ if(!root||m.photos103!==true)return
  observer93=new IntersectionObserver(items=>{
   for(const item of items)if(item.isIntersecting){
    observer93.unobserve(item.target)
@@ -564,6 +568,7 @@ function startPics93(){
  }
 }
 async function fetchPic93(button,retry=false){
+ if(m.photos103!==true)return
  const row=button.closest('[data-row89]')
  if(!row||!button.isConnected)return
  const group=m.ev?.groups61?.[+row.dataset.row89]
@@ -574,7 +579,7 @@ async function fetchPic93(button,retry=false){
  if(!images93.has(key)){
   if(!button.isConnected)return
   while(images93.size>=90)images93.delete(images93.keys().next().value)
-  images93.set(key,Promise.resolve().then(()=>host.photo93(code,label)).catch(()=>({status:'unavailable'})))
+  images93.set(key,Promise.resolve().then(()=>host.photo93(code,label,m.id)).catch(()=>({status:'unavailable'})))
  }
  button.disabled=true;button.textContent='加载中'
  const result=await images93.get(key)

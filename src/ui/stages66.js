@@ -142,7 +142,7 @@ function sourceBom87(groups){
   return '<section class="order66" data-row89="'+j+'">'+preview93(g,j)+'<div class="row66"><label class="have89"><input type="checkbox" aria-label="第 '+(j+1)+' 组已备齐" onchange="mark89(this)" '+(!eligible?'disabled':m.stock[j]?'checked':'')+'>备齐</label><strong class="grow">'+part92(g)+esc(g.label||'型号未注明')+'</strong><b>'+esc(qty!=null?'× '+qty:'用量待核')+'</b></div><div>'+pins+'</div>'+
     (reason?'<small class="reason101">'+esc(reason)+'</small>':'')+'</section>'
  }).join('')
- return '<div class="raw87"><div class="bar89"><b id="count89" aria-live="polite"></b><progress id="stock89" aria-labelledby="count89"></progress>'+(m.boards80?.length>1?btn('多板合购','combineDialog101()'):'')+'<label><input type="checkbox" id="left89" onchange="filterBom87(this)">只看未备齐</label></div><p>点位号定位焊盘。商品图按料号从立创商城加载，仅供认外形。</p>'+
+ return '<div class="raw87"><div class="bar89"><b id="count89" aria-live="polite"></b><progress id="stock89" aria-labelledby="count89"></progress>'+(m.boards80?.length>1?btn('多板合购','combineDialog101()'):'')+'<label><input type="checkbox" id="left89" onchange="filterBom87(this)">只看未备齐</label></div><p>点位号定位焊盘。<label><input type="checkbox" id="photos103" '+(m.photos103?'checked':'')+' onchange="host.allowPhotos103(m.id,this.checked)"> 本项目联网加载商品图</label> · 仅向立创商城查询料号，与 AI 授权无关。</p>'+
   '<input type="search" aria-label="搜索本板位号、类别或型号" placeholder="搜位号、类别或型号" oninput="filterBom87(this)">'+
   '<small role="status"></small><div class="orders66">'+rows+'</div></div>'
 }

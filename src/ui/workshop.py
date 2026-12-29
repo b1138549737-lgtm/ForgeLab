@@ -677,7 +677,7 @@ class Bridge:
             view.events.closed+=forget
             return "在原页完成验证、展开正文并下载所需附件。保留窗口，回这里点「读取原页」。"
         except Exception:
-            return "请检查立创项目链接，使用 https://oshwhub.com/作者/项目。"
+            return "请检查立创项目链接，使用 https://oshwhub.com/kakaka/3Plus。"
 
     def read_link(self,url):
         from .project_window import target
@@ -981,8 +981,43 @@ class Bridge:
     def preference64(self,name,value=None):
         return self._projects.preference64(name,value)
 
+    def practice103(self, revision):
+        from tempfile import TemporaryDirectory
+        from examples.public.make_demo import create_demo
+        from src.check.compatibility import check
+        if revision not in ("A","B"):
+            raise ValueError("revision")
+        with TemporaryDirectory() as tmp:
+            root=create_demo(Path(tmp)/"fixture")
+            result=check(root/"Diagram-B",root/("Package-"+revision))
+            return dict(status=result["overall"], file=result["file_check"]["status"],
+                        lines=result["signal_checks"])
+
+    def archive103(self,key=None):
+        import webview
+        try:
+            if key:
+                chosen=self._main.create_file_dialog(webview.FileDialog.SAVE,save_filename="ForgeLab.flbackup")
+            else:
+                chosen=self._main.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=False,
+                                                    file_types=("ForgeLab (*.flbackup)",))
+            if not chosen:return ""
+            path=Path(chosen if isinstance(chosen,str) else chosen[0])
+            if path.suffix.lower()!=".flbackup":return "请使用 .flbackup 文件名。"
+            if key:
+                self._projects.backup103(key,path)
+                return "已导出当前项目的本机加密备份。"
+            self._projects.restore103(path)
+            return "已恢复为独立副本，原项目未修改。"
+        except FileExistsError:
+            return "为保护已有备份，请换一个文件名。"
+        except Exception:
+            return "操作未完成。请核对文件完整性、访问权限和 Windows 用户。"
+
     def workspace_list(self):
-        try:return dict(items=self._projects.listing())
+        try:
+            from .project_space import local_path
+            return dict(items=self._projects.listing(),location=str(self._projects.path or local_path()))
         except Exception:return dict(error='无法读取工作区。')
 
     def workspace_save(self,number,key,ui):
@@ -1731,6 +1766,10 @@ def desktop_page():
             script64=(here/'flow66.js').read_text('utf8')+'\n'+(here/'studio64.js').read_text('utf8')
             for key,file in [('HOME64','home64.html'),('GUIDE64','guide64.html')]:
                 template=(here/file).read_text('utf8')
+                version=(here.parent.parent/'VERSION').read_text('ascii').strip()
+                build=(here.parent.parent/'PREVIEW').read_text('ascii').strip()
+                if not re.fullmatch(r'\d+\.\d+\.\d+',version) or not build.isdigit():raise ValueError('version')
+                template=template.replace('__VERSION103__',version+' · 预览 '+build)
                 insert=template.rfind('<script>')
                 template=template[:insert]+'<style>'+(here/'theme66.css').read_text('utf8')+'</style>'+template[insert:]
                 scripts=['common66.js']+(['lens66.js','board66.js','model67.js','coach68.js','route72.js','meter73.js','diagnose74.js','stages66.js','walk88.js','build96.js'] if key=='GUIDE64' else [])

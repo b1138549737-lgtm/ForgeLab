@@ -1,4 +1,7 @@
 // Recalculate from the immutable source every time. One physical reference, one state.
+function vacant103(value){
+ return /^(N\/?C|DNI|DNP|DNF|NO FIT|不装|不焊|不贴|空焊|未装|未焊|无需购买)$/i.test(String(value??'').trim())
+}
 function ledger61(ev,rows,decisions,confirmed,hold=false,review=new Set()){
   const parts=new Map(ev.links57.map(p=>[p.ref,p])), states=new Map(), owners=new Set()
   const set=(ref,status)=>{
@@ -34,7 +37,7 @@ function ledger61(ev,rows,decisions,confirmed,hold=false,review=new Set()){
       const p=parts.get(ref)
       let status=states.get(ref)||'计入'
       if(!p||!group.valid||!p.linked||p.issue||!p.label||group.label==='规格待补'||group.reason101||group.hold101)status='待核'
-      if(p?.linked&&/^(N\/?C|DNI|DNP)$/i.test(p.value60)&&states.get(ref)!=='待核')status='留空'
+      if(p?.linked&&vacant103(p.value60)&&states.get(ref)!=='待核')status='留空'
       if(hold||review.has(ref)||repeated.has(ref))status='待核'
       totals[status]++
       items.push({ref,status,side:p?.side||'板面未知',reason:repeated.has(ref)?'BOM 位号重复，请查同版原表':hold?'作者提醒原表存疑':review.has(ref)?'正文与表内规格需对照':p?.issue||(!group.valid?'核对原表':status==='待核'?'核实选择与配套关系':'')})
@@ -416,7 +419,7 @@ function parts101(cart,url){
  const modelOf=g=>String(g.model101??(g.label||'').trim().split(/\s+/)[0]).trim()
  for(const [i,g] of rows.entries()){
    const refs=g.refs||[],model=modelOf(g)
-   let reason=g.reason101||''
+   let reason=g.reason101||((ev.inferred103||ev.head?.includes('缺独立 BOM'))?'板图推算，补充独立 BOM 后再确认':'')
    if(!Number.isSafeInteger(g.qty)||g.qty<1||refs.length!==g.qty)reason='数量和位号数不一致，请查原表'
    else if(refs.some(r=>occurrences.get(r)!==1))reason='位号重复，先查同版 BOM'
    else if(refs.some(r=>!positions.get(r)))reason='有位号未在当前 PCB 唯一找到'
@@ -427,7 +430,7 @@ function parts101(cart,url){
    for(const ref of refs){
      const p=positions.get(ref)
      const state=dirs.get(ref)||'计入'
-     const excluded=state==='留空'||vacant(p?.value60)||omit.test(p?.value60||'')
+     const excluded=state==='留空'||vacant103(p?.value60)||omit.test(p?.value60||'')
      const why=reason||(excluded?'按装配标记留空':state==='待核'?'装配条件待核':'')
      if(!why)included.push(ref)
      else if(!excluded)pending.push(ref)

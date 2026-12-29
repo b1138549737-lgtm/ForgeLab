@@ -2,6 +2,7 @@ import copy
 import json
 from pathlib import Path
 import unittest
+import os
 from src.eda.diagram import analyze, parse_nets
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +75,7 @@ class DiagramTests(unittest.TestCase):
         for blob in ['(\nN\nU1-12\nU1-12\n)', '(\nN\nU1-12\n)\n(\nN\nJ1-3\n)', '[\nU1\n)']:
             with self.assertRaises(ValueError): parse_nets(blob)
 
+    @unittest.skipIf(not (DEMO/'native').exists() and os.getenv("FORGELAB_STRICT_FIXTURES")!="1", "需要未分发的原始 EDA 或固件证据")
     def test_real_native_file_shape_only(self):
         for rev in 'AB':
             folder=DEMO/'native'/('ForgeLab-'+rev)

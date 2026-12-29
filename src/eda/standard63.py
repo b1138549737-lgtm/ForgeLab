@@ -121,6 +121,9 @@ def combine(files, *, allow_single=False):
     rails=classify(models,nets)
     if rails:result['view59']['routes72']=dict(nets={},boost=[],rails74=rails)
     if single:
+        result['inferred103'] = True
+        for group in result["groups61"]:
+            group.update(valid=False, hold101=True, reason101="仅板图推算，缺独立 BOM，先核对装配要求")
         result['head']=f'标准版 PCB · {len(parts)} 个位号，物料取自板图，缺独立 BOM 与原理图'
         result['text']=result['head']+'\n'+result['text'].partition('\n')[2]
         result['issues'].insert(0,'仅 PCB 提取，不证明实际装配或采购数量。')

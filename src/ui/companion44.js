@@ -234,6 +234,12 @@
     const a=t.reply, bubble=el('div','','reply answer44')
     const kind={local:'本机提示',reference:'AI 建议 · 可核对来源',question:'AI 追问 · 缺少直接依据'}
     bubble.append(el('b',a.plan83?.composed99?'AI 建议 · 当前进度':kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    if(t.stats103){
+      const s=t.stats103
+      const info=[s.elapsed==null?'本机处理':s.elapsed+' 秒',s.calls==null?'请求数未返回':s.calls+' 次模型请求',
+        s.elapsed==null?'':('携带 '+s.history+' 条历史'),s.errors?s.errors+' 条纠错记录':'',t.tokens?t.tokens+' tokens':'']
+      bubble.append(el('small',info.filter(Boolean).join(' · ')))
+    }
     if(a.recovery101){
       const r=a.recovery101
       const panel=el('details','','recovery101')
@@ -506,7 +512,10 @@
         cart.agent82={ref:meta.ref,board:meta.board,fp:ev.fingerprint57,step,
           project:cart.revision?.n||0,extra:cart.extraRev44||0,action:meta.action}
       }else if(/[A-Z]+\d+/i.test(q))delete cart.agent82
-      log.turns=[...log.turns.slice(-23),{q,reply,step,rev:revision(),localOnly:!!result.local,tokens:result.tokens||0}]
+      const usage=reply.plan83||reply.agent82||reply.recovery101
+      const stats103={elapsed:job.sent87?Math.round((Date.now()-job.sent87)/100)/10:null,
+        calls:usage?.requests??(job.sent87?null:0),history:request.history.length,errors:usage?.errors?.length||0}
+      log.turns=[...log.turns.slice(-23),{q,reply,step,rev:revision(),stats103,localOnly:!!result.local,tokens:result.tokens||0}]
       job.answer=log.turns.at(-1)
       if(reply.trace){
         log.open[6]=true

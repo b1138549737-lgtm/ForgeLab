@@ -13,7 +13,7 @@ function applyLook66(look){
  body.style.setProperty('--wa-color-brand-fill-loud',({blue:'#3955e5',jade:'#047b70',violet:'#7842d8'})[look.accent])
  if($('rec66')){
    $('rec66').setAttribute('aria-pressed',String(look.present))
-   $('rec66').lastElementChild.textContent=look.present?'结束演示':'演示'
+   $('rec66').lastElementChild.textContent=look.present?'结束演示':'演示视图'
  }
  if(guideMode66){
    if(still66())halt66(true)

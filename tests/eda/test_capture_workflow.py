@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import os
 from unittest.mock import patch
 
 from src.eda import capture
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "examples" / "eda"
 
 
+@unittest.skipIf(not (FIXTURES/'native').exists() and os.getenv("FORGELAB_STRICT_FIXTURES")!="1", "需要未分发的原始 EDA 或固件证据")
 class CaptureWorkflow(unittest.TestCase):
     def setUp(self):
         scratch = self.enterContext(tempfile.TemporaryDirectory(prefix="forgelab-test-", dir=ROOT))

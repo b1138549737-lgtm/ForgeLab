@@ -75,7 +75,7 @@
    const extra=cart.bank66||[],bank=ev?[ev,...extra]:[]
    const parts=parts101(cart,data.url),files=programFiles101(data,cart)
    const fit=firmwareFit101(ev,files)
-   return {author101:data.author101||{},fit101:fit,parts101:parts,fabViews92:pos===2?bank:[],fab88:data.fab88||{},checks88:cart.checks88||{},id:liveId,branches84:branches84(cart),labels84:milestones84,files84:materials84(cart),known95:!!(cart.files84?.known95||cart.files84?.programs101?.length),plan83:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
+   return {photos103:cart.photos103===true,author101:data.author101||{},fit101:fit,parts101:parts,fabViews92:pos===2?bank:[],fab88:data.fab88||{},checks88:cart.checks88||{},id:liveId,branches84:branches84(cart),labels84:milestones84,files84:materials84(cart),known95:!!(cart.files84?.known95||cart.files84?.programs101?.length),plan83:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
      boards80:pos===3?boardList80(cart,bank,data.url,sheet?cart.lesson45:null):[],
      materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,groups:x.groups61?.length||0,origin:x.origin66||'file'})),
      stock:parts.stock,tick:parts.tick,url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
@@ -93,11 +93,11 @@
    sync65()
    const token=++serial
    if(screen==='home'){
-     const result=await api.workspace_list()
+     const result=await api.workspace_list().catch(()=>({error:'无法读取工作区，请重试。'}))
      if(token===serial&&child&&screen==='home'){
        starred.clear()
        for(const x of result.items||[])if(x.star)starred.add(x.key)
-       child.library(result.items||[])
+       child.library(result.items||[],result.error||'',result.location||'')
        if(result.error)child.toast(result.error)
      }
    }else if(data.groups&&guided)child.paint(status())
@@ -560,10 +560,13 @@
    spaceChanged()
    return true
  }
- return {quantities101,targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
+ return {practice103:rev=>api.practice103(rev),archive103:key=>api.archive103(key),quantities101,targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
     if(pos!==3||boardBusy66||!setPart101(cart,data.url,ev,'stock',i,on))return false
     progress101(3)
     return true
-   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88,gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),focus98:()=>({conflict:pos===3?conflict98(cart):"",plan:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null}),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,flashResult102,refresh,
+   },allowPhotos103:(id,on)=>{
+     if(id!==liveId||pos!==3||typeof on!=='boolean'||spaceLoading||switching)return
+     cart.photos103=on;spaceChanged();refresh()
+   },photo93:(code,label,id)=>id===liveId&&pos===3&&cart.photos103===true&&!spaceLoading&&!switching?api.photo93(code,label):{status:'offline'},link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88,gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),focus98:()=>({conflict:pos===3?conflict98(cart):"",plan:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null}),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,flashResult102,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

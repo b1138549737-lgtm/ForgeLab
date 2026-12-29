@@ -566,7 +566,7 @@ async function openSpace(key){
   if(data.hasBoard&&(!board||board.tag87))await pickPCB(board?.tag87||u.publicTag||null,true)
   verified=u.verified;render();drawHistory()
   lastUI=JSON.stringify(spaceSnapshot())
-  $('msg').textContent='已从本机恢复 · 未联网，未连接硬件。重新读取链接会另存一次分析。'
+  $('msg').textContent='存档来自本机 · 未连接硬件，商品图按本项目设置加载。重新读取链接会另存一次分析。'
   $('spaceStatus').textContent='已恢复 · '+data.title.slice(0,36)
   $('spaceDialog').close()
  }catch(e){$('spaceStatus').textContent='无法恢复，请检查本机账户或重新读取链接。'}

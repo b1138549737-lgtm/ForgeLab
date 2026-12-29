@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+import os
 
 from src.check.compatibility import check
 
@@ -26,6 +27,7 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
 
 
+@unittest.skipIf(not EDA.exists() and not RELS.exists() and os.getenv("FORGELAB_STRICT_FIXTURES")!="1", "需要未分发的原始 EDA 或固件证据")
 class RealVectors(unittest.TestCase):
     def assert_signals(self, report, expected):
         self.assertEqual(len(report["signal_checks"]), 2)
@@ -59,6 +61,7 @@ class RealVectors(unittest.TestCase):
         self.assertIsNone(check(DIAGRAM_B, RELEASE_A, candidates=(RELEASE_A,))["replacement"])
 
 
+@unittest.skipIf(not EDA.exists() and not RELS.exists() and os.getenv("FORGELAB_STRICT_FIXTURES")!="1", "需要未分发的原始 EDA 或固件证据")
 class DisposableNegativeVectors(unittest.TestCase):
     def setUp(self):
         self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory(

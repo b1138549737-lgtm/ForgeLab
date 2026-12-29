@@ -146,6 +146,43 @@ class Projects:
                 db.execute('INSERT OR REPLACE INTO preferences VALUES (?,?)',(name,int(value)))
             return bool((db.execute('SELECT value FROM preferences WHERE name=?',(name,)).fetchone() or [0])[0])
 
+    def backup103(self, key, path):
+        # Only copy the three already protected fields. Never export credentials or preferences.
+        with self.lock, closing(self.connect()) as db:
+            row=db.execute("SELECT summary,ui,assets FROM projects WHERE id=?", (key,)).fetchone()
+        if not row or any(not 0<len(blob)<=LIMIT+1048576 for blob in row):
+            raise ValueError("invalid snapshot")
+        with Path(path).open("xb") as stream:
+            stream.write(b"FLBACK01")
+            for blob in row:
+                stream.write(len(blob).to_bytes(4,"big"))
+                stream.write(blob)
+
+    def restore103(self, path):
+        records=[]
+        with Path(path).open("rb") as stream:
+            if stream.read(8)!=b"FLBACK01":
+                raise ValueError("format")
+            for _ in range(3):
+                size=int.from_bytes(stream.read(4),"big")
+                if not 0<size<=LIMIT+1048576:
+                    raise ValueError("size")
+                blob=stream.read(size)
+                if len(blob)!=size:
+                    raise ValueError("incomplete")
+                records.append(blob)
+            if stream.read(1):
+                raise ValueError("extra data")
+        summary,ui,assets=map(decode,records)
+        validate(ui)
+        if not isinstance(assets,dict) or not isinstance(summary.get("title"),str):
+            raise ValueError("invalid project")
+        key=secrets.token_hex(16)
+        with self.lock, closing(self.connect()) as db, db:
+            db.execute("INSERT INTO projects VALUES(?,?,?,?,?,?)",
+                       (key,time.time_ns(),ui["seq"],*records))
+        return key
+
     def listing(self):
         with self.lock,closing(self.connect()) as db:
             rows=[]

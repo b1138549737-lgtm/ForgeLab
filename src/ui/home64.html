@@ -35,7 +35,9 @@ function art(){
 const $=id=>document.getElementById(id),stage=['了解','工程','制板','采购','焊接','烧录','验收']
 const host=parent.studio64
 let projects=[],covers=[],draft101='',busy101=false
-function library(items){
+let libraryError103='',location103=''
+function library(items,error='',location=''){
+ libraryError103=error;location103=location
  projects=items.map((x,id)=>({
  id,key:x.key,step:x.pos,done:Array.from({length:7},(_,k)=>k<x.verified),star:x.star,
  name:escape(x.title.split(' - 立创')[0]),tag:x.hasBoard?'关联板图':x.hasEvidence?'已补件':'原页资料',time:escape(x.date),
@@ -56,7 +58,7 @@ function draw(){
  const p=projects[id]
  $('rail').innerHTML='<div class="brand">'+logo+'<span>ForgeLab</span></div>'+btn('plus','新建复刻','start()','create')+[['home','工作台','home'],['folder','我的项目','all'],['star','已收藏','fav']].map(([a,b,c])=>btn(a,b,"nav('"+c+"')",page===c?'sel':'')).join('')+
  '<hr><div class="cap">最近打开</div>'+projects.slice(0,5).map(p=>'<button class="pin '+(page==='detail'&&id===p.id?'sel':'')+'" onclick="openP('+p.id+')"><i class="dot" style="background:'+p.c+'"></i>'+p.name+'</button>').join('')+
- '<div class="grow"></div>'+btn('help','使用指南','guide()')+btn('set','偏好设置','settings()')+'<div class="profile row"><div class="avatar">FL</div><div><b>本地工作区</b><br><small>0.3.0　·　开发预览</small></div></div>'
+ '<div class="grow"></div>'+btn('folder','备份与恢复','storage103()')+btn('help','使用指南','guide()')+btn('set','偏好设置','settings()')+'<div class="profile row"><div class="avatar">FL</div><div><b>本地工作区</b><br><small>__VERSION103__</small></div></div>'
  $('top').innerHTML='<button class="tool" id="collapse" aria-label="切换侧栏" onclick="toggleRail()">'+I('bars')+'</button><div class="crumb">'+(page==='detail'?'<button onclick="nav(\'home\')">工作台</button>'+I('arrow')+p.name:'<span>个人空间</span>'+I('arrow')+({home:'工作台',all:'我的项目',fav:'已收藏'})[page])+'</div><button class="search tool push" onclick="searchBox()">'+I('search')+'<span>搜索项目</span><kbd>Ctrl K</kbd></button><div class="status"><i class="dot"></i>本地工作区</div>'+icon(document.body.classList.contains('dark')?'sun':'moon','切换明暗主题','theme()')
  mountLook66();$('main').innerHTML='<div class="enter">'+(page==='detail'?detail(p):home())+'</div>'
  if($('url')){
@@ -77,12 +79,16 @@ function theme(){host.setLook66('dark',!host.look.dark);toast(document.body.clas
 function field(n){return '<form class="field" onsubmit="event.preventDefault();analyze(\''+n+'\')">'+I('link')+'<input aria-label="立创开源硬件项目链接" autocomplete="off" id="'+n+'" placeholder="粘贴立创开源硬件项目链接…" required><wa-button variant="brand" type="submit">开始复刻 '+I('right')+'</wa-button></form>'}
 function home(){let h=page==='home'
  return '<div class="row titleBar"><h1>'+(h?'复刻工作台':page==='all'?'我的项目':'已收藏')+'</h1><div class="push"></div>'+(h?'<span class="muted miniHide">'+projects.length+' 个项目　·　进度自动保存</span>':btn('plus','新建复刻','start()','primary'))+'</div>'+
- (h?'<div class="hero">'+art()+'<div class="heroText"><div class="row tick" style="color:#c7fcf2;margin-bottom:10px">'+I('spark')+' AI 复刻向导</div><h2>从一个链接，开始复刻</h2><p>把项目资料、图纸和物料表，整理成一步步的操作指南。</p>'+field('url')+'<div class="heroFoot row">'+btn('play','我的项目','example()')+'<span></span>'+btn('layers','嘉立创 EDA','eda()')+'</div></div></div>':'<div style="margin-top:23px" class="field">'+I('search')+'<input placeholder="按名称或分类筛选" oninput="filter=this.value;cards()"></div>')+
+ (h?'<div class="hero">'+art()+'<div class="heroText"><div class="row tick" style="color:#c7fcf2;margin-bottom:10px">'+I('spark')+' AI 复刻向导</div><h2>从一个链接，开始复刻</h2><p>把项目资料、图纸和物料表，整理成一步步的操作指南。</p>'+field('url')+'<div class="heroFoot row">'+btn('play','试一次错包核对','example()')+'<span></span>'+btn('layers','嘉立创 EDA','eda()')+'</div></div></div>':'<div style="margin-top:23px" class="field">'+I('search')+'<input placeholder="按名称或分类筛选" oninput="filter=this.value;cards()"></div>')+
  '<div class="section row"><h2>'+(h?'继续复刻':'项目列表')+'</h2><div class="push"></div>'+(h?'<button class="tool mini" onclick="nav(\'all\')">全部项目 '+I('arrow')+'</button>':'')+'<div class="control" id="layout"></div></div><div id="cards"></div>'+
- (h?'<div class="row tips"><div class="sicon">'+I('book')+'</div><div><b>第一次做硬件？</b><p>先试着从采购清单里找到一颗元件，再去 PCB 上看看它的位置。</p></div><button class="push" onclick="guide()">跟着操作 '+I('right')+'</button></div>':'')
+ (h?'<div class="row tips"><div class="sicon">'+I('book')+'</div><div><b>第一次做硬件？</b><p>先试着从采购清单里找到一颗元件，再去 PCB 上看看它的位置。</p></div><button class="push" onclick="guide()">查看步骤 '+I('right')+'</button></div>':'')
 }
 function cards(){
  $('layout').innerHTML=['grid','list'].map((n,i)=>'<button title="'+(i?'列表视图':'卡片视图')+'" class="'+(i===layout?'sel':'')+'" onclick="host.setLook66(&quot;list101&quot;,'+Boolean(i)+')" aria-pressed="'+(i===layout)+'" aria-label="'+(i?'列表视图':'卡片视图')+'">'+I(n)+'</button>').join('')
+ if(libraryError103){
+  $('cards').innerHTML='<div class="empty101">项目列表读取失败，原存档未删除。'+btn('folder','重试','host.refresh()')+'</div>'
+  return
+ }
  $('cards').className='cards'+(layout?' list':'')
  $('cards').innerHTML=projects.filter(p=>(page!=='fav'||p.star)&&(p.name+p.tag).toLowerCase().includes(filter.trim().toLowerCase())).map(p=>'<button class="card" style="animation-delay:'+Math.min(p.id,6)*.06+'s" onclick="openP('+p.id+')"><div class="cover" style="background:linear-gradient(135deg,'+p.bg+')">'+(covers[p.id]?'<img loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="作者项目封面" src="'+covers[p.id]+'">':'<strong style="font:700 23px Consolas;color:#263d64">'+p.name.slice(0,12)+'</strong>')+'<b class="tag">'+p.tag+'</b></div><div class="meta"><h3>'+p.name+'</h3><small>'+p.time+'　·　'+(done(p)===7?'已完成自查':'当前步骤 · '+stage[p.step])+'</small><div class="row"><b style="color:var(--muted)">步骤自查</b><span>'+done(p)+' / 7</span></div><div class="track"><i style="background:'+p.c+';width:'+done(p)/7*100+'%"></i></div></div></button>').join('')||(filter.trim()?'<div class="empty101">'+I('folder')+'<div><b>没有匹配的项目</b><span>试试其他关键词，或清空搜索查看原列表。</span></div>'+btn('folder','清空搜索','nav(page)')+'</div>':'<div class="empty101">'+I(page==='fav'?'star':'folder')+'<div><b>'+(page==='fav'?'还没有收藏的项目':'还没有复刻记录')+'</b><span>'+(page==='fav'?'在向导里点「收藏项目」，以后从这里快速打开。':'第一次进入向导后，进度就会自动保存在这台电脑上。')+'</span></div>'+(page==='fav'?btn('folder','我的项目',"nav(\'all\')"):btn('plus','粘贴链接',page==='home'?'$(\'url\').focus()':'start()'))+'</div>')
 }
@@ -115,7 +121,7 @@ function analyze(v){
  if(busy101)return
  const input=$(v),url=projectUrl101(input.value)
  if(!url){
-  input.setCustomValidity('请粘贴立创开源硬件平台的单个项目链接，例如 https://oshwhub.com/作者/项目')
+  input.setCustomValidity('请粘贴立创开源硬件平台的单个项目链接，例如 https://oshwhub.com/kakaka/3Plus')
   input.oninput=()=>input.setCustomValidity('')
   input.reportValidity()
   return
@@ -141,8 +147,29 @@ function retry(url,msg){
 }
 function settings(){host.tool('config')}
 function eda(){host.tool('edaEntry')}
-function example(){nav('all')}
-function guide(){modal('第一次复刻','<p>粘贴作者链接，检查原页摘录后选择本机预习。切换工程时请核对主板版本。</p><p>在「工程核对」导入 EDA 资料，进入采购或焊接后点击器件查看位置。预习不会代替你的验收。</p>'+btn('plus','粘贴项目链接','start()','primary'))}
+function storage103(){
+ const items=projects.map((p,i)=>btn('folder',p.name,'transfer103('+i+')','op')).join('')
+ modal('备份与恢复','<p>当前存档位置</p><p style="overflow-wrap:anywhere">'+escape(location103||'暂不可用')+'</p><p>仅限同一台电脑、同一 Windows 用户。备份包含项目资料和进度，不含服务密钥、全局偏好或外部文件。请勿公开分享。</p>'+btn('folder','恢复为新项目','transfer103()','primary')+(items?'<h3>选择要备份的项目</h3><div style="max-height:30vh;overflow:auto">'+items+'</div>':''))
+}
+async function transfer103(i){
+ const key=i==null?null:projects[i]?.key
+ if(i!=null&&!key)return
+ const msg=await host.archive103(key)
+ if(msg){closeD();host.refresh();toast(msg)}
+}
+async function example(rev='A'){
+ modal('错包核对 · 离线练习','<p id="demo103">正在核对模拟板 B 和程序包 '+rev+'…</p>')
+ const node=$('demo103')
+ try{
+  const r=await host.practice103(rev)
+  if(!node.isConnected)return
+  const pass=r.status==='SCOPED_MATCH'
+  if(r.file!=='MATCH'||(!pass&&r.status!=='SIGNAL_CONFLICT'))throw Error()
+  const lines=r.lines.map(x=>'<p><b>'+escape(x.signal)+'</b>　板图 GPIO '+Number(x.diagram_gpio)+'　程序 GPIO '+Number(x.firmware_gpio)+'　'+(x.status==='MATCH'?'一致':'不一致')+'</p>').join('')
+  modal('板 B × 程序包 '+rev+' · 模拟练习','<p>文件与清单相符。'+(pass?'两条信号与板图一致。':'程序包完整，但接线不匹配。')+'</p>'+lines+'<p>只核对 SDA 和 SCL，未连接设备，不代表整板已验证。</p>'+btn('play',pass?'再试错包':'换用程序包 B 复查',pass?'example()':'example(&quot;B&quot;)','primary'))
+ }catch{node.textContent='未完成样例核对，请检查安装文件是否完整。'}
+}
+function guide(){modal('第一次复刻','<p>粘贴作者链接，检查原页摘录后选择本机预习。切换工程时请核对主板版本。</p><p>在「工程核对」导入 EDA 资料，进入采购或焊接后点击器件查看位置。预习不会代替你的验收。</p><p>示例 <button class="tool" onclick="closeD();nav(&quot;home&quot;);$(&quot;url&quot;).value=this.textContent">https://oshwhub.com/kakaka/3Plus</button></p>'+btn('plus','粘贴项目链接','start()','primary'))}
 function searchBox(){modal('搜索项目','<br><div class="field">'+I('search')+'<input id="query" autocomplete="off" placeholder="搜索名称、芯片或分类"></div><div id="found"></div>')
  const q=$('query');q.oninput=()=>{$('found').innerHTML=projects.filter(p=>(p.name+p.tag).toLowerCase().includes(q.value.trim().toLowerCase())).map(p=>btn('chip',p.name.replaceAll("'",'&#39;'),'closeD();openP('+p.id+')','op',I('arrow'))).join('')||'<p>没有匹配项目</p>'};q.onkeydown=e=>{if(e.key==='Enter')$('found').querySelector('button')?.click()};q.oninput();q.focus()}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();closeD();searchBox()}})
