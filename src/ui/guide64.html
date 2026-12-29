@@ -113,7 +113,8 @@ function rail(){
  root.classList.toggle('mini',mini)
  const prompt=mini?'展开步骤':'收起步骤'
  const star=m.star?'取消收藏':'收藏项目'
- root.innerHTML=(!mini&&m.cover?'<img alt="" src="'+esc(m.cover)+'">':'')+
+ if(window.views107)views107.guide({m,mini,titles,icons,fold,next:i=>host.next(i),favorite:()=>host.favorite()})
+ else root.innerHTML=(!mini&&m.cover?'<img alt="" src="'+esc(m.cover)+'">':'')+
  '<button id="fold101" onclick="fold()" aria-label="'+prompt+'" aria-expanded="'+!mini+'" title="'+prompt+'">'+(mini?'☰':'复刻进度 <i class=grow></i> ‹')+'</button>'+
  (mini?'':'<div class=progress id=prog>已确认　'+n+' / 7<div class=bar aria-hidden=true>'+titles.map((_,j)=>'<i class="'+(j<n?'past':j===k?'now':'')+'"></i>').join('')+'</div></div>')+
  titles.map((s,i)=>{

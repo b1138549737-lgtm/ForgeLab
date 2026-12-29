@@ -56,7 +56,8 @@ function draw(){
  const previous=$('url'),focused=previous&&document.activeElement===previous
  if(previous)draft101=previous.value
  const p=projects[id]
- $('rail').innerHTML='<div class="brand">'+logo+'<span>ForgeLab</span></div>'+btn('plus','新建复刻','start()','create')+[['home','工作台','home'],['folder','我的项目','all'],['star','已收藏','fav']].map(([a,b,c])=>btn(a,b,"nav('"+c+"')",page===c?'sel':'')).join('')+
+ if(window.views107)views107.home({page,id,projects,version:'__VERSION103__',nav,start,openP,storage103,guide,settings})
+ else $('rail').innerHTML='<div class="brand">'+logo+'<span>ForgeLab</span></div>'+btn('plus','新建复刻','start()','create')+[['home','工作台','home'],['folder','我的项目','all'],['star','已收藏','fav']].map(([a,b,c])=>btn(a,b,"nav('"+c+"')",page===c?'sel':'')).join('')+
  '<hr><div class="cap">最近打开</div>'+projects.slice(0,5).map(p=>'<button class="pin '+(page==='detail'&&id===p.id?'sel':'')+'" onclick="openP('+p.id+')"><i class="dot" style="background:'+p.c+'"></i>'+p.name+'</button>').join('')+
  '<div class="grow"></div>'+btn('folder','备份与恢复','storage103()')+btn('help','使用指南','guide()')+btn('set','偏好设置','settings()')+'<div class="profile row"><div class="avatar">FL</div><div><b>本地工作区</b><br><small>__VERSION103__</small></div></div>'
  $('top').innerHTML='<button class="tool" id="collapse" aria-label="切换侧栏" onclick="toggleRail()">'+I('bars')+'</button><div class="crumb">'+(page==='detail'?'<button onclick="nav(\'home\')">工作台</button>'+I('arrow')+p.name:'<span>个人空间</span>'+I('arrow')+({home:'工作台',all:'我的项目',fav:'已收藏'})[page])+'</div><button class="search tool push" onclick="searchBox()">'+I('search')+'<span>搜索项目</span><kbd>Ctrl K</kbd></button><div class="status"><i class="dot"></i>本地工作区</div>'+icon(document.body.classList.contains('dark')?'sun':'moon','切换明暗主题','theme()')
@@ -84,6 +85,11 @@ function home(){let h=page==='home'
  (h?'<div class="row tips"><div class="sicon">'+I('book')+'</div><div><b>第一次做硬件？</b><p>先试着从采购清单里找到一颗元件，再去 PCB 上看看它的位置。</p></div><button class="push" onclick="guide()">查看步骤 '+I('right')+'</button></div>':'')
 }
 function cards(){
+ if(window.views107){
+   $('cards').className='cards'+(layout?' list':'')
+   return views107.cards({page,id,projects,nav,start,openP,layout,filter,covers,stage,libraryError103,
+     refresh:()=>host.refresh(),setLayout:v=>host.setLook66('list101',v)})
+ }
  $('layout').innerHTML=['grid','list'].map((n,i)=>'<button title="'+(i?'列表视图':'卡片视图')+'" class="'+(i===layout?'sel':'')+'" onclick="host.setLook66(&quot;list101&quot;,'+Boolean(i)+')" aria-pressed="'+(i===layout)+'" aria-label="'+(i?'列表视图':'卡片视图')+'">'+I(n)+'</button>').join('')
  if(libraryError103){
   $('cards').innerHTML='<div class="empty101">项目列表读取失败，原存档未删除。'+btn('folder','重试','host.refresh()')+'</div>'

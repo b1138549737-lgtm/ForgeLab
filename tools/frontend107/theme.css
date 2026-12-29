@@ -1,0 +1,25 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./button.tsx";
+@source "./main.tsx";
+@theme inline {
+  --color-primary: var(--blue);
+  --color-primary-foreground: white;
+  --color-ring: var(--blue);
+  --color-accent: var(--tint);
+  --color-accent-foreground: var(--ink);
+}
+#rail [data-slot=button] { justify-content:flex-start; min-width:0; }
+#rail.mini [data-slot=button], #rail.compact [data-slot=button] { justify-content:center }
+#rail [aria-current=page] { box-shadow:inset 3px 0 var(--blue); }
+#rail [data-slot=button]:focus-visible,#cards button:focus-visible,#layout button:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+#cards button.card[data-slot] {display:block;height:auto;white-space:normal;padding:0;overflow:hidden}
+#cards.list button.card[data-slot] {display:flex;align-items:center}
+#cards .meta {text-align:left;min-width:0;flex:1}
+#cards .cover strong {font:700 23px Consolas;color:#263d64}
+#cards .cover img {width:100%;height:100%;object-fit:cover}
+#cards .meta b {color:var(--muted)}
+#cards button.card[data-slot]:hover {box-shadow:0 5px 18px #192d5715}
+#rail .pin[data-slot] span {text-overflow:ellipsis;overflow:hidden}
+@media(prefers-reduced-motion:reduce){[data-slot=button]{transition:none!important;animation:none!important}}

@@ -26,6 +26,12 @@ def merge(base,result):
 
 
 class Bridge:
+    def frontend107(self):
+        if os.environ.get('FORGELAB_CLASSIC_UI')=='1':
+            return None
+        base=Path(__file__).parent
+        return {ext:(base/f'frontend107.{ext}').read_text('utf8') for ext in ('js','css')}
+
     def __init__(self):
         from src.agent_lab.esp_station import Station
         from src.agent_lab.build96 import Build

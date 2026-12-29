@@ -97,7 +97,22 @@
      }
    }else if(data.groups&&guided)child.paint(status())
  }
- function loaded(w,kind){if(kind===screen){child=w;child.applyLook66?.(look);child.document.body.classList.toggle('integrated65',integrated);refresh()}}
+ let assets107
+ async function mount107(w,token){
+   if(!api.frontend107)return
+   try{
+     assets107??=api.frontend107()
+     const bundle=await Promise.race([assets107,new Promise(resolve=>setTimeout(resolve,2200))])
+     if(!bundle||token!==request101||child!==w)return
+     const doc=w.document,script=doc.createElement('script'),style=doc.createElement('style')
+     script.textContent=bundle.js
+     doc.head.append(script)
+     if(!w.views107)return
+     style.textContent=bundle.css
+     doc.head.append(style)
+   }catch{assets107=null}
+ }
+ function loaded(w,kind){if(kind===screen){child=w;child.applyLook66?.(look);child.document.body.classList.toggle('integrated65',integrated);mount107(w,request101).then(()=>{if(w===child)refresh()})}}
  async function navigate(){
    if(active||switching||spaceLoading||espRunning||monActive){child?.toast('请等待当前操作完成并停止串口监视');return}
    if($('qa').open)$('qa').close()
