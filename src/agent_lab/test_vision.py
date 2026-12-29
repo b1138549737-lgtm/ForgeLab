@@ -46,7 +46,10 @@ class JourneyChecks(unittest.TestCase):
     def test_late_ids(self):
         urls=['https://image.easyeda.com/oshwhub/pullImage/'+format(i,'032x')+'.jpg' for i in range(30)]
         with patch('src.agent_lab.resources.get',return_value=b'bytes'),patch.object(v,'shrink',return_value='img'):
-            self.assertEqual(list(v.prepare(urls)),['I1','I2','I3','I28','I29','I30'])
+            self.assertEqual(list(v.prepare(urls)),['I1','I2','I3','I4','I27','I28','I29','I30'])
+            selected=v.prepare(urls,[urls[14],urls[14]])
+            self.assertEqual(len(selected),8)
+            self.assertEqual(next(iter(selected)),'I15')
             self.assertFalse(v.prepare([urls[0]+'?token=1',urls[0].replace('pullImage','avatars')]))
 
     def test_repair(self):

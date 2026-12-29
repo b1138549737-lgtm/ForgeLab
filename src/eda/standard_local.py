@@ -30,6 +30,7 @@ def pcb(data):
 
 
 def standard_rows(data):
+    from .parts101 import mount_note
     if not data.startswith((b'\xff\xfe',b'\xfe\xff')):return None
     reader=csv.DictReader(io.StringIO(data.decode('utf16')),delimiter='\t')
     fields=reader.fieldnames or []
@@ -40,7 +41,7 @@ def standard_rows(data):
         if len(result)>=300 or None in row or any(x is None or len(x)>2000 for x in row.values()):raise ValueError('row')
         result.append(dict(model=row['Manufacturer Part'].strip(),name=row['Name'].strip(),
                            qty=row['Quantity'].strip(),ref=row['Designator'],package=row['Footprint'].strip(),
-                           code=row['Supplier Part'].strip(),note=row.get('Remark',''),standard=True))
+                           code=row['Supplier Part'].strip(),note=row.get('Remark',''),status=mount_note(row),standard=True))
     return result
 
 
@@ -59,8 +60,8 @@ def parse(name,data):
         if not all(re.fullmatch('[A-Z][A-Z0-9_.-]{0,39}[0-9]',r) for r in refs) or seen.intersection(refs) or len(refs)!=len(set(refs)) or str(len(refs))!=str(item['qty']) or any(re.search(r'\d-\d',r) for r in refs):
             raise ValueError('refs')
         seen.update(refs)
-        complete=bool(item.get('standard') and item.get('model') and item.get('package') and re.fullmatch('C[0-9]+',item.get('code','')) and not item.get('note'))
-        lines.append(dict(complete=complete,code=item.get('code',''),name=item.get('model') or item.get('name') or item.get('spec') or '待核型号',
+        complete=bool(item.get('standard') and item.get('model') and item.get('package') and re.fullmatch('C[0-9]+',item.get('code','')) and not item.get('note') and not item.get('status'))
+        lines.append(dict(complete=complete,code=item.get('code',''),model=item.get('model',''),status=item.get('status',''),name=item.get('model') or item.get('name') or item.get('spec') or '待核型号',
                           detail=' · '.join(str(item[k]) for k in ('spec','package','code','note','status') if item.get(k)),
                           refs=','.join(refs),qty=len(refs)))
     return dict(name=name,digest=hashlib.sha256(data).hexdigest(),lines=lines,

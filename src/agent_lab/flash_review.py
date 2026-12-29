@@ -2,6 +2,8 @@
 import json,re
 from pathlib import PurePosixPath
 
+ESP_CHIPS={5:'ESP32-C3',9:'ESP32-S3'}
+
 def inspect(ext,b):
     meta={}
     if ext=='.uf2' and len(b)%512==0 and b and all(
@@ -11,8 +13,9 @@ def inspect(ext,b):
         and int.from_bytes(b[i+24:i+28],'little')==len(b)//512 for i in range(0,len(b),512)):
         meta['chip']='RP2040'
     if ext=='.bin' and len(b)>32:
-        if b[0]==233 and 1<=b[1]<=16 and b[12:14]==b'\x05\0':
-            meta['chip']='ESP32-C3'
+        if b[0]==233 and 1<=b[1]<=16:
+            chip=ESP_CHIPS.get(int.from_bytes(b[12:14],'little'))
+            if chip:meta['chip']=chip
         if b[:2]==b'\xaaP':
             meta['apps']=[int.from_bytes(b[i+4:i+8],'little') for i in range(0,min(3072,len(b)-31),32) if b[i:i+3]==b'\xaaP\0']
     return meta

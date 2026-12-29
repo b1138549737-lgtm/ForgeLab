@@ -41,6 +41,7 @@ def pad(item):
 
 
 def snapshot66(board):
+    from .parts101 import identity, mount_note
     name = plain(board['name'], 70)
     ensure(name and len(board['layers']) <= 5 and 0 < len(board['points']) <= 800)
     layers = {}
@@ -66,11 +67,13 @@ def snapshot66(board):
         label = ' '.join(plain(line.get(k, '')) for k in ('model', 'spec', 'pkg', 'code')).strip()
         qty = line['qty']
         ensure(type(qty) is int and 0 < qty <= 10000)
-        valid = qty == len(refs) and bool(label)
-        status = '快照表列，待核选配' if valid else '型号或数量待核'
+        info = identity(plain(line.get('model', '')), label=label,
+                        note=mount_note(line), status=plain(line.get('status', '')))
+        valid = qty == len(refs) and bool(label) and not info['hold101']
+        status = info['reason101'] or ('快照表列，待核选配' if valid else '型号或数量待核')
         if not valid:
             issues.append(f'第{index}组型号或数量待核')
-        groups.append(dict(group=index, label=label, refs=refs, qty=qty, status=status, valid=valid))
+        groups.append(dict(group=index, label=label, refs=refs, qty=qty, status=status, valid=valid, **info))
         lines.append(f'BOM 第{index}组 · {label} · 表列 {qty} · {status} · {",".join(refs)}')
     if set(pads) - seen:
         issues.append('不在快照 BOM 的位号 ' + '、'.join(sorted(set(pads) - seen)))

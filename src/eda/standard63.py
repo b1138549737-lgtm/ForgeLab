@@ -71,7 +71,8 @@ def combine(files, *, allow_single=False):
         if not parts.keys() & {r for row in rows for r in row["refs"].split(",")}:
             raise ValueError
         result = link(dict(pcb="标准版 PCB · 仅焊盘层", parts=parts),
-                      [dict(name=r["name"], package=r["detail"], ref=r["refs"], qty=r["qty"]) for r in rows])
+                      [dict(name=r["name"], model=r["model"], package=r["detail"], status=r["status"],
+                            ref=r["refs"], qty=r["qty"]) for r in rows])
         flat = [p for group in pads.values() for p in group]
         x, y = [p[2] for p in flat], [p[3] for p in flat]
         border = f"M{min(x)-10} {min(y)-10}H{max(x)+10}V{max(y)+10}H{min(x)-10}Z"

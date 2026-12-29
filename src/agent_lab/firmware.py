@@ -42,19 +42,68 @@ def check(ext,b):
             except ValueError:pass
     return '格式异常'
 
+def _platform_targets(text,item):
+    """Identify literal targets in build environments without running the project."""
+    import configparser
+    cfg=configparser.ConfigParser(interpolation=None, delimiters=('=',),
+                                  inline_comment_prefixes=('#',';'), strict=True)
+    try:
+        cfg.read_string(text)
+    except configparser.Error:
+        item['partialTarget101']=True
+        return
+    sections=[s for s in cfg.sections() if s.casefold().startswith('env:')]
+    valid=[s for s in sections if re.fullmatch(r'env:[\w.-]{1,60}',s,re.I)]
+    item['env95']=[s[4:] for s in valid[:12]]
+    # Only [env] defaults apply to all environments. Custom [library] or
+    # [examples] sections may document an entirely different chip.
+    fields=('board','board_build.mcu')
+    defaults=cfg['env'] if 'env' in cfg else {}
+    partial=bool(cfg.defaults() or not valid or len(valid)!=len(sections)
+                 or len(valid)>12 or cfg.has_option('platformio','extra_configs'))
+    targets=[]
+    for section in valid[:12]:
+        group=cfg[section]
+        if group.get('extends') or defaults.get('extends'):
+            partial=True
+        literal=False
+        for field in fields:
+            value=group.get(field,defaults.get(field))
+            if value is None:continue
+            if not re.fullmatch(r'[a-zA-Z0-9_.-]{2,64}',value):
+                partial=True
+                continue
+            literal=True
+            if value not in targets:targets.append(value)
+        if not literal:partial=True
+    if targets:item['targets101']=targets[:16]
+    if partial or len(targets)>16:item['partialTarget101']=True
+
+
 def environment95(entries, blobs):
     for item in entries:
         name=item.get('name','')
         if not isinstance(name,str) or PurePosixPath(name).name.lower()!='platformio.ini':
             continue
+        # A changed archive must never inherit targets from an earlier scan.
+        for key in ('env95', 'targets101', 'paired101', 'partialTarget101'):
+            item.pop(key, None)
         try:
             blob=blobs[item['package']]
-            with _archive(blob) as z:
-                if z.getinfo(name).file_size>65536:continue
-                data=z.read(name)
+            if item['package']==name and name.lower()=='platformio.ini':
+                data=blob
+            else:
+                with _archive(blob) as z:
+                    if z.getinfo(name).file_size>65536:continue
+                    data=z.read(name)
+            if len(data)>65536:continue
             if hashlib.sha256(data).hexdigest()!=item.get('sha'):continue
-            item['env95']=list(dict.fromkeys(re.findall(
-                r'(?im)^[ \t]*\[env:([\w.-]{1,60})\][ \t]*(?:[;#].*)?\r?$',data.decode('utf-8-sig'))))[:12]
+            _platform_targets(data.decode('utf-8-sig'),item)
+            main = (PurePosixPath(name).parent / 'src' / 'main.cpp').as_posix()
+            if item['package']!=name and sum(
+                    row.get('package')==item['package'] and row.get('name')==main
+                    for row in entries)==1:
+                item['paired101'] = True
         except (ValueError,KeyError,OSError,RuntimeError,UnicodeError,BadZipFile):
             continue
 
