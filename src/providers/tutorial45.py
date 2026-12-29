@@ -68,6 +68,8 @@ def focus80(extra):
     group,part=groups[0],parts[0]
     if source.get('issues') or source.get('design60') or part.get('issue') not in (None,'','快照不含原理图核对'):
         return
+    if group.get('hold101') or group.get('reason101'):
+        return
     if not group.get('group') or part.get('side') not in ('顶面','底面'):
         return
     return dict(board=str(source['board66'])[:72],ref=ref,side=part['side'],group=group['group'])
