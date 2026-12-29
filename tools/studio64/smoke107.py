@@ -10,6 +10,9 @@ from playwright.sync_api import sync_playwright
 form='LIB~0~0~package{q}QFN{q}Manufacturer Part{q}ESP32-C3{q}Supplier Part{q}C12345{q}#@$TEXT~P~~~~~~~~~U1#@$PAD~RECT~20~20~2~3~1~N~1~0~~90#@$PAD~RECT~27~20~2~3~1~N~2~0~~90'.format(q=chr(96))
 ev=combine([('main.json',json.dumps(dict(head={'docType':'3'},shape=[form])).encode())],allow_single=True)
 ev.update(board66="主板 V1",origin66="standard")
+classic='--classic' in sys.argv
+os.environ['FORGELAB_CLASSIC_UI']='1' if classic else '0'
+slot='' if classic else '[data-slot=button]'
 page_source=desktop_page()
 print('bytes',len(page_source.encode('utf8')),len(page_source.encode('utf-16-le')))
 item=dict(key="demo",title="开源旋钮键盘 · 离线样例",pos=3,verified=3,date="12 月 29 日",hasEvidence=True)
@@ -37,7 +40,8 @@ with sync_playwright() as pw:
  }""",dict(item=item,data=state,ui=ui,bundle=object.__new__(Bridge).frontend107()))
  f=p.frame_locator('#studio64')
  try:
-  f.locator('#rail [data-slot=button]').first.wait_for()
+  f.locator('#rail button'+slot).first.wait_for()
+  assert bool(f.locator('#rail [data-slot=button]').count()) != classic
   f.get_by_text("还没有复刻记录",exact=True).wait_for()
   f.get_by_role('button',name='使用指南').click()
   p.keyboard.press('Escape')
@@ -54,9 +58,16 @@ with sync_playwright() as pw:
   assert '没有匹配' in f.locator('#cards').inner_text()
   search.fill('')
   f.get_by_role('button',name='列表视图').click()
-  f.locator('#cards.list .card[data-slot]').click()
+  f.locator('#cards.list .card'+slot).click()
+  f.locator('#step101-3'+slot).focus()
+  p.keyboard.press('ArrowDown')
+  f.locator('#step101-4:focus').wait_for()
+  f.locator('#fold101').click()
+  f.locator('#fold101[aria-expanded=false]').wait_for()
+  f.locator('#fold101').click()
+  f.locator('#fold101[aria-expanded=true]').wait_for()
   for step in range(7):
-   button=f.locator('#step101-'+str(step)+'[data-slot]')
+   button=f.locator('#step101-'+str(step)+slot)
    button.click()
    f.locator('#step101-'+str(step)+'[aria-current=step]').wait_for()
   f.locator('#step101-3').click()
@@ -67,5 +78,5 @@ with sync_playwright() as pw:
   p.evaluate('async()=>{await studio64.home()}')
   f.locator('#url').wait_for()
   assert not errors,errors
-  note('PASS 107')
+  note('PASS 107','classic' if classic else 'React')
  finally:b.close()

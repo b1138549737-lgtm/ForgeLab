@@ -26,7 +26,7 @@
 
 双击安装包，确认后从开始菜单打开 ForgeLab 0.3.0 Preview 97。免安装版请完整解压，再运行 ForgeLab.exe。两种方式都需要 WebView2，无需另装 Python。此预览版未签名，请核对下载来源及 SHA-256。在线 AI 需自行配置密钥，专业版读板需要嘉立创 EDA 与 CLI。下文的源码启动说明供开发者使用。
 
-**源码进展**　[当前源码版本](VERSION) · [预览构建号](PREVIEW) · [备份恢复、离线练习和回归记录](docs/Studio103.md)。[Studio 101 的三项目实测与已知限制](docs/Studio101.md) 记录了多板合购、切板续做、同名程序复核与 AI 纠错。上方公开安装包仍为 Preview 97。
+**源码进展**　[Preview 107 改造范围、验收和经典界面入口](docs/Studio107.md) · [当前源码版本](VERSION) · [预览构建号](PREVIEW) · [备份恢复、离线练习和回归记录](docs/Studio103.md)。[Studio 101 的三项目实测与已知限制](docs/Studio101.md) 记录了多板合购、切板续做、同名程序复核与 AI 纠错。上方公开安装包仍为 Preview 97。
 
 ## 从链接到焊盘
 
