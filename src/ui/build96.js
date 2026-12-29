@@ -6,7 +6,7 @@ async function build96(op='status'){
  const valid=()=>ticket===request96&&el.isConnected&&m.id===id&&m.pos===5
  if(op==='help'&&!confirm('只将以下错误摘要发给 DeepSeek 官方，不发送源码和路径。\n'+el.dataset.brief))return
  const call=verb=>host.build96(id,el.dataset.pack,verb)
- if(op!=='status')el.innerHTML='<strong>'+({help:'正在请 AI 排查…',save:'请选择保存位置…',cancel:'正在停止…'}[op]||'正在准备编译…')+'</strong>'
+ if(op!=='status')renderGuide108(el,'<strong>'+({help:'正在请 AI 排查…',save:'请选择保存位置…',cancel:'正在停止…'}[op]||'正在准备编译…')+'</strong>')
  try{
   let state=await call(op)
   if(!valid())return
@@ -38,13 +38,13 @@ async function build96(op='status'){
    return
   }
   el.dataset.phase=s.phase
-  el.innerHTML='<small>'+esc(caption)+'</small><strong>'+esc(s.phase||'检查')+'　'+(done?Math.ceil(s.size/1024)+' KiB':'')+'</strong>'+
+  renderGuide108(el,'<small>'+esc(caption)+'</small><strong>'+esc(s.phase||'检查')+'　'+(done?Math.ceil(s.size/1024)+' KiB':'')+'</strong>'+
     (s.busy?'<progress aria-label="构建中"></progress>':'')+'<div class="progress96">'+esc(message||'请重试')+'</div>'+
     (ready||s.fix||s.compat?'<details><summary>兼容配置改了什么</summary><small>'+fix+'</small>'+(ready?button('start','按作者配置尝试'):'')+'</details>':'')+
     (advice?'<div class="answer96">DeepSeek 建议 · '+esc(advice)+'</div>':'')+
     (margin!==null&&margin<65536?'<strong style="color:#96500b;font-size:14px">应用分区只剩 '+margin.toLocaleString('en-US')+' 字节，修改代码后需重新检查大小。</strong>':'')+
     (done?'<small>已打包 LittleFS 屏幕资源。此工程是双应用分区，暂不能交给单分区助手写入。请按作者说明核对下载方式，不要只写 firmware.bin。</small>':'')+
-    '<div class="row66">'+actions+'</div>'
+    '<div class="row66">'+actions+'</div>')
   if(s.busy)setTimeout(()=>{if(valid())build96()},650)
  }catch{if(valid())el.textContent='检查中断，请切回本步重试。'}
 }

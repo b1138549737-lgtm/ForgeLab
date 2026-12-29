@@ -3158,7 +3158,7 @@ function steps39(){
     const data = Array.isArray(items) ? items : [];
     const box = document.createElement('div');
     box.className = 't40';
-    const input = document.createElement('input');
+    const input = (window.control108?.('input')||document.createElement('input'));
     input.className = 't40-in';
     input.type = 'search';
     input.placeholder = '搜索名称 / 编号 / 封装 / 位号';

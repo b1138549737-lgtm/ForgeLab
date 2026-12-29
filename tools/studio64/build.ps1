@@ -25,7 +25,7 @@ if ($guideArgs.Count) {
         if ($inputImage.Hash -ne $stagedImage.Hash) {throw "Bundled help image mismatch"}
     }
 }
-foreach($item in @("frontend107.js","frontend107.css","workshop.html","local85.html","guide64.html","home64.html","workflow101.js","ledger61.js","stages66.js","walk88.js","project_space.js","components64.js","theme66.css")){
+foreach($item in @("bootstrap108.js","chat108.css","frontend107.js","frontend107.css","workshop.html","local85.html","guide64.html","home64.html","workflow101.js","ledger61.js","stages66.js","walk88.js","project_space.js","components64.js","theme66.css")){
     $source=(Get-FileHash -LiteralPath "src/ui/$item" -Algorithm SHA256).Hash
     $packed=(Get-FileHash -LiteralPath "dist/Studio${preview}/ForgeLab/_internal/src/ui/$item" -Algorithm SHA256).Hash
     if($source -ne $packed){throw "Bundled UI mismatch: $item"}

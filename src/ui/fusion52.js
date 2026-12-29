@@ -115,7 +115,7 @@ window.map52=function(root,project,ctx={}){
 
 window.mount52=function(host){
  if(![1,3,4,5,6].includes(pos))return
- const id=liveId,owner=cart,section=document.createElement('section'),btn=document.createElement('button'),note=document.createElement('small'),root=document.createElement('div')
+ const id=liveId,owner=cart,section=document.createElement('section'),btn=(window.control108?.('button')||document.createElement('button')),note=document.createElement('small'),root=document.createElement('div')
  section.append(btn,note,root);host.prepend(section)
  const draw=()=>{
    const pack=owner.fusion52
@@ -128,7 +128,7 @@ window.mount52=function(host){
    const story=cart.story49
    const series=story?.series51?.tag===story?.tag?story?.series51?.cards:[]
    if(!series?.length||!pack.boards.some(b=>b.passBoard))return
-   const ask=document.createElement('button')
+   const ask=(window.control108?.('button')||document.createElement('button'))
    ask.textContent='预览本版联合复核 · DeepSeek 官方'
    const valid=()=>owner===cart&&id===liveId&&section.isConnected&&owner.fusion52===pack
    ask.onclick=async()=>{
@@ -139,10 +139,10 @@ window.mount52=function(host){
        const r=await run('')
        if(!valid()||index!==(pack.selected||0))return
        if(!r.preview){note.textContent=r.error;return}
-       const d=document.createElement('dialog'),text=document.createElement('textarea')
+       const d=document.createElement('dialog'),text=(window.control108?.('textarea')||document.createElement('textarea'))
        d.className='preview51';text.style.cssText='width:100%;height:46vh'
        text.readOnly=true;text.value=r.preview
-       const cancel=document.createElement('button'),ok=document.createElement('button')
+       const cancel=(window.control108?.('button')||document.createElement('button')),ok=(window.control108?.('button')||document.createElement('button'))
        cancel.textContent='取消';ok.textContent='确认发送'
        cancel.onclick=()=>d.close();ok.onclick=()=>d.close('yes')
        d.append('按量计费，仅发送以下工程摘要、视频观察和原作说明。',text,cancel,ok)

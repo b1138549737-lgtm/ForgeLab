@@ -35,7 +35,9 @@ function photo74(s){
  if(!form)return
  const line=document.createElement('div')
  line.className='photo74'
- line.innerHTML='<label>＋ 读表照片<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><img hidden alt="待发送照片"><button type="button" hidden>发送此图给 DeepSeek</button><small role="status"></small>'
+ const html108='<label>＋ 读表照片<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><img hidden alt="待发送照片"><button type="button" hidden>发送此图给 DeepSeek</button><small role="status"></small>'
+ if(globalThis.guide108)guide108.renderHtml(line,html108)
+ else line.innerHTML=html108
  form.after(line)
  const reveal=()=>requestAnimationFrame(()=>{
    if(line.isConnected)line.scrollIntoView({block:'nearest'})
@@ -68,7 +70,7 @@ function photo74(s){
    if(!current(id))return
    msg.textContent=r.error||'候选 '+r.candidate+' · 请核对单位与小数点'
    if(r.candidate&&read73(r.candidate)!==null){
-    const use=document.createElement('button')
+    const use=(window.control108?.('button')||document.createElement('button'))
     use.textContent='填入，待确认';use.type='button'
     use.onclick=()=>{
      if(!current(id))return

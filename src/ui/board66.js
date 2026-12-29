@@ -105,7 +105,9 @@ function dock(on,byHand=true,preserve=false){
  if(byHand&&innerWidth<=1100)$('dock').querySelector('[aria-label="收起板图"]').focus()
  $('bname').textContent=m.materials[0]?.name||m.name
  $('bname').title=m.name
- $('faces').innerHTML=btn('正面','face(1)',layer===1?'on':'')+btn('背面','face(2)',layer===2?'on':'')+
+ if(window.guide108)guide108.faces({layer,refs:b.points.map(p=>p.ref),silk,copper,face,search:fromSearch66,
+   setSilk:v=>{silk=v;draw(false)},setCopper:v=>{copper=v;draw(false)}})
+ else $('faces').innerHTML=btn('正面','face(1)',layer===1?'on':'')+btn('背面','face(2)',layer===2?'on':'')+
  '<input id="ref66" list="refs66" placeholder="输入位号" maxlength=40 aria-label="搜索当前板位号" onkeydown="if(event.key===&quot;Enter&quot;)fromSearch66()">'+
  '<datalist id="refs66">'+b.points.map(p=>'<option value="'+esc(p.ref)+'">').join('')+'</datalist>'+btn('查找','fromSearch66()')+
  '<wa-switch size=small '+(silk?'checked':'')+' onchange="silk=this.checked;draw(false)">丝印</wa-switch> <wa-switch size=small '+(copper?'checked':'')+' onchange="copper=this.checked;draw(false)">铜层</wa-switch>'
@@ -115,7 +117,7 @@ function dock(on,byHand=true,preserve=false){
  $('info').textContent=group87?[part.ref,part.side,group87.label,'BOM 第 '+group87.group+' 组 · 每板 '+group87.qty+' 件'].filter(Boolean).join(' · '):(part?[part.label?.startsWith(part.ref+' · ')?'':part.ref,part.label?.includes(part.side)?'':part.side,part.label||part.bom,part.issue].filter(Boolean).join(' · '):'点击焊盘或输入位号 · 滚轮缩放 · 拖动平移')+(b.warning?'　'+b.warning:'')
  if(part&&!side66(part))$('info').textContent=part.ref+' · 仅定位焊盘，安装方向待核。请对照作者装配图。'
  $('answer66').hidden=!infoAI66
- if(infoAI66)$('answer66').innerHTML='<b>复刻助手 · '+esc(part.ref)+'</b> '+esc(infoAI66)+btn('返回对话','host.ask()')
+ if(infoAI66)renderGuide108($('answer66'),'<b>复刻助手 · '+esc(part.ref)+'</b> '+esc(infoAI66)+btn('返回对话','host.ask()'))
  draw(!preserve);boardDrawn66=m.name
  if(batch104){$('info').textContent=groupText104();$('stamp66').textContent='本面 '+batch104.size+' 处'}
 }
@@ -165,10 +167,10 @@ async function open3D66(sketch=false){
    box.replaceChildren()
    const labels=['裸板','低矮器件','芯片','接口与其余器件']
    const s=$('steps66')
-   s.innerHTML='<div class="row66">'+labels.map((name,i)=>btn(name,'phase66('+i+')')).join('')+'</div><div class="row66">'+
-      btn('展开分层','explode66()')+btn('重置视角','scene66.reset()')+btn('返回 2D','close3D66()','blue')+'</div><small></small>'
+   renderGuide108(s,'<div class="row66">'+labels.map((name,i)=>btn(name,'phase66('+i+')')).join('')+'</div><div class="row66">'+
+      btn('展开分层','explode66()')+btn('重置视角','scene66.reset()')+btn('返回 2D','close3D66()','blue')+'</div><small></small>')
    if(m.ev?.origin66==='live'){
-     const load=document.createElement('button')
+     const load=(window.control108||document.createElement.bind(document))('button')
      load.id='load67';load.textContent=hasModel95()?'查看已加载模型':'从 EDA 加载器件模型';load.onclick=()=>real67()
      s.querySelector('.row66:nth-child(2)').prepend(load)
    }

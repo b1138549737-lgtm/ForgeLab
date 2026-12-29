@@ -1,3 +1,6 @@
+import {installShell108} from './shell108'
+import {installHome108} from './home108'
+import {installGuide108} from './guide108'
 import {createRoot, type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
 import {Plus, House, Folder, Star, ArchiveRestore, CircleHelp, Settings, LayoutGrid, List, PanelsTopLeft, PanelLeftOpen} from "lucide-react"
@@ -85,6 +88,9 @@ function Steps({m,mini,titles,icons,fold,next,favorite}:Guide){
       <Star fill={m.star?'currentColor':'none'}/>{mini?'':m.star?' 已收藏':' 收藏项目'}</Button>
   </>
 }
+installShell108()
+installHome108()
+installGuide108()
 Object.assign(window,{views107:{
   home:(h:Home)=>render('rail',<Sidebar {...h}/>),
   cards:(h:Library)=>{

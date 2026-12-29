@@ -1,4 +1,12 @@
-<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ForgeLab · 复刻工作台 / 0.3.0 工作台</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22forge%22%20x2%3D%22.74%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%235c80ff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23253add%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2217%22%20fill%3D%22url(%23forge)%22%2F%3E%3Cpath%20d%3D%22M15%2024%2033%2013h20L42%2024H26v21L15%2052Z%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M30%2029h19L38%2040h-8z%22%20fill%3D%22%23a8fce1%22%2F%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2247%22%20r%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E"><style>/*WA_THEME*/.integrated65 .brand{display:none}.integrated65 .rail{padding-top:18px}</style><script>/*WA_JS*/</script><style>
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ForgeLab · 复刻工作台 / 0.3.0 工作台</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22forge%22%20x2%3D%22.74%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%235c80ff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23253add%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2217%22%20fill%3D%22url(%23forge)%22%2F%3E%3Cpath%20d%3D%22M15%2024%2033%2013h20L42%2024H26v21L15%2052Z%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M30%2029h19L38%2040h-8z%22%20fill%3D%22%23a8fce1%22%2F%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2247%22%20r%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E"><style>/*WA_THEME*/
+#main .heroFoot button[data-slot],#main .tips button[data-slot],#main .heroControl66[data-slot]{height:auto}
+#main .hero[data-slot],#main .tips[data-slot]{flex-direction:row;box-sizing:border-box}
+#main .hero[data-slot]{border:0;gap:0}
+#main .field input[data-slot],#dlg .field input[data-slot]{height:auto;width:auto;padding:0;box-shadow:none}
+#dlg button.op[data-slot]{height:auto;white-space:normal;overflow-wrap:anywhere}
+#dlg div.row button[data-slot]{flex-shrink:0}
+form.field[aria-busy=true] button[type=submit]{cursor:wait;opacity:.72}
+.integrated65 .brand{display:none}.integrated65 .rail{padding-top:18px}</style><script>/*WA_JS*/</script><style>
 :root{--wa-font-family-body:'Segoe UI','Microsoft YaHei',sans-serif;--wa-color-brand-fill-loud:#4056ed;--wa-color-brand-on-loud:#fff;--wa-border-radius-m:10px}
 wa-button::part(base){font:600 14px 'Segoe UI','Microsoft YaHei',sans-serif;border-radius:10px;transition:transform .15s}
 wa-button:not([disabled]):active::part(base){transform:scale(.97)}
@@ -39,7 +47,7 @@ let libraryError103='',location103=''
 function library(items,error='',location=''){
  libraryError103=error;location103=location
  projects=items.map((x,id)=>({
- id,key:x.key,unreadable:x.unreadable,step:x.pos,done:Array.from({length:7},(_,k)=>k<x.verified),star:x.star,
+ id,key:x.key,coverTitle:escape(x.title.split(' - 立创')[0].slice(0,12)),unreadable:x.unreadable,step:x.pos,done:Array.from({length:7},(_,k)=>k<x.verified),star:x.star,
  name:escape(x.title.split(' - 立创')[0]),tag:x.hasBoard?'关联板图':x.hasEvidence?'已补件':'原页资料',time:escape(x.date),
  bg:['#b9efe5,#91d7cb','#eae2ff,#cabdff','#ffeaca,#ffd39e'][id%3],c:['#029686','#8156e8','#ed8432'][id%3]}))
  covers=items.map(x=>host.clean(x.cover))
@@ -52,6 +60,10 @@ const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replace
 const done=p=>p.done.filter(Boolean).length
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2650)}
 function nav(to){page=to;filter='';draw();window.scrollTo(0,0)}
+function dashboard108(){
+ return {page,projects,location103,paths,filter,art,still66,nav,toggleRail,theme,searchBox,start,guide,example,eda,analyze,
+   filterBy:q=>{filter=q;cards()},closeD,storage103,diagnostics107,toast,host}
+}
 function draw(){
  const previous=$('url'),focused=previous&&document.activeElement===previous
  if(previous)draft101=previous.value
@@ -60,13 +72,16 @@ function draw(){
  else $('rail').innerHTML='<div class="brand">'+logo+'<span>ForgeLab</span></div>'+btn('plus','新建复刻','start()','create')+[['home','工作台','home'],['folder','我的项目','all'],['star','已收藏','fav']].map(([a,b,c])=>btn(a,b,"nav('"+c+"')",page===c?'sel':'')).join('')+
  '<hr><div class="cap">最近打开</div>'+projects.slice(0,5).map(p=>'<button class="pin '+(page==='detail'&&id===p.id?'sel':'')+'" onclick="openP('+p.id+')"><i class="dot" style="background:'+p.c+'"></i>'+p.name+'</button>').join('')+
  '<div class="grow"></div>'+btn('folder','备份与恢复','storage103()')+btn('help','使用指南','guide()')+btn('set','偏好设置','settings()')+'<div class="profile row"><div class="avatar">FL</div><div><b>本地工作区</b><br><small>__VERSION103__</small></div></div>'
+ if(window.home108){home108.draw(dashboard108());mountLook66()}
+ else {
  $('top').innerHTML='<button class="tool" id="collapse" aria-label="切换侧栏" onclick="toggleRail()">'+I('bars')+'</button><div class="crumb">'+(page==='detail'?'<button onclick="nav(\'home\')">工作台</button>'+I('arrow')+p.name:'<span>个人空间</span>'+I('arrow')+({home:'工作台',all:'我的项目',fav:'已收藏'})[page])+'</div><button class="search tool push" onclick="searchBox()">'+I('search')+'<span>搜索项目</span><kbd>Ctrl K</kbd></button><div class="status"><i class="dot"></i>本地工作区</div>'+icon(document.body.classList.contains('dark')?'sun':'moon','切换明暗主题','theme()')
  mountLook66();$('main').innerHTML='<div class="enter">'+(page==='detail'?detail(p):home())+'</div>'
+ }
  if($('url')){
   $('url').value=draft101
   if(focused){$('url').focus({preventScroll:true});$('url').setSelectionRange(previous.selectionStart,previous.selectionEnd)}
  }
- if(page!=='detail'){cards();syncHome101(host.look);pending(busy101);const artEl=document.querySelector('.art');if(artEl)hero66(artEl);if(artEl)artEl.parentElement.onpointermove=e=>{if(motions&&!still66()&&!matchMedia('(prefers-reduced-motion:reduce)').matches)artEl.style.transform='translate('+((e.clientX/innerWidth-.55)*14)+'px,'+((e.clientY/innerHeight-.25)*12)+'px)'}}
+ if(page!=='detail'){cards();syncHome101(host.look);pending(busy101);if(window.home108)return;const artEl=document.querySelector('.art');if(artEl)hero66(artEl);if(artEl)artEl.parentElement.onpointermove=e=>{if(motions&&!still66()&&!matchMedia('(prefers-reduced-motion:reduce)').matches)artEl.style.transform='translate('+((e.clientX/innerWidth-.55)*14)+'px,'+((e.clientY/innerHeight-.25)*12)+'px)'}}
 }
 function syncHome101(look){
  const compact=!!look.homefold101
@@ -96,7 +111,7 @@ function cards(){
   return
  }
  $('cards').className='cards'+(layout?' list':'')
- $('cards').innerHTML=projects.filter(p=>(page!=='fav'||p.star)&&(p.name+p.tag).toLowerCase().includes(filter.trim().toLowerCase())).map(p=>'<button class="card" style="animation-delay:'+Math.min(p.id,6)*.06+'s" onclick="openP('+p.id+')"><div class="cover" style="background:linear-gradient(135deg,'+p.bg+')">'+(covers[p.id]?'<img loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="作者项目封面" src="'+covers[p.id]+'">':'<strong style="font:700 23px Consolas;color:#263d64">'+p.name.slice(0,12)+'</strong>')+'<b class="tag">'+p.tag+'</b></div><div class="meta"><h3>'+p.name+'</h3><small>'+p.time+'　·　'+(done(p)===7?'已完成自查':'当前步骤 · '+stage[p.step])+'</small><div class="row"><b style="color:var(--muted)">步骤自查</b><span>'+done(p)+' / 7</span></div><div class="track"><i style="background:'+p.c+';width:'+done(p)/7*100+'%"></i></div></div></button>').join('')||(filter.trim()?'<div class="empty101">'+I('folder')+'<div><b>没有匹配的项目</b><span>试试其他关键词，或清空搜索查看原列表。</span></div>'+btn('folder','清空搜索','nav(page)')+'</div>':'<div class="empty101">'+I(page==='fav'?'star':'folder')+'<div><b>'+(page==='fav'?'还没有收藏的项目':'还没有复刻记录')+'</b><span>'+(page==='fav'?'在向导里点「收藏项目」，以后从这里快速打开。':'第一次进入向导后，进度就会自动保存在这台电脑上。')+'</span></div>'+(page==='fav'?btn('folder','我的项目',"nav(\'all\')"):btn('plus','粘贴链接',page==='home'?'$(\'url\').focus()':'start()'))+'</div>')
+ $('cards').innerHTML=projects.filter(p=>(page!=='fav'||p.star)&&(p.name+p.tag).toLowerCase().includes(filter.trim().toLowerCase())).map(p=>'<button class="card" style="animation-delay:'+Math.min(p.id,6)*.06+'s" onclick="openP('+p.id+')"><div class="cover" style="background:linear-gradient(135deg,'+p.bg+')">'+(covers[p.id]?'<img loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="作者项目封面" src="'+covers[p.id]+'">':'<strong style="font:700 23px Consolas;color:#263d64">'+p.coverTitle+'</strong>')+'<b class="tag">'+p.tag+'</b></div><div class="meta"><h3>'+p.name+'</h3><small>'+p.time+'　·　'+(done(p)===7?'已完成自查':'当前步骤 · '+stage[p.step])+'</small><div class="row"><b style="color:var(--muted)">步骤自查</b><span>'+done(p)+' / 7</span></div><div class="track"><i style="background:'+p.c+';width:'+done(p)/7*100+'%"></i></div></div></button>').join('')||(filter.trim()?'<div class="empty101">'+I('folder')+'<div><b>没有匹配的项目</b><span>试试其他关键词，或清空搜索查看原列表。</span></div>'+btn('folder','清空搜索','nav(page)')+'</div>':'<div class="empty101">'+I(page==='fav'?'star':'folder')+'<div><b>'+(page==='fav'?'还没有收藏的项目':'还没有复刻记录')+'</b><span>'+(page==='fav'?'在向导里点「收藏项目」，以后从这里快速打开。':'第一次进入向导后，进度就会自动保存在这台电脑上。')+'</span></div>'+(page==='fav'?btn('folder','我的项目',"nav(\'all\')"):btn('plus','粘贴链接',page==='home'?'$(\'url\').focus()':'start()'))+'</div>')
 }
 function modal(title,body){
  $('dlg').innerHTML='<div class="row"><h2>'+title+'</h2><div class="push"></div>'+icon('x','关闭','closeD()')+'</div>'+body
@@ -108,7 +123,8 @@ function openP(i){closeD();host.open(projects[i].key)}
 function start(){
  if(busy101)return
  if(page==='home'&&$('url')){closeD();$('url').focus();$('url').select();return}
- modal('新建复刻','<p>粘贴立创开源硬件平台公开链接。资料先在本机预览。</p>'+field('newurl'))
+ if(window.home108)home108.create(dashboard108())
+ else modal('新建复刻','<p>粘贴立创开源硬件平台公开链接。资料先在本机预览。</p>'+field('newurl'))
  $('newurl').value=draft101;$('newurl').focus()
 }
 function projectUrl101(value){
@@ -140,12 +156,13 @@ function pending(v){
  busy101=!!v
  for(const form of document.querySelectorAll('form.field')){
   form.setAttribute('aria-busy',String(busy101))
-  const input=form.querySelector('input'),submit=form.querySelector('wa-button')
+  const input=form.querySelector('input'),submit=form.querySelector('wa-button,button[type=submit]')
   if(input)input.readOnly=busy101
   if(submit){submit.disabled=busy101;submit.loading=busy101;submit.setAttribute('aria-label',busy101?'正在读取项目':'开始复刻')}
  }
 }
 function retry(url,msg){
+ if(window.home108)return home108.retry(dashboard108(),url,msg)
  modal('还没有读到完整原页','<p id=reason></p><button class=primary id=plain>改用公开文字</button> <button id=again>重新打开</button>')
  $('reason').textContent=msg||'请检查链接，或重试。'
  $('plain').onclick=()=>{closeD();host.analyze(url,true)}
@@ -154,6 +171,7 @@ function retry(url,msg){
 function settings(){host.tool('config')}
 function eda(){host.tool('edaEntry')}
 async function diagnostics107(clear=false){
+ if(window.home108)return home108.diagnostics(dashboard108(),clear)
  modal('本地诊断','<pre id="diag107" style="white-space:pre-wrap;font:inherit" role="status">读取中…</pre>'+
    btn('folder','清空统计','diagnostics107(true)')+btn('folder','返回备份与恢复','storage103()'))
  const target=$('diag107')
@@ -161,6 +179,7 @@ async function diagnostics107(clear=false){
  catch{target.textContent='暂时无法读取本地统计。'}
 }
 function storage103(){
+ if(window.home108)return home108.storage(dashboard108())
  const items=projects.map((p,i)=>btn('folder',p.name,'transfer103('+i+')','op')).join('')
  modal('备份与恢复','<p>当前存档位置</p><p style="overflow-wrap:anywhere">'+escape(location103||'暂不可用')+'</p><p>仅限同一台电脑、同一 Windows 用户。备份包含项目资料和进度，不含服务密钥、全局偏好或外部文件。请勿公开分享。</p>'+btn('folder','恢复为新项目','transfer103()','primary') +btn('help','本地诊断','diagnostics107()')+(items?'<h3>选择要备份的项目</h3><div style="max-height:30vh;overflow:auto">'+items+'</div>':''))
 }
@@ -171,6 +190,7 @@ async function transfer103(i){
  if(msg){closeD();host.refresh();toast(msg)}
 }
 async function example(rev='A'){
+ if(window.home108)return home108.practice(dashboard108(),rev)
  modal('错包核对 · 离线练习','<p id="demo103">正在核对模拟板 B 和程序包 '+rev+'…</p>')
  const node=$('demo103')
  try{
@@ -182,8 +202,12 @@ async function example(rev='A'){
   modal('板 B × 程序包 '+rev+' · 模拟练习','<p>文件与清单相符。'+(pass?'两条信号与板图一致。':'程序包完整，但接线不匹配。')+'</p>'+lines+'<p>只核对 SDA 和 SCL，未连接设备，不代表整板已验证。</p>'+btn('play',pass?'再试错包':'换用程序包 B 复查',pass?'example()':'example(&quot;B&quot;)','primary'))
  }catch{node.textContent='未完成样例核对，请检查安装文件是否完整。'}
 }
-function guide(){modal('第一次复刻','<p>粘贴作者链接，检查原页摘录后选择本机预习。切换工程时请核对主板版本。</p><p>在「工程核对」导入 EDA 资料，进入采购或焊接后点击器件查看位置。预习不会代替你的验收。</p><p>示例 <button class="tool" onclick="closeD();nav(&quot;home&quot;);$(&quot;url&quot;).value=this.textContent">https://oshwhub.com/kakaka/3Plus</button></p>'+btn('plus','粘贴项目链接','start()','primary'))}
-function searchBox(){modal('搜索项目','<br><div class="field">'+I('search')+'<input id="query" autocomplete="off" placeholder="搜索名称、芯片或分类"></div><div id="found"></div>')
+function guide(){
+ if(window.home108)return home108.guide(dashboard108())
+ modal('第一次复刻','<p>粘贴作者链接，检查原页摘录后选择本机预习。切换工程时请核对主板版本。</p><p>在「工程核对」导入 EDA 资料，进入采购或焊接后点击器件查看位置。预习不会代替你的验收。</p><p>示例 <button class="tool" onclick="closeD();nav(&quot;home&quot;);$(&quot;url&quot;).value=this.textContent">https://oshwhub.com/kakaka/3Plus</button></p>'+btn('plus','粘贴项目链接','start()','primary'))}
+function searchBox(){
+ if(window.home108)return home108.search(dashboard108())
+ modal('搜索项目','<br><div class="field">'+I('search')+'<input id="query" autocomplete="off" placeholder="搜索名称、芯片或分类"></div><div id="found"></div>')
  const q=$('query');q.oninput=()=>{$('found').innerHTML=projects.filter(p=>(p.name+p.tag).toLowerCase().includes(q.value.trim().toLowerCase())).map(p=>btn('chip',p.name.replaceAll("'",'&#39;'),'closeD();openP('+p.id+')','op',I('arrow'))).join('')||'<p>没有匹配项目</p>'};q.onkeydown=e=>{if(e.key==='Enter')$('found').querySelector('button')?.click()};q.oninput();q.focus()}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();closeD();searchBox()}})
 $('dlg').onkeydown=e=>{if(e.key==='Escape')anim++}

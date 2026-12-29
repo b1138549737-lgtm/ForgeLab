@@ -75,12 +75,14 @@ function show72(i,play=true){
  const summary=supply.length>1&&supply.includes(sel)?'<div class="rails72">'+supply.map(x=>'<button aria-pressed="'+(x===sel)+'" onclick="choose72('+s.list.indexOf(x)+')">'+esc(x.pin+' 脚 '+x.name)+'</button>').join('')+'</div>':''
  const nodes=row.ends.map(([r,n])=>r+'.'+n).join('　')
  const box=$('coach68')
- box.innerHTML='<div class="head68"><b>'+esc(title)+'</b><select id="nets72" aria-label="选择网络" onchange="choose72(+this.value)">'+list+'</select></div>'+summary+
+ const html108='<div class="head68"><b>'+esc(title)+'</b><select id="nets72" aria-label="选择网络" onchange="choose72(+this.value)">'+list+'</select></div>'+summary+
  '<div class="legend72">'+(drawable?'<i style="color:#ffbf28">●</i> 顶层　<i style="color:#39eaff">●</i> 底层　<i style="color:#ff83df">●</i> 过孔　·　透视展示':'仅列端点，未绘制路径')+'</div>'+
  '<p>'+esc(note)+'</p><details><summary>'+esc(head)+' · '+row.ends.length+' 个端点</summary><p>'+esc(nodes)+'</p><small>按几何邻近依次展示，含同网分支。未检查全部铺铜、导通或电流方向。</small></details>'+
  '<details><summary>'+(c.desc.startsWith('本地工程定位')?'本机复核提示':'助手讲解')+'</summary><p>'+esc(c.desc)+'</p></details>'+
  '<div class="actions68">'+btn('装配','exit72()')+(plan73(s.data,c.p.ref)?btn('万用表','begin73(coach68,\'万用表\')'):'')+btn('追问','askMore68()')+(drawable?btn('重播','show72('+i+')'):'')+(i?btn('上段','show72('+(i-1)+')'):'')+
  (s.steps.length>1?btn((i===s.steps.length-1?'回到开头':'下段')+' '+(i+1)+'/'+s.steps.length,'show72('+((i+1)%s.steps.length)+')','next68'):'')+'</div>'
+ if(globalThis.guide108)guide108.renderHtml(box,html108)
+ else box.innerHTML=html108
  box.scrollTop=0
  if(live){
    const start=row.ends.find(x=>x[0]===seed&&(seed!==c.p.ref||x[1]===sel.pin))

@@ -396,7 +396,7 @@ function pager90(){
  let index=active>=0?active:Math.max(0,items.findIndex(d=>d.open))
  const page=document.createElement('div')
  page.className='pager90'
- page.innerHTML='<button aria-label="上一组">← 上一组</button><select aria-label="按物料组跳转"></select><button aria-label="下一组">下一组 →</button>'
+ renderGuide108(page,'<button aria-label="上一组">← 上一组</button><select aria-label="按物料组跳转"></select><button aria-label="下一组">下一组 →</button>')
  const select=page.querySelector('select')
  items.forEach((item,i)=>{
    const option=document.createElement('option')
@@ -454,7 +454,7 @@ function tabs90(){
   bar.id='boards90'
   select.after(bar)
   Array.from(select.options).forEach((o,i)=>{
-   const button=document.createElement('button')
+   const button=(window.control108||document.createElement.bind(document))('button')
    button.textContent=role92(m.materials[i])
    button.title=o.textContent
    button.setAttribute('aria-pressed',String(i===0))
@@ -469,7 +469,7 @@ function tabs90(){
  bar.className='tabs90'
  root.after(bar)
  panels.forEach(d=>{
-  const a=document.createElement('button')
+  const a=(window.control108||document.createElement.bind(document))('button')
   const index=bar.children.length
   d.id=d.id||'sub101-'+index
   a.id='open101-'+index
@@ -611,16 +611,16 @@ function expand93(button){
  const row=button.closest('[data-row89]'),group=m.ev.groups61[+row.dataset.row89]
  const dialog=document.createElement('dialog')
  dialog.className='zoom93'
- dialog.innerHTML='<button class="close93" autofocus>关闭</button><b>立创商城 · LCSC</b><div class="hero93"></div><strong>'+esc(group.label)+'</strong><p>商品图用于认外形。请按包装标签核对型号和规格。</p><div class="row66"></div>'
+ renderGuide108(dialog,'<button class="close93" autofocus>关闭</button><b>立创商城 · LCSC</b><div class="hero93"></div><strong>'+esc(group.label)+'</strong><p>商品图用于认外形。请按包装标签核对型号和规格。</p><div class="row66"></div>')
  dialog.querySelector('.hero93').append(img.cloneNode())
  dialog.querySelector('button').onclick=()=>dialog.close()
  for(const pin of row.querySelectorAll('button[data-part66]')){
-  const btn=document.createElement('button')
+  const btn=(window.control108||document.createElement.bind(document))('button')
   btn.textContent='定位 '+pin.dataset.part66
   btn.onclick=()=>{dialog.close();if(pin.isConnected)pin.click()}
   dialog.querySelector('.row66').append(btn)
  }
- const code=button.dataset.code,link=document.createElement('button')
+ const code=button.dataset.code,link=(window.control108||document.createElement.bind(document))('button')
  link.textContent='商品页 ↗';link.onclick=()=>host.link93(code)
  dialog.querySelector('.row66').append(link)
  document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal()
@@ -701,7 +701,7 @@ function files105(kind){
  d.id='files105';d.className='modal66'
  const close=()=>d.close()
  d.onclose=()=>{d.remove()}
- const add=(type,text)=>{const e=document.createElement(type);e.textContent=text;d.append(e);return e}
+ const add=(type,text)=>{const e=type==='button'&&window.control108?window.control108(type):document.createElement(type);e.textContent=text;d.append(e);return e}
  const action=(label,fn)=>{const e=add('button',label);e.onclick=()=>{close();fn()};return e}
  add('h2',kind==='coach'?'照片复核 · 仅本机':m.pos===3&&kind==='details'?'采购与选配':'项目资料')
  action('返回本步',()=>{}).className='back105'

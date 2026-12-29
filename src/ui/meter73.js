@@ -74,7 +74,7 @@ function show73(){
  const refs=s.rail?(why?s.rail.refs:[]):values.length===2&&values[1]>=0&&values[1]<4?[t.ind,t.diode,t.ic]:values.length===2&&values[1]>=9&&values[1]<=11?[c.p.ref]:[]
  s.refs=has?refs.filter(r=>Array.from($('stepRefs67')?.options||[]).some(o=>o.value===r)):[]
  const last=values.map((v,j)=>points[j].net+' '+v+' V').join('　→　')
- box.innerHTML='<div class="head68"><b>万用表练习 · '+(why?'复核':(i+1)+'/2 '+(i?(s.rail?'输出支路':'升压输出'):'输入供电'))+'</b><small>模拟 · 不接实物</small></div>'+
+ const html108='<div class="head68"><b>万用表练习 · '+(why?'复核':(i+1)+'/2 '+(i?(s.rail?'输出支路':'升压输出'):'输入供电'))+'</b><small>模拟 · 不接实物</small></div>'+
  '<div class="probe73"><b>红 ＋ '+esc(pos(red))+' '+esc(net)+'</b><b>黑 − '+esc(pos(black))+' GND</b><small>'+(s.rail?esc(t.ic+' · '+t.kind+'候选'):esc(c.p.ref)+' 第 '+esc(port)+' 脚同网')+'</small></div>'+
  (has?'':'<small>二维焊盘定位 · 无已配准 STEP。</small>')+
  (last?'<strong>'+esc(last)+'</strong>':'')+
@@ -84,6 +84,8 @@ function show73(){
  '<details><summary>表笔与安全边界 · 间距 '+gap.toFixed(2)+' mm</summary><p>仅作模拟。'+(s.rail?'未确认额定电压，':'场景假定屏幕应亮、VCC 约 3.3 V、升压目标 10 V，')+'分支阈值仅用于练习。实板需另核板版、额定值、测试点可达性和绝缘条件。请勿直接探触细脚、开关节点或相邻小焊盘，无法可靠固定表笔就停止。断电再改接，异常发热立即停止。</p></details>'+
  '<details '+(why&&s.review?'open':'')+'><summary>助手说明</summary><p>'+esc(c.desc)+'</p></details>'+
  '<div class="actions68">'+btn('退出','end73()')+(values.length?btn('改读数','back73()')+btn('请 AI 复核','review73()','next68'):'')+'</div>'
+ if(globalThis.guide108)guide108.renderHtml(box,html108)
+ else box.innerHTML=html108
  box.scrollTop=0
  if(!why)photo74(s)
  if(!why)$('meterForm73').onsubmit=e=>{

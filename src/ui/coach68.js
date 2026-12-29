@@ -1,3 +1,8 @@
+// The guide includes this adapter in both standalone and desktop views.
+function renderGuide108(root,html){
+ if(globalThis.guide108)guide108.renderHtml(root,html)
+ else root.innerHTML=html
+}
 // Intent is explicit. The model never supplies coordinates or marks a physical step complete.
 let geometry68=null,coach68=null
 function direction68(p){
@@ -23,10 +28,10 @@ function coachPage68(i){
  if(!coach68||i<0||i>4)return
  const {p,guide,desc}=coach68;coach68.i=i
  const node=$('coach68'),row=guide.rows[i]
- node.innerHTML='<div class="head68"><b>'+esc(p.ref)+'　'+esc(row[0])+'</b><small>装配参考　'+(i+1)+' / 5</small></div>'+
+ renderGuide108(node,'<div class="head68"><b>'+esc(p.ref)+'　'+esc(row[0])+'</b><small>装配参考　'+(i+1)+' / 5</small></div>'+
  '<div class="meter68">'+guide.rows.map((r,j)=>'<button title="'+esc(r[0])+'" class="'+(j<=i?'lit':'')+'" onclick="coachPage68('+j+')"></button>').join('')+'</div>'+
  '<div id="pins69"></div><p>'+esc(row[1])+'</p><div id="source70">'+panel70(coach68)+'</div><details '+(i===coach68.initial?'open':'')+'><summary>助手答复与工程依据</summary><p>'+esc(desc)+'</p><small>'+esc(p.label||p.bom||'型号待核')+'</small></details>'+
- '<div class="actions68">'+(i?btn('上一步','coachPage68('+(i-1)+')'):'')+(guide.pin?btn('二维 1 脚','pinOne68()'):'')+btn('追问','askMore68()')+btn(i===4?'结束预习':'下一步',i===4?'hideCoach68()':'coachPage68('+(i+1)+')','next68')+'</div>'
+ '<div class="actions68">'+(i?btn('上一步','coachPage68('+(i-1)+')'):'')+(guide.pin?btn('二维 1 脚','pinOne68()'):'')+btn('追问','askMore68()')+btn(i===4?'结束预习':'下一步',i===4?'hideCoach68()':'coachPage68('+(i+1)+')','next68')+'</div>')
  pins69();node.scrollTop=p.pair70&&i===4?$('source70').getBoundingClientRect().top-node.getBoundingClientRect().top+node.scrollTop-6:0
 }
 function pinOne68(n='1'){
@@ -187,7 +192,7 @@ function pins69(){
  if(!c||!$('pins69'))return
  const list=c.p.pads.map(x=>String(x[0])).filter(n=>/^[1-9]\d{0,2}$/.test(n)).sort((a,b)=>a-b)
  if(list.length>96||new Set(list).size!==list.length)return
- $('pins69').innerHTML='<small>'+(scene66&&c.map?.size?'3D 引脚':'2D 焊盘')+'</small>'+list.map(n=>'<button data-pin69="'+n+'" aria-pressed="'+(c.pin===n)+'" title="'+esc(pinLabel69(c.p,n))+'" onclick="setPin69(\''+n+'\')">'+n+'</button>').join('')
+ renderGuide108($('pins69'),'<small>'+(scene66&&c.map?.size?'3D 引脚':'2D 焊盘')+'</small>'+list.map(n=>'<button data-pin69="'+n+'" aria-pressed="'+(c.pin===n)+'" title="'+esc(pinLabel69(c.p,n))+'" onclick="setPin69(\''+n+'\')">'+n+'</button>').join(''))
 }
 
 // A short summary for the next approved question. No raw coordinates or mesh data.
@@ -224,7 +229,7 @@ async function search70(){
  const c=coach68
  if(!c?.p.manual70||c.searching||c.manual)return
  c.searching=true
- const update=()=>{if(c===coach68&&$('source70'))$('source70').innerHTML=panel70(c)}
+ const update=()=>{if(c===coach68&&$('source70'))renderGuide108($('source70'),panel70(c))}
  update()
  try{
    const r=await host.sheet70(m.ev.fingerprint57,c.p.ref)

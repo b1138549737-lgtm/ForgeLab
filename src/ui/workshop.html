@@ -140,7 +140,7 @@ button.primary,#go{background:#08786b;color:white}button.primary:hover,#go:hover
 <script>
 const $=id=>document.getElementById(id),names=['准备材料','下载与加工','焊接与装配','烧录准备','运行验收'],hints=['核对板版和选配件，确认型号、封装与数量。','检查制板文件、结构件和说明是否属于同一版。','对照原图核对方向、尺寸和顺序。','先确认芯片、固件版本和工具，禁止盲刷。','用作者给出的预期现象逐项核验。']
 let secret='',data={},checked=new Set(),stage=0,active=false,api,previous='',pendingDocs=null
-function el(t,text,cls){const x=document.createElement(t);x.textContent=text;if(cls)x.className=cls;return x}
+function el(t,text,cls){const x=window.control108?.(t)||document.createElement(t);x.textContent=text;if(cls)x.className=cls;return x}
 let pictures={},pendingPics={},ticket='',liveId=null
 function photo(src){
  const img=el('img','');img.src=src;img.className='eimg';img.alt='点击放大原页配图'
@@ -930,7 +930,7 @@ async function fallback87(token,reason){
   for(const item of r.items||[]){
    const card=document.createElement('section')
    card.style.cssText='background:white;color:#20344d;padding:12px;border-radius:10px;margin-top:10px'
-   const title=document.createElement('b'),desc=document.createElement('p'),confirm=document.createElement('button')
+   const title=document.createElement('b'),desc=document.createElement('p'),confirm=(window.control108?.('button')||document.createElement('button'))
    title.textContent=item.title+' · 当前 '+item.active
    desc.textContent='将读取 '+item.boards.length+' 块 PCB · '+item.boards.join('、')+'。网页版本未自动核实。'
    confirm.type='button';confirm.className='primary';confirm.textContent='确认是这个副本，读取 '+item.boards.length+' 块板'

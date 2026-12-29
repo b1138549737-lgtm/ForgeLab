@@ -233,7 +233,15 @@ function configure66(){
  if(m.ai&&material&&b&&msg&&!step.focus80){
    const refs=new Set(msg.toUpperCase().match(/[A-Z][A-Z0-9_]*\d+/g)||[])
    const chips=m.points.filter(p=>p.pads?.length&&refs.has(p.ref.toUpperCase())).slice(0,5)
-   if(chips.length)document.querySelector('.source')?.insertAdjacentHTML('beforeend','<div class="stepRefs66">在 '+esc(material.name)+' 上查看　'+chips.map(pinChip66).join(' ')+'</div>')
+   const source=document.querySelector('.source')
+   if(chips.length&&source){
+     const links=document.createElement('div')
+     links.className='stepRefs66'
+     const html='在 '+esc(material.name)+' 上查看　'+chips.map(pinChip66).join(' ')
+     if(globalThis.guide108)guide108.renderHtml(links,html)
+     else links.innerHTML=html
+     source.append(links)
+   }
  }
 }
 function planPanel83(){
@@ -263,7 +271,7 @@ function specific(k){
 }
 function confirmSwitch66(name){
  const d=document.createElement('dialog');d.className='modal66';d.id='switch66'
- d.innerHTML='<b>切换到 '+esc(name)+'？</b><p>将使用新板图重新核对工程。同组内切板按各板单独保留教程、补充和标记。替换板组或变更工程会移除旧板记录。项目笔记保留。</p><div class="row66"><button onclick="this.closest(\'dialog\').close()">取消</button><button class="strong66" onclick="this.closest(\'dialog\').close(\'yes\')">切换并重核</button></div>'
+ renderGuide108(d,'<b>切换到 '+esc(name)+'？</b><p>将使用新板图重新核对工程。同组内切板按各板单独保留教程、补充和标记。替换板组或变更工程会移除旧板记录。项目笔记保留。</p><div class="row66"><button onclick="this.closest(\'dialog\').close()">取消</button><button class="strong66" onclick="this.closest(\'dialog\').close(\'yes\')">切换并重核</button></div>')
  document.body.append(d)
  return new Promise(resolve=>{d.onclose=()=>{resolve(d.returnValue==='yes');d.remove()};d.showModal()})
 }
@@ -273,11 +281,11 @@ function boardWait66(label){
    d=document.createElement('dialog');d.className='modal66';d.id='boardDlg66';d.onclose=()=>{window.cachePick66=null;d.remove()}
    document.body.append(d)
  }
- d.innerHTML='<div class="row66"><b>关联 PCB</b><button class="x66" aria-label="关闭" onclick="this.closest(\'dialog\').close()">×</button></div><p>'+esc(m.title)+'</p><div id="choice66"><p class="spin66">'+esc(label)+'…</p></div>'
+ renderGuide108(d,'<div class="row66"><b>关联 PCB</b><button class="x66" aria-label="关闭" onclick="this.closest(\'dialog\').close()">×</button></div><p>'+esc(m.title)+'</p><div id="choice66"><p class="spin66">'+esc(label)+'…</p></div>')
  if(!d.open)d.showModal()
 }
 function boardError66(reason){
- if($('choice66'))$('choice66').innerHTML='<p>'+esc(reason)+'</p>'+btn('重新检测',"host.boards66('list')")+btn('手动补件',"finishBoards66(false);host.tool('supply')")
+ if($('choice66'))renderGuide108($('choice66'),'<p>'+esc(reason)+'</p>'+btn('重新检测',"host.boards66('list')")+btn('手动补件',"finishBoards66(false);host.tool('supply')"))
 }
 function keep80(){return !!$('keep80')?.checked}
 function keep66(){return !!$('keep66')?.checked}
@@ -286,24 +294,24 @@ function boardResult66(action,r){
  if(!area)return
  area.replaceChildren()
  const choose=(text,fn)=>{
-   const next=document.createElement('button');next.className='refrow66';next.textContent=text+'  →';next.onclick=fn;area.append(next)
+   const next=(window.control108||document.createElement.bind(document))('button');next.className='refrow66';next.textContent=text+'  →';next.onclick=fn;area.append(next)
  }
  if(action==='list'){
     if(!r.items?.length){boardError66('没有可见工程，请打开专业版并双击 PCB 页。');return}
-    area.innerHTML='<p>仅选择与当前项目相同的工程。下一步核对活动板名。</p>'
+    renderGuide108(area,'<p>仅选择与当前项目相同的工程。下一步核对活动板名。</p>')
     for(const x of r.items)choose(x.title,()=>host.boards66('identify',x.key))
  }else if(action==='identify'){
     if(!r.board){boardError66('当前页没有板图，请双击 PCB 直至看到焊盘。');return}
-    area.innerHTML='<b>'+esc(r.title)+'</b><p>当前 PCB　'+esc(r.board)+'</p><p>请核对项目和版本。原工程只读，替换当前板图与快照列表，上传摘要前另行确认。</p>'
+    renderGuide108(area,'<b>'+esc(r.title)+'</b><p>当前 PCB　'+esc(r.board)+'</p><p>请核对项目和版本。原工程只读，替换当前板图与快照列表，上传摘要前另行确认。</p>')
     if(m.materials.length&&m.materials.every(x=>x.origin==='live'))
-      area.innerHTML+='<label><input type="checkbox" id="keep80">我已核实同一项目与版本，保留已读的其他板（同名板替换）</label>'
+      renderGuide108(area,area.innerHTML+'<label><input type="checkbox" id="keep80">我已核实同一项目与版本，保留已读的其他板（同名板替换）</label>')
     choose('只读导入 '+r.board,()=>host.boards66('read',r.key,r.board))
  }else if(action==='snapshot'){
     window.cachePick66=r.items
-    area.innerHTML='<p>这是先前导出的板图，请核对是否属于同一项目。选择起始板，其他板可从顶栏切换。</p>'
+    renderGuide108(area,'<p>这是先前导出的板图，请核对是否属于同一项目。选择起始板，其他板可从顶栏切换。</p>')
     const active=m.materials[0]
     if(active?.origin==='live'&&r.items.some(x=>x.board66===active.name)){
-      area.innerHTML+='<label><input type="checkbox" id="keep66"> 选择其他板时，保留此前读取的同版 '+esc(active.name)+'，替代同名快照</label>'
+      renderGuide108(area,area.innerHTML+'<label><input type="checkbox" id="keep66"> 选择其他板时，保留此前读取的同版 '+esc(active.name)+'，替代同名快照</label>')
     }
     r.items.forEach((x,i)=>choose(x.board66+'　'+x.links57.length+' 个位号 · '+x.groups61.length+' 组 BOM',()=>host.boards66('use',i)))
  }
@@ -380,10 +388,10 @@ function combineDialog101(){
  const dialog=document.createElement('dialog')
  dialog.className='combine101'
  dialog.setAttribute('aria-labelledby','combineHeading101')
- dialog.innerHTML='<header><h3 id="combineHeading101">一起核对物料</h3><button data-close>关闭</button></header>'+
+ renderGuide108(dialog,'<header><h3 id="combineHeading101">一起核对物料</h3><button data-close>关闭</button></header>'+
    '<p>只选一起装的板。互斥版本填 0，板数按实际要组装的数量填。</p>'+
    '<div class="boards101">'+entries.map((r,i)=>'<label><span>'+esc(role92(r))+'</span><input type="number" min="0" max="99" step="1" value="'+r.quantity+'" aria-label="'+esc(r.name)+' 组装块数"></label>').join('')+'</div>'+
-   '<strong role="status"></strong><div class="review101"></div><div class="copy101" hidden></div><footer><button data-copy>复制合购单</button><button class="blue" data-save>记住板数</button></footer>'
+   '<strong role="status"></strong><div class="review101"></div><div class="copy101" hidden></div><footer><button data-copy>复制合购单</button><button class="blue" data-save>记住板数</button></footer>')
  const $d=q=>dialog.querySelector(q)
  let counts,summary
  function recalc(){
@@ -394,10 +402,10 @@ function combineDialog101(){
    $d('[data-save]').disabled=!summary
    $d('[data-copy]').textContent='复制合购单'
    $d('.copy101').hidden=true
-   $d('.review101').innerHTML=summary?
+   renderGuide108($d('.review101'),summary?
      '<small>'+esc(summary.warning)+'</small>'+
      summary.held.map(x=>'<div class="hold101"><b>暂不计入 · '+esc(x.label)+'</b><small>'+esc(x.origin)+' · '+esc(x.reason)+'</small></div>').join('')+
-     summary.order.map(x=>'<div><b>× '+x.count+'　'+esc(x.label)+'</b><small>'+esc(x.from.join(' / '))+'</small></div>').join(''):''
+     summary.order.map(x=>'<div><b>× '+x.count+'　'+esc(x.label)+'</b><small>'+esc(x.from.join(' / '))+'</small></div>').join(''):'')
    $d('.review101').scrollTop=0
  }
  $d('[data-copy]').onclick=async()=>{
@@ -408,7 +416,7 @@ function combineDialog101(){
      if(summary?.text===text)$d('[data-copy]').textContent='已复制'
    }catch{
      if(summary?.text!==text||!dialog.open)return
-     const field=document.createElement('textarea')
+     const field=(window.control108||document.createElement.bind(document))('textarea')
      field.readOnly=true;field.value=text
      const box=$d('.copy101');box.replaceChildren('按 Ctrl+C 复制',field);box.hidden=false
      field.select()

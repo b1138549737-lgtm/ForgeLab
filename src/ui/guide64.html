@@ -4,6 +4,14 @@
 .integrated65 header>button:first-of-type{order:-1;color:#495c84}
 .integrated65 #pin{background:#edf1ff;color:#3955d8}
 .integrated65 #dock.expand{top:48px}
+#dock #faces label{color:#eef5ff;display:inline-flex;gap:5px;align-items:center}
+#dock #faces input[role=switch]{width:26px;height:15px;appearance:none;cursor:pointer;border-radius:18px;background:#768196;padding:2px;margin:0}
+#dock #faces input[role=switch]:checked{background:#4056ed}
+#dock #faces input[role=switch]::before{content:'';display:block;background:white;width:11px;height:11px;border-radius:50%}
+#dock #faces input[role=switch]:checked::before{transform:translateX(11px)}
+.integrated65 header>#assistant108{display:none}
+#content #advance[data-slot]{font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;min-height:38px;padding-inline:21px;border-radius:10px}
+@media(max-width:900px){header>#assistant108{white-space:nowrap}}
 </style><script>/*WA_JS*/</script><style>
 :root{--wa-font-family-body:'Segoe UI','Microsoft YaHei',sans-serif;--wa-color-brand-fill-loud:#4056ed;--wa-color-brand-on-loud:#fff;--wa-border-radius-m:10px}
 wa-button::part(base){font:600 14px 'Segoe UI','Microsoft YaHei',sans-serif;border-radius:10px;transition:transform .15s}
@@ -178,6 +186,8 @@ function metrics(){
 function list(rows){return '<div class=scroll>'+rows.map(x=>'<div class=item>'+esc(typeof x==='string'?x:x.name||x.title||x.label||x.text||x.value||x.ref||[x.model,x.spec,x.pkg,x.qty?'× '+x.qty:'',x.refs?.join('、')].filter(Boolean).join(' · '))+'</div>').join('')+'</div>'}
 function box(title,body){return '<section class=box><h3>'+esc(title)+'</h3>'+body+'</section>'}
 function paint(model){
+ if(window.guide108&&!m)guide108.setup({host,logo:document.querySelector('header img').src,
+   dock,mag,fitBoard:()=>move66(fit),center,open3D66})
  const changed=!m||m.id!==model.id,move=changed||model.pos!==m.pos
  const swap=changed||m.tag!==model.tag||m.name!==model.name||m.ev?.fingerprint57!==model.ev?.fingerprint57||m.parts101?.scope!==model.parts101?.scope
  const preserve=!move&&!swap&&m.revision101===model.revision101
@@ -206,7 +216,9 @@ function paint(model){
  const keep=preserve&&m.tag===previousTag&&$('check64')?.checked&&m.verified===k
  previousTag=m.tag
  const headline=k===1&&b?'核对板件与物料':k===5&&m.fit101?.level==='conflict'?'先处理程序与板件的冲突':headlines[k]
- target.innerHTML='<div class=kicker>第 '+(k+1)+' / 7 步　 ·　'+titles[k]+'<span class=grow></span><span class="progress101">已确认 '+m.verified+' / 7</span></div><h1 id="headline101" tabindex="-1">'+esc(headline)+'</h1>'+
+ if(window.guide108)guide108.paint({k,verified:m.verified,headline,titles,condition:r[3],
+    lock:m.lock,hint:hint89(k),step:step88(k),host,guard})
+ else target.innerHTML='<div class=kicker>第 '+(k+1)+' / 7 步　 ·　'+titles[k]+'<span class=grow></span><span class="progress101">已确认 '+m.verified+' / 7</span></div><h1 id="headline101" tabindex="-1">'+esc(headline)+'</h1>'+
  hint89(k)+step88(k)+
  footer91(k,r)
  $('notes').value=m.notes||''

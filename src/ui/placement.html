@@ -40,7 +40,7 @@ function show(){
  const key=i=>selectedBoard+'-'+i
  let labels=[]
  for(const i of ids){
-  let p=pts[i],b=document.createElement('button');b.textContent=(done.has(key(i))?'✓ ':'')+p.ref;b.className=i===active?'on':'';b.onclick=()=>{active=i;show()};q('edaRefs').append(b)
+  let p=pts[i],b=(window.control108?.('button')||document.createElement('button'));b.textContent=(done.has(key(i))?'✓ ':'')+p.ref;b.className=i===active?'on':'';b.onclick=()=>{active=i;show()};q('edaRefs').append(b)
  }
  for(const i of [...ids].sort((a,b)=>Number(b===active)-Number(a===active))){
   let p=pts[i],x=405+(p.x-cx)*scale*(mirror?-1:1),y=245-(p.y-cy)*scale

@@ -97,7 +97,7 @@
      }
    }else if(data.groups&&guided)child.paint(status())
  }
- let assets107
+ let assets107=window.assets108
  async function mount107(w,token){
    if(!api.frontend107)return
    try{
@@ -211,6 +211,7 @@
  const look={large101:false,list101:false,homefold101:false,dark:false,motion:false,manual3d:false,staychat:false,sheet70:false,accent:'blue',present:false}
  let lookVersion=0,boardBusy66=false
  function applyLook(){
+   document.body.dataset.accent108=look.accent
    document.body.classList.toggle('flowDark66',look.dark)
    document.body.classList.toggle('large101',look.large101)
    document.body.classList.toggle('flowStill66',look.motion)

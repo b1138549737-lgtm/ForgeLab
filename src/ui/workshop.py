@@ -56,7 +56,9 @@ class Bridge:
         if os.environ.get('FORGELAB_CLASSIC_UI')=='1':
             return None
         base=Path(__file__).parent
-        return {ext:(base/f'frontend107.{ext}').read_text('utf8') for ext in ('js','css')}
+        return dict(js=(base/'frontend107.js').read_text('utf8'),
+                    css=(base/'frontend107.css').read_text('utf8'),
+                    chat=(base/'chat108.css').read_text('utf8'))
 
     def __init__(self):
         from src.agent_lab.esp_station import Station
@@ -1857,6 +1859,13 @@ def _desktop_page107():
             page=page.replace('listSpaces(true)','listSpaces(false)')
             page=page.replace(hook64,script64+'\n'+hook64+'window.studio64.boot();',1)
             page=page.replace('</style>',(here/'studio64.css').read_text('utf8')+(here/'flow66.css').read_text('utf8')+'</style>',1)
+            if os.environ.get('FORGELAB_CLASSIC_UI')!='1':
+                # Collect app-owned scripts before rendering. Bind all native
+                # actions once to the resulting DOM, in original source order.
+                page=page.replace('<script>','<script type="application/x-forgelab">')
+                page=page.replace("window.addEventListener('DOMContentLoaded',","window.addEventListener('fl-dom108',")
+                page=page.replace(at49,"window.addEventListener('fl-start108',()=>{api=pywebview.api;")
+                page=page.replace('</html>','<script>'+(here/'bootstrap108.js').read_text('utf8')+'</script></html>')
     return page
 
 

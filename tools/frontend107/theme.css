@@ -1,6 +1,11 @@
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@layer utilities {
+  @scope (#rail, #cards, #layout) {
+    @tailwind utilities source(none);
+  }
+}
+:where(button,input,textarea,select)[data-slot]:focus-visible {outline:2px solid var(--blue,#3854ed);outline-offset:-2px}
 @source "./button.tsx";
 @source "./main.tsx";
 @theme inline {
@@ -14,7 +19,7 @@
 #rail.mini [data-slot=button], #rail.compact [data-slot=button] { justify-content:center }
 #rail [aria-current=page] { box-shadow:inset 3px 0 var(--blue); }
 #rail [data-slot=button]:focus-visible,#cards button:focus-visible,#layout button:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
-#cards button.card[data-slot] {display:block;height:auto;white-space:normal;padding:0;overflow:hidden}
+#cards button.card[data-slot] {display:block;height:auto;white-space:normal;padding:8px;overflow:hidden}
 #cards.list button.card[data-slot] {display:flex;align-items:center}
 #cards .meta {text-align:left;min-width:0;flex:1}
 #cards .cover strong {font:700 23px Consolas;color:#263d64}
@@ -23,3 +28,46 @@
 #cards button.card[data-slot]:hover {box-shadow:0 5px 18px #192d5715}
 #rail .pin[data-slot] span {text-overflow:ellipsis;overflow:hidden}
 @media(prefers-reduced-motion:reduce){[data-slot=button]{transition:none!important;animation:none!important}}
+
+/* Short animations track real navigation, pointer movement and actual progress. */
+#rail .line[data-slot][aria-current=step] {box-shadow:inset 3px 0 var(--blue)}
+#cards button.card[data-slot]:is(:hover,:focus-visible) {
+  border-color:color-mix(in srgb,var(--blue) 55%,var(--line));
+  box-shadow:0 12px 32px color-mix(in srgb,var(--blue) 13%,transparent)
+}
+#rail .bar i {transition:background-color .28s}
+#content .progress101 {font-variant-numeric:tabular-nums}
+#content #advance[data-slot]:enabled {box-shadow:0 5px 13px color-mix(in srgb,var(--blue) 21%,transparent)}
+#content #advance[data-slot]:disabled {cursor:not-allowed;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still66) .hero[data-slot]::after {
+    content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .36s;
+    background:radial-gradient(ellipse 300px 220px at var(--light-x,70%) var(--light-y,30%),#bbeaff29,transparent)
+  }
+  body:not(.still66) .hero[data-slot]:hover::after {opacity:1}
+  body:not(.still66) #cards .card[data-slot] {transition:translate .24s,box-shadow .24s,border-color .24s}
+  body:not(.still66) #cards .card[data-slot]:hover {translate:0 -4px}
+  body:not(.still66) #cards .cover img {transition:scale .42s cubic-bezier(.18,.76,.19,1)}
+  body:not(.still66) #cards .card:hover .cover img {scale:1.05}
+  body:not(.still66) #cards .track i {transform-origin:left;animation:progress108 .62s cubic-bezier(.22,.72,.28,1);transition:width .4s}
+  body:not(.still66) #rail .line[aria-current=step] span {animation:step108 .32s ease-out}
+  body:not(.still66) #dock:not([hidden]) {animation:panel108 .24s ease-out}
+  body:not(.still66) dialog[open] {animation:dialog108 .2s ease-out}
+  body:not(.still66) :is(#advance,.primary,#assistant108)[data-slot]:enabled:active {scale:.97}
+  body:not(.still66) #faces input[role=switch]::before {transition:transform .2s ease-out}
+}
+@keyframes step108 {from{scale:.8}60%{scale:1.1}to{scale:1}}
+@keyframes progress108 {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes panel108 {from{opacity:.55;translate:18px 0}to{opacity:1;translate:0 0}}
+@keyframes dialog108 {from{opacity:.3;scale:.98}to{opacity:1;scale:1}}
+
+form.field[aria-busy=true] [data-slot=button][type=submit] {cursor:progress;opacity:.83}
+form.field[aria-busy=true] [data-slot=button][type=submit] svg {display:none}
+form.field[aria-busy=true] [data-slot=button][type=submit]::after {
+  content:'';display:inline-block;vertical-align:middle;margin-left:6px;width:12px;height:12px;
+  border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.still66) form[aria-busy=true] [type=submit]::after {animation:busy108 .75s linear infinite}
+}
+@keyframes busy108 {to{transform:rotate(360deg)}}

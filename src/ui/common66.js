@@ -26,6 +26,7 @@ function lookPanel66(){
    d=document.createElement('dialog');d.id='lookPanel66';d.className='modal66'
    document.body.append(d)
  }
+ if(window.shell108)return shell108.appearance(d,host)
  d.innerHTML='<div class="row66"><b>工作台外观</b><button class="x66" aria-label="关闭" onclick="this.closest(\'dialog\').close()">×</button></div>'+
  '<p>主页、向导、板图控件和标题栏保持同一套配色。</p><section class="colors66"></section>'+
  '<label><input id="night66" type="checkbox"> 深色外观</label><label><input id="still66" type="checkbox"> 减少动态效果</label>'+
@@ -62,14 +63,15 @@ function mountLook66(){
  if(!bar||$('rec66'))return
  const wrap=document.createElement('div')
  wrap.className='controls66'
- wrap.innerHTML='<button id="palette66" aria-label="工作台外观" title="主题和动效" onclick="lookPanel66()"><svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 10-10c0 6-7 1-7 5 0 2 2 5-3 5Z"/><path stroke-width="3.2" d="M7 10h.01M11 6.8h.01M16 9h.01M8 15h.01"/></svg></button>'+
+ if(window.shell108)shell108.toolbar(wrap,lookPanel66,present66)
+ else wrap.innerHTML='<button id="palette66" aria-label="工作台外观" title="主题和动效" onclick="lookPanel66()"><svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 10-10c0 6-7 1-7 5 0 2 2 5-3 5Z"/><path stroke-width="3.2" d="M7 10h.01M11 6.8h.01M16 9h.01M8 15h.01"/></svg></button>'+
  '<button id="rec66" title="切换演示视图 · F8" onclick="present66()"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H3ZM12 17v4m-4 0h8M10 8l4 2.5-4 2.5Z"/></svg><span></span></button>'
  bar.append(wrap);applyLook66(host.look)
 }
 function hero66(art){
  const hero=art.closest('.hero')
  if(!hero)return
- const control=document.createElement('button')
+ const control=window.control108?.('button')||document.createElement('button')
  control.className='heroControl66';control.textContent='分层示意  ↗';control.setAttribute('aria-pressed','false')
  control.onclick=()=>{
    const open=hero.classList.toggle('open66')

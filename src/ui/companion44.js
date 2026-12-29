@@ -233,7 +233,8 @@
     messages.append(el('small',pageTitle(t.step)+status,'step44'),el('div',t.q,'mine'))
     const a=t.reply, bubble=el('div','','reply answer44')
     const kind={local:'本机提示',reference:'AI 建议 · 可核对来源',question:'AI 追问 · 缺少直接依据'}
-    bubble.append(el('b',a.plan83?.composed99?'AI 建议 · 当前进度':kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    if(window.shell108)shell108.answer(bubble,a.plan83?.composed99?'AI 建议 · 当前进度':kind[a.kind]||'待核对',a)
+    else bubble.append(el('b',a.plan83?.composed99?'AI 建议 · 当前进度':kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
     if(a.review105?.length){
       const checks=el('section','')
       checks.append(el('b','打样前逐项核对 · 工作区补充'))
@@ -459,7 +460,12 @@
     area.setAttribute('aria-label','将发送至 '+aiName()+' 的完整文字')
     if(prompt.startsWith('你是复刻规划器'))d.append(el('p','查询预览内的资料摘要和用户勾选进度，不发送本地备注，最多 8 次模型请求。可定位本页内容。若预览含公开补查，可读当前公开页与最多两个源码附件，新增内容只反馈状态和计数。不会勾选进度、下单或写入设备。'))
     if(prompt.startsWith('你是只读复刻助手'))d.append(el('p','工程助手仅查询当前位号。最多 7 次模型请求，包含纠错。明确请求定位时会打开板图，不写入 EDA。'))
-    d.append(el('h2','确认本轮对话'),el('p','发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)),area,
+    const description108='发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)
+    if(window.shell108){
+      const notices=[...d.childNodes]
+      shell108.preview(d,description108,area)
+      d.querySelector('h2').after(...notices)
+    }else d.append(el('h2','确认本轮对话'),el('p',description108),area,
       control('返回修改',()=>d.close('cancel')),control('确认发送',()=>d.close('send'),'primary'))
     document.body.append(d)
     return new Promise(resolve=>{
@@ -632,8 +638,10 @@
   const aiName=()=>matrix()?'DeepSeek 官方 Flash':({openai:'OpenAI',gemini:'Google Gemini',silicon:'硅基流动',minimax:'MiniMax',qianfan:'百度千帆',tencent:'腾讯云 TokenHub',spark:'讯飞星火',glm:'智谱 GLM-4.7-Flash',qwen:'百炼 Qwen Plus'})[vendor46]||'DeepSeek 官方 Flash'
   let vendor46='deepseek'
   if(window.fl46)window.addEventListener('DOMContentLoaded',()=>{
-    const d=$('settings'),s=el('select',''),input=el('input',''),hint=el('p','')
-    const model=el('input','');model.id='model47';model.placeholder='控制台模型 ID'
+    const d=$('settings')
+    const {s,input,hint,model}=window.shell108?.settings(d)||
+      {s:el('select',''),input:el('input',''),hint:el('p',''),model:el('input','')}
+    model.id='model47';model.placeholder='控制台模型 ID'
     s.id='vendor46';input.type='password';input.autocomplete='off';input.placeholder='此厂商的 API Key，仅本次会话使用'
     for(const [id,name] of [['deepseek','DeepSeek 官方 Flash'],['qianfan','百度千帆'],['tencent','腾讯云 TokenHub'],['spark','讯飞星火'],['minimax','MiniMax 中国'],['silicon','硅基流动'],['openai','OpenAI'],['gemini','Google Gemini'], ['qwen','阿里云百炼 · Qwen Plus（北京）'],['glm','智谱 · GLM-4.7-Flash']])s.add(new Option(name,id))
     s.onchange=()=>{model.hidden=!['qianfan','tencent','spark','openai','gemini','silicon','minimax'].includes(s.value);model.value=({minimax:'MiniMax-M4',qianfan:'deepseek-v4.1-flash',spark:'generalv3.5'})[s.value]||'';input.value='';input.hidden=s.value==='deepseek';hint.textContent=input.hidden?'使用本机 Windows 凭据。':'独立账户计费。仅作接口适配，未验证你的账户。'}
@@ -646,7 +654,8 @@
       d.close();if(ready())wizard()
     },'primary')
     apply.id='apply46'
-    d.replaceChildren(el('h2','选择文字助手'),el('p','通用七步教程和追问使用所选服务。配图识别和点阵专用指导始终使用 DeepSeek，发送前请核对接收方。更换后早先的对话和识图文字可能随预览发送。'),s,model,input,hint,control('取消',()=>d.close()),apply)
+    if(window.shell108)$('apply46').onclick=apply.onclick
+    else d.replaceChildren(el('h2','选择文字助手'),el('p','通用七步教程和追问使用所选服务。配图识别和点阵专用指导始终使用 DeepSeek，发送前请核对接收方。更换后早先的对话和识图文字可能随预览发送。'),s,model,input,hint,control('取消',()=>d.close()),apply)
     s.onchange()
   })
   if(window.fl48)window.addEventListener('DOMContentLoaded',()=>{
