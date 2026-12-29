@@ -2,6 +2,8 @@ let spaceKey='',spaceSeq=0,spaceTimer=0,spaceQueue=Promise.resolve(),spaceLoadin
 let cart={values:{},sources:{}}
 let boardWork={},incidentLog=[],lastUI=''
 function spaceReset(){
+ clearTimeout(spaceTimer)
+ saveNotice101('')
  spaceKey='';spaceSeq=0;cart={values:{},sources:{}};boardWork={};incidentLog=[];lastUI=''
  $('spaceStatus').textContent='尚未保存'
 }
@@ -422,25 +424,88 @@ function spaceSnapshot(){
 }
 function spaceChanged(){
  if(!liveId||active||switching||spaceLoading||!data.groups)return
+ changeCount101++
+ if(closeGate101&&window.flushResult101==='saved')window.flushResult101='changed'
  clearTimeout(spaceTimer)
  spaceTimer=setTimeout(()=>saveSpace(),360)
 }
-function saveSpace(){
+function saveNotice101(message,code=''){
+ let panel=$('saveNotice101')
+ if(!message){panel?.remove();return}
+ if(!panel){
+  panel=el('section','');panel.id='saveNotice101';panel.setAttribute('role','alert')
+  document.body.append(panel)
+ }
+ panel.replaceChildren(el('strong','进度尚未保存'),el('span',message))
+ const retry=el('button',code==='concurrent'?'另存一份':'重试保存')
+ retry.onclick=async()=>{
+  retry.disabled=true
+  try{await saveSpace(code==='concurrent')}finally{retry.disabled=false}
+ }
+ panel.append(retry)
+}
+window.saveNotice101=saveNotice101
+let changeCount101=0,closeGate101=null,saveRequest101=0
+window.releaseClose101=()=>{
+ saveRequest101++
+ if(closeGate101){
+   closeGate101.close()
+   closeGate101.remove()
+   closeGate101=null
+ }
+}
+window.flushSpace101=(closing=false)=>{
+ if(closing&&!closeGate101){
+   // A native modal also makes the nested guide frame inert. No click or
+   // keystroke can race the native window's save acknowledgement.
+   closeGate101=el('dialog','正在保存进度…')
+   closeGate101.id='closing101'
+   closeGate101.oncancel=e=>e.preventDefault()
+   document.body.append(closeGate101);closeGate101.showModal()
+ }
+ const request=++saveRequest101
+ window.flushResult101='pending'
+ ;(async()=>{
+  for(let i=0;i<4;i++){
+   const before=changeCount101
+   const ok=await saveSpace()
+   if(request!==saveRequest101)return
+   if(!ok)break
+   if(before===changeCount101){window.flushResult101='saved';return}
+  }
+  if(!$('saveNotice101'))saveNotice101('关闭前仍有改动，已保留窗口。请稍后重试。')
+  window.flushResult101='failed'
+  window.releaseClose101()
+ })().catch(()=>{
+   if(request!==saveRequest101)return
+   window.releaseClose101()
+   saveNotice101('关闭前保存失败，窗口已保留。');window.flushResult101='failed'
+ })
+}
+function saveSpace(makeCopy=false){
  clearTimeout(spaceTimer)
  const run=async()=>{
   if(!liveId||active||spaceLoading||!data.groups)return true
   const model=data,id=liveId
   const ui=spaceSnapshot(),signature=JSON.stringify(ui)
-  if(lastUI===signature&&spaceKey)return true
+  if(!makeCopy&&lastUI===signature&&spaceKey){saveNotice101('');return true}
   $('spaceStatus').textContent='正在保存…'
   try{
-   const r=await api.workspace_save(id,spaceKey,{...ui,seq:++spaceSeq})
-   if(!r.key)throw Error(r.error)
-   if(model!==data)return false
+   const r=await api.workspace_save(id,makeCopy?'':spaceKey,{...ui,seq:++spaceSeq})
+   if(model!==data||id!==liveId)return false
+   if(!r.key){
+    $('spaceStatus').textContent=r.error||'未能保存'
+    saveNotice101($('spaceStatus').textContent,r.code)
+    return false
+   }
+   saveNotice101('')
    spaceKey=r.key;lastUI=signature
    $('spaceStatus').textContent='已保存到本机'
    return true
-  }catch(e){$('spaceStatus').textContent='保存失败，请重试或导出进度';return false}
+  }catch(e){
+   if(model===data){$('spaceStatus').textContent='保存中断，请重试';saveNotice101('请保持窗口打开，再试一次。')}
+   return false
+  }
  }
  spaceQueue=spaceQueue.then(run,run);return spaceQueue
 }
@@ -506,7 +571,7 @@ async function openSpace(key){
  finally{spaceLoading=false}
 }
 function snapshotLabel44(row){
- const type=row.hasBoard===true?'含工程导出':row.hasBoard===false?'网页资料':'已有记录'
+ const type=row.hasBoard===true?'含工程导出':row.hasEvidence?'已补充板图':row.hasBoard===false?'网页资料':'已有记录'
  return type+(['F421','M412'].includes(row.variant)?' · '+row.variant:'')
 }
 async function listSpaces(resume=false){

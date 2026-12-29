@@ -33,10 +33,35 @@
    if(target&&['scan','lesson'].includes(id)&&!target.disabled)target.click()
    if(id==='supply'&&!target)$('plus').click()
  }
- function show(which){
+ // Decode just the selected view. The workspace never leaves process memory.
+ const views101={home:'__HOME64__',guide:'__GUIDE64__'}
+ const pages101=new Map()
+ let request101=0
+ async function unpack101(encoded){
+   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+   const text=await new Response(stream).text()
+   if(!text.includes('host.loaded(window,'))throw Error('Missing studio view')
+   return text
+ }
+ async function show(which){
    if(screen===which)return
+   const request=++request101
    screen=which;child=null
-   frame.srcdoc=which==='home'?HOME64:GUIDE64
+   frame.setAttribute('aria-busy','true')
+   try{
+     if(!pages101.has(which))pages101.set(which,unpack101(views101[which]))
+     const page=await pages101.get(which)
+     if(request===request101&&screen===which)frame.srcdoc=page
+   }catch{
+     pages101.delete(which)
+     if(request===request101){
+       screen='';toggle(true)
+       $('msg').textContent='新版工作区未能加载。可以先使用当前工作台，更新 WebView2 后点「返回新版工作区」重试。'
+     }
+   }finally{
+     if(request===request101)frame.removeAttribute('aria-busy')
+   }
  }
  function status(){
    const ev=cart.material46?.evidence,board=linkedBoard&&boardData
@@ -48,17 +73,19 @@
    const proof=proof55(data,publicTag,linkedBoard,cart,pos,verified,localDocs())
    const confirm=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
    const extra=cart.bank66||[],bank=ev?[ev,...extra]:[]
-   return {fabViews92:pos===2?bank.filter(e=>e.tag87):[],fab88:data.fab88||{},checks88:cart.checks88||{},id:liveId,branches84:branches84(cart),labels84:milestones84,files84:materials84(cart),known95:!!cart.files84?.known95,plan83:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
+   const parts=parts101(cart,data.url),files=programFiles101(data,cart)
+   const fit=firmwareFit101(ev,files)
+   return {author101:data.author101||{},fit101:fit,parts101:parts,fabViews92:pos===2?bank:[],fab88:data.fab88||{},checks88:cart.checks88||{},id:liveId,branches84:branches84(cart),labels84:milestones84,files84:materials84(cart),known95:!!(cart.files84?.known95||cart.files84?.programs101?.length),plan83:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null,metrics:data.metrics66||{},partial:data.partialMaterials||{},lesson:sheet?cart.lesson45:null,
      boards80:pos===3?boardList80(cart,bank,data.url,sheet?cart.lesson45:null):[],
      materials:bank.map(x=>({name:boardName(x),refs:x.links57?.length||0,groups:x.groups61?.length||0,origin:x.origin66||'file'})),
-     stock:(ev?.groups61||[]).map(g=>!!cart.stock89?.[stockKey89(ev,g)]),tick:cart.tick66||{},url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
+     stock:parts.stock,tick:parts.tick,url:data.url,key:spaceKey,cover:clean(data.cover),pos,verified,star:star(spaceKey),
      title:(data.title||'本机项目').split(' - 立创')[0].slice(0,90),route:route[pos],proof,
      step:sheet||local,ai:!!sheet,ev,points,
-     purchase79:pos===3&&ev?.groups61?.length&&ev.links57?.length&&!sheet?.mount59
+     purchase79:pos===3&&ev?.groups61?.length&&ev.links57?.length&&!sheet?.mount59&&(sheet?.choices60?.length||sheet?.intent62)
        ?reviewPlan79(ev,sheet?.choices60||[],cart,sheet?.intent62):null,board:view||(!ev&&board?.border?board:null),
      lines:ev?.lines||(!ev&&board?.lines)||[],name:ev?.head||board?.name||publicTag||'未关联 PCB',
-     boards:ev?.tag87?bank.map(x=>({...data.coverage?.boards?.find(b=>b.tag===x.tag87),tag:x.tag87,name:x.board66})):data.coverage?.boards||[],tag:publicTag,kit:data.kit,files:data.firmware?.entries||[],packs95:data.firmware?.packages||[],routes97:data.firmware?.routes97||[],clues95:data.firmware?.clues||[],
-     notes:notes[pos]||'',lock:document.querySelector('#wizard .wStatus')?.textContent||'',
+     boards:ev?bank.map((x,i)=>({...data.coverage?.boards?.find(b=>x.tag87&&b.tag===x.tag87),tag:x.tag87||'local-'+i,name:x.board66})):data.coverage?.boards||[],tag:ev?.tag87||(!ev?publicTag:'local-0'),kit:data.kit,files,packs95:data.firmware?.packages||[],routes97:data.firmware?.routes97||[],clues95:data.firmware?.clues||[],
+     notes:notes[pos]||'',previousNotes101:cart.previousNotes101?.[pos-5]||'',revision101:revision80(cart),lock:document.querySelector('#wizard .wStatus')?.textContent||'',
      can:!!confirm&&!confirm.disabled,esp:!$('espEntry').hidden,group:data.groups[route[pos][5]]||[]}
  }
  async function refresh(){
@@ -101,7 +128,7 @@
    if(active||reading||$('go').disabled){child?.toast('项目正在准备，请稍后重试');return}
    reading=true;child?.pending?.(true)
    const pulse=plain?flow66.begin('整理项目','读取公开文字','本机'):flow66.read(url)
-   child?.toast(plain?'正在读取公开文字…':'正在打开立创原页，请等待资料预览…')
+   // The progress panel already announces each real step.
    $('url').value=url
    try{
      if(plain)await start(false)
@@ -120,7 +147,7 @@
  function confirmStep(){
    const b=[...document.querySelectorAll('#wizard .wActions button')].find(x=>/^确认并继续|^确认自查完成/.test(x.textContent))
    if(b&&!b.disabled&&pos===verified&&(pos<2||child.document.getElementById('check64')?.checked)&&!child.document.getElementById('advance')?.disabled)b.click()
-   else tool('note')
+   else child?.toast(document.querySelector('#wizard .wStatus')?.textContent||'先按提示核对本步，再继续')
  }
  function ask(s){if(!active&&!spaceLoading)window.coach44.open(s||'')}
  function star(key){return starred.has(key)}
@@ -164,10 +191,11 @@
      else {$('qa').close();child.toggleSteps65()}
    }
  }
- const look={dark:false,motion:false,manual3d:false,staychat:false,sheet70:false,accent:'blue',present:false}
+ const look={large101:false,list101:false,homefold101:false,dark:false,motion:false,manual3d:false,staychat:false,sheet70:false,accent:'blue',present:false}
  let lookVersion=0,boardBusy66=false
  function applyLook(){
    document.body.classList.toggle('flowDark66',look.dark)
+   document.body.classList.toggle('large101',look.large101)
    document.body.classList.toggle('flowStill66',look.motion)
    document.body.classList.toggle('present66',look.present)
    child?.applyLook66(look)
@@ -176,14 +204,14 @@
  async function readLook66(){
    const v=lookVersion
    try{
-     const [dark,motion,jade,violet,manual3d,staychat,sheet70]=await Promise.all(['dark','motion','jade','violet','manual3d','staychat','sheet70'].map(k=>api.preference64('look66:'+k,null)))
+     const [dark,motion,jade,violet,manual3d,staychat,sheet70,large101,list101,homefold101]=await Promise.all(['dark','motion','jade','violet','manual3d','staychat','sheet70','large101','list101','homefold101'].map(k=>api.preference64('look66:'+k,null)))
      if(v!==lookVersion)return
-     Object.assign(look,{dark,motion,manual3d,staychat,sheet70,accent:jade?'jade':violet?'violet':'blue'});applyLook()
+     Object.assign(look,{dark,motion,manual3d,staychat,sheet70,large101,list101,homefold101,accent:jade?'jade':violet?'violet':'blue'});applyLook()
    }catch{}
  }
  let prefChange=Promise.resolve()
  function setLook66(k,v){
-   if(['dark','motion','present','manual3d','staychat','sheet70'].includes(k))look[k]=!!v
+   if(['dark','motion','present','manual3d','staychat','sheet70','large101','list101','homefold101'].includes(k))look[k]=!!v
    else if(k==='accent'&&['blue','jade','violet'].includes(v))look[k]=v
    else return
    if(k!=='present')lookVersion++
@@ -309,26 +337,44 @@
      })
    }
  }
- function tick66(ref,checked){
-   if(!cart.material46?.evidence?.links57?.some(x=>x.ref===ref))return
-   cart.tick66??={}
-   if(checked)cart.tick66[ref]=true
-   else delete cart.tick66[ref]
-   invalidate98(cart)
+ function progress101(step){
+   if(verified>step){
+     verified=step
+     wizard()
+     child?.toast('记录已变化，请从这一步重新核对。')
+   }else document.querySelector('#wizard .lessonCard')?.dispatchEvent(new Event('progress101'))
    spaceChanged()
+ }
+ function tick66(ref,checked,ev){
+   if(pos!==4||boardBusy66||!setPart101(cart,data.url,ev,'tick',ref,checked))return false
+   progress101(4)
+   return true
+ }
+ function check88(name,value){
+   const count=child?.acceptanceRows101?.().length
+   if(pos!==6||!count||!Number.isInteger(name)||name<0||name>=count||!['未测试','正常','异常','不适用'].includes(value))return false
+   cart.checks88??={}
+   cart.checkCount101=count
+   cart.checks88[name]=value
+   invalidate98(cart)
+   progress101(6)
+   return true
  }
  async function activateBoard66(all){
    if(!all?.[0]||!data.groups||window.lessonBusy66||chatBusy||active||spaceLoading||switching)return false
    if(JSON.stringify(all).length>3300000){child.toast('板图总量较大，请分别导入单板。已保留当前资料。');return false}
    const id=liveId,owner=cart
    $('qa').close()
-   const previous={...cart},done=verified
+   const previous={...cart},done=verified,prevNotes=notes
+   const stage=keepStage101(cart,notes,verified)
+   const same=sameBoards101([cart.material46?.evidence].filter(Boolean),[all[0]])
    change80(cart,all,data.url)
-   verified=Math.min(verified,1)
+   const restored=switched101(cart,stage,notes,verified,same)
+   verified=restored.verified;notes=restored.notes
    if(!await saveSpace()){
      if(owner===cart&&liveId===id){
        for(const k of Object.keys(cart))delete cart[k]
-       Object.assign(cart,previous);verified=done
+       Object.assign(cart,previous);verified=done;notes=prevNotes
        child.toast('板图保存失败，保留原有进度。请检查工作区容量。')
      }
      return false
@@ -451,7 +497,8 @@
      if(!args.length)return child.toast('请先补充工程或带芯片型号的 BOM')
      if(!confirm('在官方目录检索，最多读取 3 份 PDF。候选型号为 '+args.join('、')+'。不发工程文件。'))return
    }
-   if(op==='public'&&!confirm('尝试读取本项目公开列表中的最多两个源码附件，不使用账号。成功后替换当前源码索引。'))return
+   if(op==='public'&&cart.files84?.programs101?.length)return child.toast('已有本机程序，已保留。可手动导入新版本。')
+   if(op==='public'&&!confirm('优先使用本轮已查到的公开线索。没有缓存时会重新检查原页和最多两个公开附件，不使用账号。成功后更新源码索引，不会执行程序。'))return
    collecting84=true
    const button=child.document.getElementById('find95-'+op)||child.document.getElementById('acquire84-'+op)
    const saved=button?.textContent
@@ -460,18 +507,28 @@
      const r=await api.library84(id,op,args)
      if(owner!==cart||liveId!==id||seq!==cart.serial84||rev!==revision80(cart)||r.cancel)return
      if(r.error)return child.toast(r.error)
-     if(!(r.boards?.length||r.attachments?.length||r.manuals?.length))return child.toast(op==='public'?'没有可读取的公开源码，请从作者原页下载并导入 ZIP。':'没有新增可核对的资料，已有记录已保留')
+     if(!(r.boards?.length||r.attachments?.length||r.manuals?.length||r.programs101?.length))return child.toast(op==='public'?'没有可读取的公开源码，请从作者原页下载并导入 ZIP。':'没有新增可核对的资料，已有记录已保留')
      const files=cart.files84??={}
      if(r.boards){if(!r.boards.every(x=>Array.isArray(x.rows)))return child.toast('板件摘要缺失');files.boards=r.boards;delete files.manuals}
      if(r.attachments){
-       if(op==='public'&&!r.source?.length&&files.source?.length)return child.toast('未找到新源码，原索引保留')
+       if(op==='public'&&(!r.source?.length||files.programs101?.length))return child.toast(files.programs101?.length?'已保留你导入的程序。按需再从作者原页选取新版本。':'未找到可读的源码，现有记录保留')
+       if(r.digest101&&r.digest101===files.digest101)return child.toast('已核对，这份文件与当前版本相同。原有进度已保留。')
+       files.digest101=r.digest101
+       files.linkedPackage101=r.linkedPackage101
+       files.programs101=r.programs101||[]
+       notes=changeProgram101(cart,data.url,notes)
+       verified=Math.min(verified,5)
        files.attachments=r.attachments;files.source=r.source||[];files.known95=!!r.known95
      }
      if(r.manuals)files.manuals=r.manuals
-     cart.serial84=(cart.serial84||0)+1
-     delete cart.plan83
-     spaceChanged();refresh()
-     child.toast(pos===5?'程序资料已更新，请核对版本和文件名。':'已更新资料，请重新规划以核对新证据')
+     invalidate98(cart)
+     if(r.boards){
+       carryAssembly101(cart)
+       cart.extraRev44=(cart.extraRev44||0)+1
+       resetChecks101(cart,true);verified=Math.min(verified,1)
+     }
+     wizard();spaceChanged()
+     if(pos!==5||!r.programs101?.length)child.toast(pos===5?'程序资料已更新，请核对版本和文件名。':'已更新资料，请重新规划以核对新证据')
      return true
    }catch{child?.toast('读取失败，原数据已保留')}
    finally{collecting84=false;if(button){button.disabled=false;button.textContent=saved}}
@@ -487,15 +544,19 @@
    if(!cart.files84?.manuals?.length&&(cart.files84?.boards?.length||cart.material46?.evidence))await acquire84('sheets')
    if(owner===cart&&id===liveId)ask('请查阅全部资料，按当前进度规划项目任务树')
  }
- return {targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
-    if(!ev||ev!==cart.material46?.evidence||!ev.groups61?.[i])return false
-    cart.stock89??={}
-    const key=stockKey89(ev,ev.groups61[i])
-    if(on)cart.stock89[key]=true
-    else delete cart.stock89[key]
-    invalidate98(cart)
-    spaceChanged()
+ function quantities101(ev,values){
+   if(ev!==cart.material46?.evidence||pos!==3||boardBusy66||!Array.isArray(values))return false
+   const keys=[ev,...cart.bank66||[]].map(key80)
+   if(keys.length!==values.length||keys.includes(null)||new Set(keys).size!==keys.length||
+      values.some(v=>!Number.isSafeInteger(v)||v<0||v>99)||!values.some(Boolean))return false
+   cart.quantities101=Object.fromEntries(keys.map((key,i)=>[key,values[i]]))
+   spaceChanged()
+   return true
+ }
+ return {quantities101,targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
+    if(pos!==3||boardBusy66||!setPart101(cart,data.url,ev,'stock',i,on))return false
+    progress101(3)
     return true
-   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88:(name,value)=>{cart.checks88??={};cart.checks88[name]=value;invalidate98(cart);spaceChanged()},gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),focus98:()=>({conflict:pos===3?conflict98(cart):"",plan:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null}),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
+   },photo93:(code,label)=>api.photo93(code,label),link93:code=>api.product_link(code),build96:(id,label,op)=>api.build96(id,label,op),save95:(id,label)=>api.save_program(id,(data.firmware?.packages||[]).indexOf(label)),save88:(id,tag)=>api.save_fab88(id,tag),check88,gather84,acquire84,update84,meter74:(fp,data)=>api.meter74(liveId,fp,data),sheet70:(fp,ref)=>api.lookup70(liveId,fp,ref),mapping69,remember69,follow69,command65,replyPins,look,setLook66,boards66,pickBank66,tick66,step67:fp=>api.step67(liveId,fp),scene:()=>api.scene66(),pref:v=>api.preference64("fold",v),focus98:()=>({conflict:pos===3?conflict98(cart):"",plan:cart.plan83?.rev===revision80(cart)&&cart.plan83.done===verified?cart.plan83:null}),snapshot:status,boot,loaded,clean,home,open,analyze,tool,ask,star,favorite,confirmStep,note,refresh,
    closeChat:()=>$('qa').close(),next:n=>{if(!chatBusy){$('qa').close();goStep(n)}else child.toast('请等待当前回答完成')},advanced:()=>tools(),switchBoard:tag=>pickPCB(tag),source:()=>window.guide63.actions.open()}
 })()

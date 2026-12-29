@@ -194,7 +194,7 @@ let selectionOK=false
 /*PROJECT_SPACE*/
 /*COACH44*/
 function restartWizard(){selectionOK=false;pos=verified=0;notes=[];guided=true;boardData=null}
-function goStep(n){if(pos!==n)$('question').value='';pos=n;stage=route[n][5];render();$('wizard').scrollIntoView({block:'start'})}
+function goStep(n){if(pos!==n)$('question').value='';pos=n;stage=route[n][5];render();spaceChanged();$('wizard').scrollIntoView({block:'start'})}
 function mcuRoute(){
  const entries=data.firmware?.entries||[]
  const lines=data.kit?.lines||[]
@@ -528,7 +528,11 @@ function wizard(){
  
  
  const note=el('textarea','');note.rows=2;note.className='stepNote';note.value=notes[pos]||'';note.placeholder=pos===6?'请填写真实观察结果与差异' :pos===5?'记录程序版本和实际结果，或无需烧录的依据':'可选 · 记录疑问或核对结果，仅随进度导出'
- note.oninput=()=>{const changed=!!notes[pos]?.trim()!==!!note.value.trim();notes[pos]=note.value;refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(note)
+ note.oninput=()=>{const changed=!!notes[pos]?.trim()!==!!note.value.trim();notes[pos]=note.value
+  if(pos>=5&&verified>pos&&blocker()){
+    verified=pos;invalidate98(cart);setTimeout(wizard,0)
+  }
+  refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(note)
  const localStop44=window.coach44?.noteHelp(note,pos)
  const status=el('div','','wStatus');status.setAttribute('role','status')
  const foot=el('div','','wActions')
@@ -555,14 +559,20 @@ function wizard(){
   if(pos===5&&data.kit?.circuit?.alerts.some(x=>/工程目标|源码配置指向/.test(x)))return '目标不一致，核实对应版本并更新工程或配置后再继续。'
   if(pos===5&&modulePlan()&&!modulePlan().matched)return '先核对改键软件及唯一候选文件。'
   if(pos===2&&missingGerber)return '缺少 Gerber，不能确认制板。可继续预习其他步骤。'
-  if(pos>=1&&!board&&!(partial&&pos<4))return '请先关联真实 PCB，或使用预习浏览。'
+  const hasGuide=window.studio64&&boardReady101(cart.material46?.evidence)
+  if(pos>=1&&!board&&!hasGuide&&!(partial&&pos<4))return '请先关联真实 PCB，或使用预习浏览。'
+  if(window.studio64){
+   const hold=reviewBlock101(cart,data,pos)
+   if(hold)return hold
+  }
   if(pos===4&&selector&&!selectionOK)return '请先核对电源选择题。'
-  if(pos===4&&$('fcount').textContent.split(' / ')[0]!==String(points.length))return '还有位置未复核。可先预习烧录，不要直接操作实板。'
+  if(pos===4&&!hasGuide&&$('fcount').textContent.split(' / ')[0]!==String(points.length))return '还有位置未复核。可先预习烧录，不要直接操作实板。'
   if(pos===5&&flashSessions.get(data)?.block)return flashSessions.get(data).block
   if(pos===5&&isCore()&&!data.groups[3].some(t=>Array.isArray(t.inventory)&&t.inventory.some(n=>/\.(hex|wvproj|mrs-workspace)$/i.test(n)))&&!note.value.trim())return '缺少固件依据。请重读目录，或在笔记记录已人工核对的工程与版本。'
   if(pos>=5&&(!note.value.trim()||/^(未测试|未实测|未验证|未烧录|待测试|待验证|暂无|无|跳过|未完成|未操作|没测|未测|待测|未开始|预习)[。！.!…]*$/.test(note.value.trim())))return pos===5?'请记录实际使用的固件版本与运行现象，或说明无需烧录的依据。':'请填写预期效果和实际观察，未测试时保留此步。'
   return ''
  }
+ body.addEventListener('progress101',()=>refresh())
  body.addEventListener('flashcheck',()=>refresh())
  const advance=btn(pos===6?'确认自查完成':'确认并继续 →',()=>{if(blocker()||pos!==verified)return;verified++;goStep(Math.min(verified,6))},'primary')
  function refresh(){const msg=blocker();advance.disabled=!!msg;status.textContent=msg}
@@ -615,9 +625,15 @@ async function pickPCB(tag,first=false){
    const out=await api.public_board(version,tag)
   if(!out.token||version!==liveId)return
    const bank=[cart.material46?.evidence,...cart.bank66||[]]
+   const previous101=keepStage101(cart,notes,verified)
    const found=bank.find(x=>x?.tag87===out.tag)
    if(found&&found!==bank[0])change80(cart,[found,...bank.filter(x=>x!==found)],data.url)
+   const before101=verified
    rememberBoard();clearBoard();publicTag=out.tag
+   if(!first&&found){
+    const restored=switched101(cart,previous101,notes,before101,true)
+    verified=restored.verified;notes=restored.notes
+   }
   window.bindPublicBoard(out)
   const saved=boardWork[publicTag]
   if(saved&&linkedBoard){
@@ -626,7 +642,14 @@ async function pickPCB(tag,first=false){
    linkedBoard.count=$('fcount').textContent
   }
   $('msg').textContent=out.label
-  if(!first){if(!found)revised('目标板变化');wizard();journey()}
+  if(!first){
+    if(!found){
+     if(cart.material46?.evidence) supplement80(cart,{note:'',vision:''})
+     cart.checks88={};delete cart.stages101
+     revised('目标板变化')
+    }
+    wizard();journey()
+   }
  }finally{switching=false;spaceChanged()}
 }
 function drawKit(body,btn){

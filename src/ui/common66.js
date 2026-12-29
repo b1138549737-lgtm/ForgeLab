@@ -5,6 +5,8 @@ function applyLook66(look){
  const body=document.body
  body.classList.toggle('dark',look.dark)
  body.classList.toggle('still66',still66())
+ body.classList.toggle('large101',!!look.large101)
+ if(!guideMode66)window.syncHome101?.(look)
  body.classList.toggle('present66',look.present)
  body.dataset.palette=look.accent
  document.documentElement.style.colorScheme=look.dark?'dark':'light'
@@ -27,6 +29,7 @@ function lookPanel66(){
  d.innerHTML='<div class="row66"><b>工作台外观</b><button class="x66" aria-label="关闭" onclick="this.closest(\'dialog\').close()">×</button></div>'+
  '<p>主页、向导、板图控件和标题栏保持同一套配色。</p><section class="colors66"></section>'+
  '<label><input id="night66" type="checkbox"> 深色外观</label><label><input id="still66" type="checkbox"> 减少动态效果</label>'+
+ '<label><input id="large10169" type="checkbox"> 放大阅读文字</label>'+
  '<p>减少动态效果时，镜头会直接到达目标位置。也会尊重系统动画设置。</p>'+
  '<p><b>助手与板图</b></p>'+
  '<label><input id="staychat69" type="checkbox"> 保持对话，点击位号才打开板图</label>'+
@@ -39,7 +42,7 @@ function lookPanel66(){
    btn.onclick=()=>{host.setLook66('accent',k);for(const node of d.querySelectorAll('[data-key]'))node.setAttribute('aria-pressed',String(node===btn))}
    d.querySelector('section').append(btn)
  }
- for(const k of ['staychat','manual3d','sheet70']){
+ for(const k of ['staychat','manual3d','sheet70','large101']){
    $(k+'69').checked=host.look[k]
    $(k+'69').onchange=e=>host.setLook66(k,e.target.checked)
  }

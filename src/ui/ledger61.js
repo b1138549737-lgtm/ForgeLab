@@ -33,7 +33,7 @@ function ledger61(ev,rows,decisions,confirmed,hold=false,review=new Set()){
       seen.add(ref)
       const p=parts.get(ref)
       let status=states.get(ref)||'计入'
-      if(!p||!group.valid||!p.linked||p.issue||!p.label||group.label==='规格待补')status='待核'
+      if(!p||!group.valid||!p.linked||p.issue||!p.label||group.label==='规格待补'||group.reason101||group.hold101)status='待核'
       if(p?.linked&&/^(NC|DNI|DNP)$/i.test(p.value60)&&states.get(ref)!=='待核')status='留空'
       if(hold||review.has(ref)||repeated.has(ref))status='待核'
       totals[status]++
@@ -159,12 +159,85 @@ function revision80(cart){
 function family80(cart,boards){
  return JSON.stringify([cart.revision?.n||0,cart.extraRev44||0,boards.map(key80).sort()])
 }
+// Physical work belongs to the PCB, while AI advice belongs to a particular
+// set of documents. Adding an attachment must not discard a second board's work.
+function physicalStamp101(cart,board){
+ return JSON.stringify([cart.revision?.n||0,key80(board)])
+}
+function savedBoard101(cart,board,state,stamp){
+ return state&&(state.stamp===stamp||state.partsStamp===physicalStamp101(cart,board))?state:null
+}
+function lessonFor101(cart,url){
+ const lesson=cart.lesson45
+ return lesson&&lesson.url===url&&lesson.rev===revision80(cart)&&lesson.steps?.length===7?lesson:null
+}
+function carryAssembly101(cart){
+ const lesson=cart.lesson45
+ if(!lesson||lesson.rev!==revision80(cart))return
+ const sheet=lesson.steps?.[3]
+ if(sheet?.choices60?.length||sheet?.intent62||sheet?.mount59){
+   const {choices60,intent62,mount59}=sheet
+   cart.assembly101={url:lesson.url,key:key80(cart.material46?.evidence),choices60,intent62,mount59}
+ }
+}
+function assemblyFor101(cart,url){
+ const current=lessonFor101(cart,url)?.steps?.[3]
+ if(current)return current
+ const prior=cart.assembly101
+ if(prior?.url===url&&prior?.key===key80(cart.material46?.evidence))return prior
+ return null
+}
+function changeProgram101(cart,url,notes){
+ // An attachment changes the program and acceptance evidence, not what
+ // the user chose to populate. Keep notes accessible but never pre-confirm.
+ const lesson=lessonFor101(cart,url)
+ if(notes[5]||notes[6])cart.previousNotes101=notes.slice(5,7)
+ cart.rev46=(cart.rev46||0)+1
+ delete cart.agent82
+ resetChecks101(cart)
+ if(lesson)cart.lesson45={...lesson,rev:revision80(cart),source67:null,steps:lesson.steps.map((value,i)=>i<5?value:{
+     local:true,source:'本机核对 · 程序资料更新',ref:'',
+     action:i===5?'核对新文件的目标板与版本。':'按新程序说明重新核对预期效果。',
+     check:'更新程序资料后，请重新记录本次结果。'})}
+ invalidate98(cart)
+ return notes.slice(0,5)
+}
+const sourceFields101=['attachments','source','known95','programs101','digest101','linkedPackage101']
+function sourceSlice101(files){
+ return Object.fromEntries(sourceFields101.filter(k=>files?.[k]!==undefined).map(k=>[k,files[k]]))
+}
+function useSource101(cart,index){
+ const files={...cart.files84}
+ for(const k of sourceFields101)delete files[k]
+ if(index)Object.assign(files,index)
+ if(Object.keys(files).length)cart.files84=files
+ else delete cart.files84
+}
+function resetChecks101(cart,all=false){
+ cart.checks88={}
+ delete cart.checkCount101
+ const key=key80(cart.material46?.evidence)||'project'
+ const records={...cart.memory84}
+ for(const k of Object.keys(records))if(all||k===key){
+   const item={...records[k]}
+   delete item['已写入程序'];delete item['已验证']
+   records[k]=item
+ }
+ if(cart.memory84)cart.memory84=records
+ if(all&&cart.stages101){
+   const states={...cart.stages101}
+   for(const k of Object.keys(states))states[k]={...states[k],checks:{},checkCount:undefined,verified:Math.min(states[k].verified||0,1)}
+   cart.stages101=states
+ }
+}
 function supplement80(cart,updated){
  const old=cart.material46||{}
- for(const k of ['choice59','decisions60','confirm61','stock89','tick66','lesson45','agent82'])delete cart[k]
+ invalidate98(cart)
+ carryAssembly101(cart)
+ delete cart.lesson45;delete cart.agent82
  if(old.evidence!==updated.evidence){
-   delete cart.bank66
-   delete cart.boardStates80
+   for(const k of ['choice59','decisions60','confirm61','stock89','tick66','bank66','boardStates80','stages101','checks88','checkCount101','previousNotes101','quantities101','assembly101'])delete cart[k]
+   if(old.evidence)useSource101(cart,null)
  }
  cart.material46=updated
  cart.rev46=(cart.rev46||0)+1
@@ -172,23 +245,37 @@ function supplement80(cart,updated){
 function change80(cart,boards,url){
  const old=cart.material46||{},active=old.evidence,from=key80(active),to=key80(boards[0])
  const before=family80(cart,[active,...cart.bank66||[]]),after=family80(cart,boards)
+ const previous=[active,...cart.bank66||[]]
+ const kept=new Set(boards.filter(b=>previous.some(old=>old&&key80(old)===key80(b)&&
+    (old===b||materialKey101(old)===materialKey101(b)))).map(key80))
  const cache={...cart.boardStates80}
- const fields=['choice59','decisions60','confirm61','stock89','tick66','agent82']
- if(from){
+ const retained=map=>Object.fromEntries(Object.entries(map||{}).filter(([key])=>kept.has(key)))
+ if(cart.stages101)cart.stages101=retained(cart.stages101)
+ if(cart.quantities101)cart.quantities101=retained(cart.quantities101)
+ for(const key in cache)if(!kept.has(key))delete cache[key]
+ invalidate98(cart)
+ const fields=['choice59','decisions60','confirm61','stock89','tick66','agent82','previousNotes101','assembly101']
+ if(from&&kept.has(from)){
    const lesson=cart.lesson45
+   carryAssembly101(cart)
    cache[from]={note:old.note,vision:old.vision,stamp:before,
+     partsStamp:physicalStamp101(cart,active),extra:cart.extraRev44||0,source101:sourceSlice101(cart.files84),
      lesson:lesson?.url===url&&lesson.rev===revision80(cart)?lesson:null}
    for(const k of fields)cache[from][k]=cart[k]
  }
- const state=to&&cache[to]
+ const state=to&&savedBoard101(cart,boards[0],cache[to],after)
  cart.boardStates80=Object.fromEntries(boards.slice(1).map(key80).filter(k=>k&&cache[k]).map(k=>[k,cache[k]]))
  cart.material46={note:state?.note||(!active&&old.note)||'',vision:state?.vision||(!active&&old.vision)||'',evidence:boards[0]}
  cart.bank66=boards.slice(1)
  cart.rev46=(cart.rev46||0)+1
  delete cart.lesson45
  for(const k of fields)delete cart[k]
- if(state?.stamp===after){
-   for(const k of fields)if(state[k])cart[k]=state[k]
+ if(active)useSource101(cart,state?.source101)
+ if(state){
+   for(const k of fields)if(state[k]&&k!=='agent82')cart[k]=state[k]
+   if(state.stamp===after&&state.agent82)cart.agent82=state.agent82
+ }
+ if(state&&(state.stamp===after||state.extra===(cart.extraRev44||0))){
    if(state.lesson?.url===url&&state.lesson.steps?.length===7)
      cart.lesson45={...state.lesson,rev:revision80(cart)}
  }
@@ -198,13 +285,27 @@ function boardList80(cart,boards,url,current){
  const stamp=family80(cart,boards)
  return boards.map((ev,i)=>{
    const saved=cart.boardStates80?.[key80(ev)]
-   const previous=saved?.stamp===stamp?saved:null
-   const lesson=i?(previous?.lesson?.url===url?previous.lesson:null):current
+   const previous=savedBoard101(cart,ev,saved,stamp)
+   const lesson=i?(previous?.lesson?.url===url&&(previous.stamp===stamp||previous.extra===(cart.extraRev44||0))?previous.lesson:null):current
    const sheet=lesson?.steps?.[3]
    const plan=ev.groups61?.length&&ev.links57?.length&&!sheet?.mount59
      ?reviewPlan79(ev,sheet?.choices60||[],i?previous||{}:cart,sheet?.intent62):null
    const groups=ev.groups61||[]
-   return {name:ev.board66,groups:groups.length,totals:plan?.totals,
+   const source=i?{...(previous||{}),material46:{evidence:ev},lesson45:lesson&&{...lesson,rev:0}}:cart
+   const checked=parts101(source,url)
+   const items=groups.map((g,j)=>{
+     const line=checked.groups[j]
+     const refs=g.refs.filter(r=>!line.canStock||checked.byRef[r]?.status==='计入')
+     return {label:g.label||'未标注型号',count:line.count,reason:line.reason,refs,model:g.model101||''}
+   })
+   const missing=Object.values(checked.byRef).filter(p=>p.group==null).map(p=>p.ref)
+   if(missing.length)items.push({label:'BOM 表外位号',reason:'核对是否装配',refs:missing,count:null})
+   if(!items.length)items.push({label:'缺少可核对的 BOM',reason:'请补同版清单',refs:[],count:null})
+   const planned=sheet?.choices60?.length||sheet?.intent62
+   const total=items.reduce((n,x)=>n+(x.count||0),0)
+   const qty=cart.quantities101?.[key80(ev)]
+   return {name:ev.board66,groups:groups.length,totals:planned?plan?.totals:null,total,
+     items,quantity:Number.isInteger(qty)?qty:i===0?1:0,
      count:groups.length&&groups.every(g=>Number.isSafeInteger(g.qty)&&g.qty>0)?groups.reduce((n,g)=>n+g.qty,0):null,
      lesson:!!sheet,points:ev.links57?.length||0}
  })
@@ -240,24 +341,31 @@ function conflict98(cart){
 }
 function progress98(cart,q,history=[]){
  const ev=cart.material46?.evidence,groups=ev?.groups61||[]
- const stock=groups.filter(g=>cart.stock89?.[stockKey89(ev,g)]).length
- const joints=(ev?.links57||[]).filter(x=>cart.tick66?.[x.ref]).length
+ const checked=parts101(cart,cart.lesson45?.url??cart.assembly101?.url)
+ const stock=checked.stock.filter(Boolean).length
+ const joints=Object.keys(checked.tick).length
  const failed=Object.values(cart.checks88||{}).filter(x=>x==='异常').length
  const parts=[],boards=[]
+ const i=checked.groups.findIndex((g,j)=>g.canStock&&!g.ready&&groups[j]?.refs?.some(r=>checked.byRef[r]?.canTick))
+ const pending=groups[i]?.refs?.find(ref=>checked.byRef[ref]?.canTick)
+ const inspectNext=pending&&/采购|备料|物料|未勾选|还缺哪些|零件/.test(q)&&!/选配|不需要|先不|选装|功能/.test(q)
  const requested=new Set([q,...history.slice(-1).map(x=>x.q)].flatMap(s=>String(s).toUpperCase().match(/(?<![A-Z0-9])[A-Z]{1,8}\d{1,5}(?![A-Z0-9])/g)||[]))
+ if(inspectNext)requested.add(pending)
  for(const e of [ev,...cart.bank66||[]].slice(0,8)){
   if(!key80(e)||e.issues?.length)continue
   if(e.groups61?.length&&e.groups61.every(g=>g.valid))boards.push({board:e.board66,groups:e.groups61.length})
   for(const g of e.groups61||[]){
-   if(!g.valid)continue
+   if(!g.valid||g.reason101||g.hold101)continue
    for(const ref of g.refs||[]){
     if(!requested.has(ref)||!e.view59?.pads?.[ref]?.length)continue
+    if(inspectNext&&ref===pending&&e!==ev&&!String(q).toUpperCase().includes(ref))continue
     const links=e.links57.filter(x=>x.ref===ref)
-    if(links.length===1)parts.push({board:e.board66,ref,model:g.label.split(' ')[0],side:links[0].side})
+    if(links.length===1)parts.push({board:e.board66,ref,model:g.model101??g.label.split(' ')[0],side:links[0].side})
    }
   }
  }
- return {stock,joints,failed,parts,boards}
+ return {stock,joints,failed,parts,boards,stockTotal:checked.stockTotal,tickTotal:checked.tickTotal,
+   ...(inspectNext?{pending101:{index:i,ref:pending}}:{})}
 }
 function invalidate98(cart){
  cart.serial84=(cart.serial84||0)+1
@@ -270,5 +378,99 @@ function record84(cart,key,item,value){
  row[item]=item==='note'?String(value).trim().slice(0,300):!!value
  cart.serial84=(cart.serial84||0)+1
  delete cart.plan83
+ return true
+}
+
+// Keep quantity, physical location and assembly choice separate. Only a
+// unique BOM line tied to this exact board may be checked from the guide.
+function materialKey101(ev){
+ return JSON.stringify([(ev?.groups61||[]).map(g=>[g.group,g.label,g.qty,g.refs,g.status,g.model101,g.hold101,g.reason101,g.valid]),
+  (ev?.links57||[]).map(p=>[p.ref,p.side,p.value60,!!ev?.view59?.pads?.[p.ref]?.length])])
+}
+function parts101(cart,url){
+ const ev=cart.material46?.evidence
+ const byRef=Object.create(null),tick=Object.create(null),groups=[],stock=[]
+ const result={byRef,tick,groups,stock,stockTotal:0,tickTotal:0,scope:key80(ev)}
+ if(!ev)return result
+ const rows=ev.groups61||[],links=ev.links57||[]
+ const occurrences=new Map(),positions=new Map(),dirs=new Map()
+ for(const p of links){
+   const ref=p.ref
+   positions.set(ref,positions.has(ref)?null:p)
+   byRef[ref]={ref,side:p.side,canTick:false,reason:'BOM 未唯一列出这个位号',status:'待核',peers:[]}
+ }
+ for(const g of rows)for(const ref of g.refs||[])occurrences.set(ref,(occurrences.get(ref)||0)+1)
+ const sheet=assemblyFor101(cart,url)
+ if(sheet?.choices60?.length||sheet?.intent62){
+   const review=reviewPlan79(ev,sheet.choices60||[],cart,sheet.intent62)
+   const affected=new Set([...(sheet.choices60||[]),...(sheet.intent62?.notes||[])].flatMap(r=>r.refs||[]))
+   for(const g of review.groups)for(const item of g.items){
+     if(affected.has(item.ref)||sheet.intent62?.warnings?.length)dirs.set(item.ref,item.status)
+   }
+ }
+ const omit=/(?:^|[\s,;:/(])(?:DNP|DNI|DNF|NO FIT|NOT FITTED|DO NOT (?:POPULATE|FIT|INSTALL))(?:$|[\s,;:/)])|不装|不焊|不贴|空焊|未装|未焊|无需购买/i
+ // A normally-closed contact in a switch name (NO/NC) is not a vacant slot.
+ const vacant=s=>/^N\/?C$/i.test(String(s??'').trim())
+ const modelOf=g=>String(g.model101??(g.label||'').trim().split(/\s+/)[0]).trim()
+ for(const [i,g] of rows.entries()){
+   const refs=g.refs||[],model=modelOf(g)
+   let reason=g.reason101||''
+   if(!Number.isSafeInteger(g.qty)||g.qty<1||refs.length!==g.qty)reason='数量和位号数不一致，请查原表'
+   else if(refs.some(r=>occurrences.get(r)!==1))reason='位号重复，先查同版 BOM'
+   else if(refs.some(r=>!positions.get(r)))reason='有位号未在当前 PCB 唯一找到'
+   else if(!g.valid||g.hold101||[model,g.label,g.status].some(vacant)||omit.test(g.label+' '+(g.status||'')))reason=reason||'装配状态待核，先看作者装配说明'
+   else if(!model||/^(?:规格待补|待核型号|未注明|未知|test[ _-]?point|[?.—-]+|TBD|UNKNOWN|(?:0[2468]|12)\d\d|[CR]0[2468]\d\d)$/i.test(model))reason=reason||'原表未注明型号，请核对同版 BOM'
+   else if(!key80(ev))reason='缺少可识别的板件版本'
+   const pending=[],included=[]
+   for(const ref of refs){
+     const p=positions.get(ref)
+     const state=dirs.get(ref)||'计入'
+     const excluded=state==='留空'||vacant(p?.value60)||omit.test(p?.value60||'')
+     const why=reason||(excluded?'按装配标记留空':state==='待核'?'装配条件待核':'')
+     if(!why)included.push(ref)
+     else if(!excluded)pending.push(ref)
+     if(!p)continue
+     const placed=ev.view59?.pads?.[ref]?.length&&['顶面','底面'].includes(p.side)
+     const item=byRef[ref]
+     Object.assign(item,{group:g.group,index:i,model,canTick:!!(placed&&!why),
+       reason:why||(!placed?'焊盘或安装面待核':''),status:why?excluded?'留空':'待核':'计入'})
+     if(item.canTick){
+       result.tickTotal++
+       if(cart.tick66?.[ref]===true)tick[ref]=true
+     }
+   }
+   if(!reason&&pending.length)reason='装配条件待核，暂不合计'
+   if(!reason&&!included.length)reason='本组留空，不计入采购'
+   const canStock=!reason&&!!included.length
+   const ready=canStock&&cart.stock89?.[stockKey89(ev,g)]===true
+   groups.push({canStock,ready,reason,count:canStock?included.length:null})
+   stock.push(ready)
+   if(canStock)result.stockTotal++
+ }
+ for(const other of cart.bank66||[]){
+  if(!key80(other)||key80(other)===key80(ev))continue
+  const map=new Map((other.links57||[]).map(p=>[p.ref,p.side]))
+  for(const g of other.groups61||[]){
+   if(!g.valid||g.reason101||g.hold101||!modelOf(g))continue
+   for(const ref of g.refs||[])if(byRef[ref]&&map.has(ref)){
+    byRef[ref].peers.push({board:other.board66,model:modelOf(g),side:map.get(ref),group:g.group})
+   }
+  }
+ }
+ return result
+}
+function setPart101(cart,url,ev,kind,id,on){
+ if(!ev||ev!==cart.material46?.evidence||typeof on!=='boolean')return false
+ const p=parts101(cart,url)
+ let slot,key
+ if(kind==='stock'&&Number.isInteger(id)&&p.groups[id]?.canStock){
+   slot='stock89';key=stockKey89(ev,ev.groups61[id])
+ }else if(kind==='tick'&&typeof id==='string'&&p.byRef[id]?.canTick){
+   slot='tick66';key=id
+ }else return false
+ cart[slot]??={}
+ if(on)cart[slot][key]=true
+ else delete cart[slot][key]
+ invalidate98(cart)
  return true
 }

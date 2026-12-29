@@ -166,6 +166,7 @@
   }
   function stopWaiting(){
     if(!pending)return
+    clearInterval(pending.clock87)
     pending=null
     notice='已停止等待，稍后返回的结果不会写入。已发出的请求仍可能计费。'
     sync()
@@ -233,6 +234,15 @@
     const a=t.reply, bubble=el('div','','reply answer44')
     const kind={local:'本机提示',reference:'AI 建议 · 可核对来源',question:'AI 追问 · 缺少直接依据'}
     bubble.append(el('b',a.plan83?.composed99?'AI 建议 · 当前进度':kind[a.kind]||'待核对'),el('p',a.answer),el('p','先做一件事 · '+a.action),el('p',a.follow,'follow44'))
+    if(a.recovery101){
+      const r=a.recovery101
+      const panel=el('details','','recovery101')
+      panel.append(el('summary','为什么这次需要你核对？'),el('p',r.reason||'部分资料尚未核实。'))
+      if(r.calls?.length)panel.append(el('p','已查阅 '+[...new Set(r.calls)].join('、')))
+      if(r.public100?.['状态'])panel.append(el('p','公开附件 · '+r.public100['状态']))
+      if(r.errors?.length)panel.append(el('small',r.errors.slice(0,2).join(' · ')))
+      bubble.append(panel)
+    }
     if(a.plan83){
       const info=a.plan83
       const more=el('details','')
@@ -243,11 +253,23 @@
       if(info.gaps?.length)more.append(el('p',info.gaps.join(' / ')))
       if(info.fact||info.calls?.length||info.gaps?.length)bubble.append(more)
     }
+    const found=a.plan83?.public100||a.recovery101?.public100
+    if(found?.['源码线索数']>0&&history().at(-1)===t&&t.rev===revision()&&t.step===here()&&!t.closed&&!cart.files84?.source?.length&&!cart.files84?.programs101?.length&&window.studio64?.acquire84){
+      const stamp=scope()
+      const adopt=control('采用公开源码线索',async()=>{
+        if(stamp!==scope()){adopt.disabled=true;adopt.textContent='资料已更新，请重新核对';return}
+        adopt.disabled=true;adopt.textContent='正在核对公开附件…'
+        let ok=false
+        try{ok=await window.studio64.acquire84('public')}
+        finally{adopt.disabled=!!ok;adopt.textContent=ok?'已补充到程序资料':'采用公开源码线索'}
+      },'usePublic101')
+      bubble.append(adopt)
+    }
     if(a.citation){
       const d=el('details','')
       d.append(el('summary','查看引用资料'),el('p',a.citation));bubble.append(d)
     }
-    if(!t.reply.trace&&!t.closed&&t.rev===revision()&&(t.reply.kind==='local'||/问.{0,4}作者|找作者|发给作者|怎么问|帮我写|咨询作者/.test(t.q+t.reply.action))){
+    if(!t.reply.trace&&!t.closed&&!a.recovery101&&t.rev===revision()&&(t.reply.kind==='local'||/问.{0,4}作者|找作者|发给作者|怎么问|帮我写|咨询作者/.test(t.q+t.reply.action))){
       const card=authorCard(t.step,null,a.action?.startsWith('作者您好')?a.action:'')
       card.open=/问.{0,4}作者|发给作者|怎么问|帮我写/.test(t.q)
       bubble.append(card)
@@ -342,7 +364,7 @@
     const saved=memory82(cart)
     if(saved&&!matrix()&&vendor46==='deepseek'){
       status.append(el('small','已记住 · '+saved.board+' / '+saved.ref+' · 可追问“它在板上哪里？”'))
-      status.append(control('忘记器件焦点',()=>{if(!pending&&!loading45){delete cart.agent82;spaceChanged();sync()}}))
+      status.append(control('忘记器件焦点',()=>{if(!pending&&!loading45){delete cart.agent82;window.studio64?.remember69(null);spaceChanged();sync()}}))
     }
     if(!tracing()&&(!last||last.step!==step||last.closed||last.rev!==revision())){
       const need=!data.hasBoard&&!cart.material46?.evidence&&step>0?'现在只有网页资料，不能确认板件配套。':''
@@ -361,7 +383,15 @@
       }
       row.append(control('停止等待',stopWaiting));messages.append(row)
     }
-    if(notice)messages.append(el('div',notice,'reply notice44'))
+    if(notice){
+      const error=el('div',notice,'reply notice44')
+      error.setAttribute('role','status')
+      if(!pending&&input.value.trim()&&!/步骤或版本已改变/.test(notice)){
+        error.append(control('重新预览',()=>send()))
+        if(/凭据|密钥|余额|配置/.test(notice))error.append(control('查看模型设置',()=>$('config').click()))
+      }
+      messages.append(error)
+    }
     messages.scrollTop=messages.scrollHeight
     const recap=$('recap45')
     if(recap?.open&&!pending&&!notice)messages.scrollTop=Math.max(0,messages.scrollHeight-recap.offsetHeight-100)
@@ -470,7 +500,7 @@
       if(!reply){notice=result.error||'没有取得建议，请稍后重试。';return}
       const log=changed()
       if(reply.plan83)cart.plan83={...reply.plan83,rev:revision(),action:reply.action,citation:reply.citation,from:step}
-      else if(!result.local)delete cart.plan83
+      else if(!result.local||reply.recovery101)delete cart.plan83
       const ev=cart.material46?.evidence,meta=reply.agent82
       if(meta&&meta.board===ev?.board66&&key80(ev)){
         cart.agent82={ref:meta.ref,board:meta.board,fp:ev.fingerprint57,step,
@@ -836,7 +866,10 @@
       if(JSON.stringify(updated)!==JSON.stringify(old)){
         if(old.evidence!==evidence&&cart.bank66?.length&&!window.confirm('替换工程会解除其他板件及其单独记录。只补充文字时请保留原工程。继续替换？'))return
         supplement80(cart,updated)
-        verified=Math.min(verified,1)
+        if(old.evidence!==evidence){
+          notes=[notes[0]||'']
+          verified=Math.min(verified,1)
+        }
         spaceChanged();wizard()
       }
       $('make45')?.click()

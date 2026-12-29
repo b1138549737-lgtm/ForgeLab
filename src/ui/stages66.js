@@ -7,18 +7,18 @@ function pinChip66(p){
  return '<button class="pin66" data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')" '+(!p.pads?.length?'disabled':'')+'>'+esc(p.ref)+'</button>'
 }
 function evidence66(){
- const t=m.metrics,lesson=m.lesson,rows=lesson?.steps||[],n=rows.filter(s=>!s.local).length
+ const t=m.metrics||{},lesson=m.lesson,rows=lesson?.steps||[],n=rows.filter(s=>!s.local).length
  const groups=m.ev?.groups61?.length||0
  const cards=[
-   ['作者原文',t.chars?Number(t.chars).toLocaleString()+' 字符':'查看来源',t.links!=null?t.links+' 个附件入口':'打开原页核对',0],
+   ['作者原文',t.chars?Number(t.chars).toLocaleString()+' 字符':'查看来源',t.links!=null?t.links+' 个附件入口':hasSource101()?'打开原页核对':'查看项目资料',0],
    ['工程与物料',m.points.length?m.points.length+' 个位号':'待关联',groups?groups+' 组 BOM':'读取 PCB 与 BOM',1],
    ['复刻教程',lesson?n+' 步 AI 建议':'本机预习',lesson?(7-n)+' 步本机补充':'预览后发送',2]
  ]
- return '<div class="journey66">'+cards.map(([t,x,y,i])=>'<button onclick="'+['host.source()','host.next(1)',"host.tool('lesson')"][i]+'"><small><i>0'+(i+1)+'</i>'+esc(t)+'</small><b>'+esc(x)+'</b><span>'+esc(y)+' ↗</span></button>').join('')+'</div>'+
- '<details class="facts66"><summary>查看分析依据'+(t.partial?' · 资料可能不完整':'')+'</summary>'+
- '<p>'+(t.chars?'正文 '+t.chars+' 字符，发现 '+t.links+' 个附件入口，文件报告 '+t.reports+' 条，网页表格或文件 BOM '+t.boms+' 份，程序线索 '+t.programs+' 条。'+t.pictures+' 个图位中取得 '+t.images+' 张候选图。资料缺口记录 '+t.gaps+' 条。':'此工作区没有保存采集统计，可查看原文和相关资料。')+'</p>'+
- '<p>发现入口不代表已解析文件。图片仅在识图确认后送审，板图留在本机。教程只使用预览确认的文字。'+esc(lesson?lesson.provider+' · '+(lesson.tokens?lesson.tokens+' tokens':'用量未返回'):'尚未生成当前版本的 AI 教程。')+'</p>'+
- rows.map((r,i)=>'<button class="refrow66" onclick="host.next('+i+')"><b>0'+(i+1)+' '+titles[i]+'</b><span>'+esc(r.retained67?'沿用前次建议':r.corrected82&&!r.local?'纠错后采用 · '+r.corrected82:r.local?r.review81||'本机补充':r.source||r.ref||'AI 建议')+'</span></button>').join('')+'</details>'
+ const sources=[['文件报告',t.reports],['物料表',t.boms],['程序线索',t.programs],['候选图',t.images],['图片位置',t.pictures],['资料缺口',t.gaps]].filter(([,v])=>Number.isFinite(v))
+ return '<div class="journey66">'+cards.map(([t,x,y,i])=>'<button onclick="'+[hasSource101()?'host.source()':"host.tool('details')",'host.next(1)',"host.tool('lesson')"][i]+'"><small><i>0'+(i+1)+'</i>'+esc(t)+'</small><b>'+esc(x)+'</b><span>'+esc(y)+' ↗</span></button>').join('')+'</div>'+
+ '<div class="facts66"><p>'+(sources.length?sources.map(([s,v])=>s+' '+v).join(' · '):'此工作区没有完整的采集统计，请核对原文和项目资料。')+'</p>'+
+ '<p>发现入口不代表已解析文件。图片仅在识图确认后送审，板图留在本机。教程只使用预览确认的文字。'+esc(lesson?(lesson.provider||'已关联教程')+' · '+(lesson.tokens?lesson.tokens+' tokens':'用量未返回'):'尚未生成当前版本的 AI 教程。')+'</p>'+
+ rows.map((r,i)=>'<button class="refrow66" onclick="host.next('+i+')"><b>0'+(i+1)+' '+titles[i]+'</b><span>'+esc(r.retained67?'沿用前次建议':r.corrected82&&!r.local?'纠错后采用 · '+r.corrected82:r.local?r.review81||'本机补充':r.source||r.ref||'AI 建议')+'</span></button>').join('')+'</div>'
 }
 function boardTag66(){
  const x=m.materials[0]
@@ -27,20 +27,14 @@ function boardTag66(){
 }
 function boardPanel66(){
  const e=m.ev,x=m.materials[0]
- if(e?.links57?.length){
-   const refs=new Set((e.groups61||[]).flatMap(g=>g.refs))
-   const count=e.links57.filter(l=>refs.has(l.ref)).length
-   return box(esc(e.board66)+' · 已关联', '<p>'+count+' / '+e.links57.length+' 个位号已与 BOM 对应 · '+(e.groups61?.length||0)+' 组物料</p>'+
-    btn('打开 PCB','dock(true)','blue')+btn('查看物料清单','host.next(3)')+
-    '<details><summary>更换工程或补充资料</summary>'+tool('重新读取','scan')+tool('补充工程与 BOM','supply')+tool('我不知道如何在本地打开 PCB？','local85')+btn('导入板图快照',"host.boards66('snapshot')")+btn('标准版 PCB JSON',"host.boards66('standard74','','标准版 PCB')")+'</details>')
- }
  const linked=e?.links57?.filter(p=>p.linked).length||0
  return '<section class="panel66"><div class="row66"><b>嘉立创 EDA 专业版</b><small>'+esc(x?boardTag66():'等待关联')+'</small></div><p>在桌面专业版打开作者工程，双击 PCB 页看到铜线。选中对应窗口后，再核对板名和版本。</p>'+
- '<div class="row66">'+tool('读取已打开的 PCB','scan','blue')+tool('我不知道如何在本地打开','local85')+tool('补充工程与 BOM','supply')+btn('标准版 PCB JSON',"host.boards66('standard74','','标准版 PCB')")+btn('导入板图快照',"host.boards66('snapshot')")+'</div>'+
- (e?'<p>'+esc(e.head)+' · '+(linked?linked+' 个位号有原理图关联':'原理图关联待核')+'</p>':'')+'</section>'
+ '<div class="row66">'+tool('读取已打开的 PCB','scan','blue')+tool('如何在本地打开？','local85')+source101('回原页找设计图 ↗')+'</div>'+
+ '<details class="alternatives101"><summary>使用标准版、板图快照或现有文件</summary><div class="row66">'+btn('标准版 PCB JSON',"host.boards66('standard74','','标准版 PCB')")+btn('导入板图快照',"host.boards66('snapshot')")+tool('补充工程与 BOM','supply')+'</div></details>'+
+ (e?'<small>'+(linked?linked+' 个位号有原理图关联':'原理图关联待核')+'</small>':'')+'</section>'
 }
 function locations66(){
- return '<div class="scroll locs66">'+m.points.map((p,i)=>'<button class="item" data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')"><b>'+esc(p.ref)+'</b><span class="grow">'+esc(p.label||p.bom||'规格待核')+'</span><small>'+esc(p.side||'待核')+(p.pads?.length?' ↗':'')+'</small></button>').join('')+'</div>'
+ return '<div class="scroll locs66">'+m.points.map((p,i)=>'<button class="item" data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')" '+(!b||!p.pads?.length?'disabled':'')+'><b>'+esc(p.ref)+'</b><span class="grow">'+esc(p.label||p.bom||'规格待核')+'</span><small>'+esc(p.side||'待核')+(b&&p.pads?.length?' ↗':' · 无定位')+'</small></button>').join('')+'</div>'
 }
 function filterOrders79(root){
  const query=root.querySelector('input[type=search]').value.trim().toLowerCase()
@@ -90,7 +84,7 @@ function overview80(){
    const action=i?btn('切换核对','host.pickBank66('+i+')'):'<small>当前板</small>'
    return '<div class="order66"><div class="row66"><strong>'+name+'</strong>'+action+'</div>'+
      '<small>'+row.points+' 个位号 · '+row.groups+' 组 BOM · 表列 '+(row.count??'数量待核')+(row.count==null?'':' 件')+'</small>'+
-     (t?'计入 '+t['计入']+'　留空 '+t['留空']+'　待核 '+t['待核']:'请单独核对装配方案')+
+     (t?'计入 '+t['计入']+'　留空 '+t['留空']+'　待核 '+t['待核']:'本板可核对 '+row.total+' 件')+
      '<small>'+(row.lesson?'已关联教程':'未关联教程，选配待核')+'</small></div>'
  }).join('')
  return box('分板核对 · '+rows.length+' 块板图','<p>以下按每种板各一块预览。版本可能互斥，不自动相加。切板后下方明细同步切换。</p><div class="orders66">'+body+'</div>')
@@ -123,19 +117,33 @@ function focusPanel80(){
    '<p>第 '+esc(g.group)+' 组 · '+esc(g.label)+' · '+esc(p.side)+'</p>'+pinChip66(p)+
    (focus.pin81&&m.pos===4?btn('定位 1 号焊盘','locate81('+m.points.indexOf(p)+')','blue')+'<p>青色标记显示板上 1 号焊盘。请对照封装图的视图方向和实物标记。仅凭板面不能确定排线接触面，缺图时请补接口近照或封装图。</p>':'')+btn(m.pos===3?'对照焊接位置':'返回物料组','host.next('+(m.pos===3?4:3)+')'))
 }
+function canStock101(i){
+ return m.parts101?m.parts101.groups[i]?.canStock===true:!!m.ev?.groups61?.[i]?.valid
+}
+function countedRefs101(g){
+ return m.parts101?g.refs.filter(ref=>m.parts101.byRef[ref]?.status==='计入'):g.refs
+}
+function canTick101(ref){
+ return m.parts101?m.parts101.byRef[ref]?.canTick===true:!!m.ev&&m.points.some(p=>p.ref===ref&&p.pads?.length)
+}
 function sourceBom87(groups){
  const index=new Map(m.points.map((p,i)=>[p.ref,i]))
  const rows=groups.map((g,j)=>{
+  const review=m.parts101?.groups[j],eligible=canStock101(j)
+  const reason=review?.reason||(!eligible?'请核对这组的规格、数量和装配标记。':'')
   const pins=g.refs.map(ref=>{
    const i=index.get(ref)
-   if(i==null||!m.points[i].pads?.length)return '<span>'+esc(ref)+' · 无焊盘</span>'
-   return '<button class="pin66" data-part66="'+esc(ref)+'" onclick="showPick66('+i+')">'+esc(ref)+'</button>'
+   const status=m.parts101?.byRef[ref]?.status
+   const label=esc(ref)+(status&&status!=='计入'?' · '+esc(status):'')
+   if(i==null||!m.points[i].pads?.length||!b)return '<span>'+label+' · 无定位</span>'
+   return '<button class="pin66" data-part66="'+esc(ref)+'" onclick="showPick66('+i+')">'+label+'</button>'
   }).join(' ')
-  return '<section class="order66" data-row89="'+j+'">'+preview93(g,j)+'<div class="row66"><label class="have89"><input type="checkbox" onchange="mark89(this)" '+(m.stock[j]?'checked':'')+'>备齐</label><strong class="grow">'+part92(g)+esc(g.label||'型号未注明')+'</strong><b>× '+esc(g.qty??'待核')+'</b></div><div>'+pins+'</div>'+
-    (!g.valid?'<small>请核对这组的规格、数量和装配标记。</small>':'')+'</section>'
+  const qty=review?review.count:g.qty
+  return '<section class="order66" data-row89="'+j+'">'+preview93(g,j)+'<div class="row66"><label class="have89"><input type="checkbox" aria-label="第 '+(j+1)+' 组已备齐" onchange="mark89(this)" '+(!eligible?'disabled':m.stock[j]?'checked':'')+'>备齐</label><strong class="grow">'+part92(g)+esc(g.label||'型号未注明')+'</strong><b>'+esc(qty!=null?'× '+qty:'用量待核')+'</b></div><div>'+pins+'</div>'+
+    (reason?'<small class="reason101">'+esc(reason)+'</small>':'')+'</section>'
  }).join('')
- return '<div class="raw87"><div class="bar89"><b id="count89"></b><progress id="stock89"></progress><label><input type="checkbox" id="left89" onchange="filterBom87(this)">只看未备齐</label></div><p>商品图按料号从立创商城加载。点图放大，点位号定位。用量含选装件。</p>'+
-  '<input style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px" type="search" placeholder="搜索电容、LED2 或型号" oninput="filterBom87(this)">'+
+ return '<div class="raw87"><div class="bar89"><b id="count89" aria-live="polite"></b><progress id="stock89" aria-labelledby="count89"></progress>'+(m.boards80?.length>1?btn('多板合购','combineDialog101()'):'')+'<label><input type="checkbox" id="left89" onchange="filterBom87(this)">只看未备齐</label></div><p>点位号定位焊盘。商品图按料号从立创商城加载，仅供认外形。</p>'+
+  '<input type="search" aria-label="搜索本板位号、类别或型号" placeholder="搜位号、类别或型号" oninput="filterBom87(this)">'+
   '<small role="status"></small><div class="orders66">'+rows+'</div></div>'
 }
 function filterBom87(input){
@@ -143,52 +151,74 @@ function filterBom87(input){
  const root=input.closest('.raw87')
  const q=root.querySelector('input[type=search]').value.trim().toLowerCase()
  const rows=root.querySelectorAll('[data-row89]')
- let done=0
+ let done=0,total=0
  for(const row of rows){
-   const ready=row.querySelector('input').checked
+   const input=row.querySelector('.have89 input')
+   const ready=!input.disabled&&input.checked
+   if(!input.disabled)total++
    if(ready)done++
-   row.hidden=(ready&&$('left89').checked)||!row.textContent.toLowerCase().includes(q)
+   row.hidden=((ready||input.disabled)&&$('left89').checked)||!row.textContent.toLowerCase().includes(q)
    if(!row.hidden)count++
  }
- $('count89').textContent='已备齐 '+done+' / '+rows.length+' 组'
- $('stock89').max=rows.length||1
+ total=m.parts101?.stockTotal??total
+ $('count89').textContent='已备齐 '+done+' / '+total+' 组'+(total<rows.length?' · '+(rows.length-total)+' 组不计入':'')
+ $('stock89').max=total||1
  $('stock89').value=done
- root.querySelector('small[role=status]').textContent=count?(q?'匹配 '+count+' 组':''):($('left89').checked&&done===rows.length?'本板全部标记为备齐':'没有匹配项，请检查板名或筛选条件')
+ root.querySelector('small[role=status]').textContent=count?(q||$('left89').checked?'显示 '+count+' 组':''):($('left89').checked&&done===total?'已没有可勾选的未备齐组。取消筛选可查看全部物料。':'没有匹配项，请检查板名或筛选条件')
 }
 function mark89(input){
  const i=Number(input.closest('section').dataset.row89)
- if(!host.stock89(m.ev,i,input.checked)){input.checked=!input.checked;toast('板件已变更，请重新核对');return}
+ if(input.disabled||!canStock101(i)||!host.stock89(m.ev,i,input.checked)){input.checked=canStock101(i)&&!!m.stock[i];toast('这组物料暂不可标记，请重新核对');return}
  m.stock[i]=input.checked
- assist90()
  filterBom87(input)
+ if(input.closest('section').hidden){
+   const visible=[...input.closest('.raw87').querySelectorAll('[data-row89]:not([hidden])')]
+   ;((visible.find(n=>+n.dataset.row89>i)||visible.at(-1))?.querySelector('.have89 input')||$('left89')).focus()
+ }
+ assist90();guard()
 }
 function purchase66(){
  const groups=m.ev?.groups61||[]
- const tools=tool('采购与选配','details','blue')+tool('补充物料','supply')
- if(groups.length&&(m.ev?.tag87||m.ev?.fingerprint57))return box(esc(m.ev.board66)+' · '+groups.length+' 组 BOM',sourceBom87(groups)+
+ const tools=tool('采购与选配','details')+tool('补充物料','supply')
+ if(groups.length&&(m.ev?.tag87||m.ev?.fingerprint57))return box(m.ev.board66+' · '+groups.length+' 组物料',sourceBom87(groups)+
   (m.purchase79?'<details><summary>按装配条件估算采购量</summary>'+orders79(m.purchase79)+'</details>':'')+tools)
- if(m.purchase79)return box(esc(m.ev.board66)+' · '+groups.length+' 组 BOM',orders79(m.purchase79)+tools)
- const hint=groups.length?'当前板使用单独的装配方案，请到采购与选配核对用量。':'当前没有关联的分组 BOM，先核对作者用料，不能只按焊盘数量购买。'
- return box('核对作者用料','<p>'+hint+'</p>'+tools+list(m.lines.length?m.lines:m.kit?.lines||[]))
+ if(m.purchase79)return box(m.ev.board66+' · '+groups.length+' 组物料',orders79(m.purchase79)+tools)
+ const lines=m.lines.length?m.lines:m.kit?.lines||[]
+ const hint=groups.length?'当前板使用单独的装配方案，请到采购与选配核对用量。':lines.length?'以下是用料线索，请对照同版清单确认封装、数量和选装条件。':'缺少同版物料表（BOM）。请补充作者清单，别按焊盘数量购买。'
+ return box('核对作者用料','<p>'+hint+'</p>'+(groups.length||lines.length?tool('采购与选配','details','blue')+tool('补充物料','supply'):tool('补充工程与 BOM','supply','blue')+source101('找作者清单 ↗'))+list(lines))
+}
+function solderLine101(ref,i){
+ const p=m.points[i], review=m.parts101?.byRef[ref]
+ const eligible=canTick101(ref)
+ const reason=review?.reason||(!p?.pads?.length?'位置未核对':!eligible&&m.ev?'装配条件待核':'')
+ const label=esc(ref)+' · '+esc(p?.side||'板面待核')+(p?.pads?.length?' · '+p.pads.length+' 焊盘':'')
+ const checkbox=m.ev?'<input type="checkbox" aria-label="已核对 '+esc(ref)+'" '+(!eligible||i==null?'disabled':(m.tick[ref]?'checked ':'')+'onchange="ticked66('+i+',this.checked,this)"')+'>':''
+ const locate=b&&p?.pads?.length?'<button data-part66="'+esc(ref)+'" onclick="showPick66('+i+')">'+label+' ↗</button>':'<span>'+label+'</span>'
+ return '<div class="solderLine66">'+checkbox+locate+(reason?'<small class="reason101">'+esc(reason)+'</small>':'')+'</div>'
 }
 function solder66(){
  const rows=m.points.filter(p=>p.pads?.length)
- const line=p=>{
-   const i=m.points.indexOf(p)
-   return '<div class="solderLine66">'+(m.ev?'<input type="checkbox" aria-label="已核对 '+esc(p.ref)+'" '+(m.tick[p.ref]?'checked':'')+' onchange="ticked66('+i+',this.checked)">':'')+
-   '<button data-part66="'+esc(p.ref)+'" onclick="showPick66('+i+')"><b>'+esc(p.ref)+'</b> <small>'+esc(p.side||'待核')+' · '+p.pads.length+' 焊盘</small> ↗</button></div>'
- }
- return box('焊盘定位 · '+rows.length+' 个位号',btn('全板视图','dock(true)')+(b?btn('3D 装配示意','open3D66()','blue'):'')+tool('照片复核','coach')+
-    '<p id="checked66"></p><div class="solder66">'+rows.map(line).join('')+'</div>'+(rows.length?'':boardPanel66()))
+ if(!b||!rows.length)return box('先准备可定位的板图','<p>需要与手中电路板同版的 PCB 和焊盘位置。只有原理图或清单时，先别按图装配。</p>'+btn('去工程核对','host.next(1)','blue')+tool('如何打开 PCB？','local85'))
+ return box('焊盘定位 · '+rows.length+' 个位号',(!m.ev?tool('打开实物复核清单','note','blue'):'')+btn('全板视图','dock(true)')+btn('3D 装配示意','open3D66()')+tool('照片复核','coach')+
+    '<p id="checked66" aria-live="polite"></p><div class="solder66">'+rows.map(p=>solderLine101(p.ref,m.points.indexOf(p))).join('')+'</div>')
 }
-function ticked66(i,checked){
+function ticked66(i,checked,input){
  if(i!=null){
-   const ref=m.points[i].ref
+   const ref=m.points[i]?.ref
+   if(!ref||!canTick101(ref)||host.tick66(ref,checked,m.ev)===false){
+     if(input)input.checked=!!ref&&canTick101(ref)&&!!m.tick[ref]
+     toast('该位号或板件信息已变化，请重新核对')
+     return
+   }
    if(checked)m.tick[ref]=true;else delete m.tick[ref]
-   host.tick66(ref,checked)
- assist90()
+   suggestJoint101();assist90();guard()
  }
- if($('checked66'))$('checked66').textContent=(m.ev?'已核对 '+m.points.filter(x=>m.tick[x.ref]).length+' / '+m.points.length+' 个位置。':'')+'勾选只记录位置核对，不代表已焊好。'
+ const status=$('checked66')
+ if(!status)return
+ const eligible=m.points.filter(x=>canTick101(x.ref)),total=m.parts101?.tickTotal??eligible.length
+ const done=eligible.filter(x=>m.tick[x.ref]).length
+ const extra=m.points.length-total
+ status.textContent=m.ev?'已核对 '+done+' / '+total+' 个位置。仅记录位置，不代表已焊好。'+(extra>0?'另有 '+extra+' 处待核对装配条件。':''):'本页可练习定位。实物检查请打开复核清单，逐个记录。'
 }
 function configure66(){
  const sel=$('boardSel')
@@ -308,4 +338,92 @@ function tasks84(){
  '<p>按实际情况勾选，仅记录本机进度。备注不发送，勾选状态随规划预览。并非每块板都需要烧录。</p>'+tree+
  '<div class="checks84">'+controls+btn('按进度生成任务树','host.gather84()','blue')+'</div>'+
  '<small>工程摘要及源码索引只在本机解析，确认预览后才发送。新文件替换同类资料。</small>'+info+'</details>'
+}
+
+// This tally is a what-if calculation. It never changes single-board stock
+// or solder marks. Only merge a complete model + label + catalog ID match.
+function tally101(boards,counts){
+ const chosen=[],items=new Map(),held=[]
+ let units=0,parts=0,groups=0
+ if(counts.length!==boards.length||counts.some(n=>!Number.isSafeInteger(n)||n<0||n>99))return null
+ for(const [i,n] of counts.entries()){
+   if(!n)continue
+   const b=boards[i]
+   units+=n
+   chosen.push(b.name+' × '+n)
+   for(const [j,g] of b.items.entries()){
+     const label=String(g.label).trim().replace(/\s+/g,' ')
+     const origin=b.name+' × '+n+' · '+(g.refs.join('、')||'位号待核')
+     if(g.reason||!Number.isSafeInteger(g.count)||g.count<1||g.count!==g.refs.length){
+       held.push({label,origin,reason:g.reason||'数量待核'});continue
+     }
+     const code=label.match(/ (C[1-9]\d{0,9})$/)?.[1]
+     const key=code&&g.model&&label.startsWith(g.model+' ')?JSON.stringify([code,g.model,label]):i+'-'+j
+     if(!items.has(key))items.set(key,{label,count:0,from:[]})
+     const entry=items.get(key)
+     entry.count+=n*g.count;entry.from.push(origin)
+     parts+=n*g.count;groups++
+   }
+ }
+ if(!units)return null
+ const order=[...items.values()].sort((a,b)=>b.from.length-a.from.length)
+ const merged=groups-items.size
+ const title=units+' 块板 · '+order.length+' 项 · '+parts+' 件'+(merged?' · 合并 '+merged+' 组':'')
+ const warning='按所选板数计算单次装配用量，不扣除库存。未核项目、板外辅料和备件另计。'
+ const text=['板件 · '+chosen.join('，'),title,warning,...order.map(x=>'× '+x.count+'  '+x.label+'  ['+x.from.join(' / ')+']'),
+   ...held.map(x=>'不计入 · '+x.origin+' · '+x.label+' · '+x.reason)].join('\n')
+ return {title,order,units,parts,merged,held,text,warning}
+}
+function combineDialog101(){
+ const entries=m.boards80,ev=m.ev
+ if(entries?.length<2||!ev||document.querySelector('.combine101'))return
+ const dialog=document.createElement('dialog')
+ dialog.className='combine101'
+ dialog.setAttribute('aria-labelledby','combineHeading101')
+ dialog.innerHTML='<header><h3 id="combineHeading101">一起核对物料</h3><button data-close>关闭</button></header>'+
+   '<p>只选一起装的板。互斥版本填 0，板数按实际要组装的数量填。</p>'+
+   '<div class="boards101">'+entries.map((r,i)=>'<label><span>'+esc(role92(r))+'</span><input type="number" min="0" max="99" step="1" value="'+r.quantity+'" aria-label="'+esc(r.name)+' 组装块数"></label>').join('')+'</div>'+
+   '<strong role="status"></strong><div class="review101"></div><div class="copy101" hidden></div><footer><button data-copy>复制合购单</button><button class="blue" data-save>记住板数</button></footer>'
+ const $d=q=>dialog.querySelector(q)
+ let counts,summary
+ function recalc(){
+   counts=[...dialog.querySelectorAll('input')].map(x=>x.valueAsNumber)
+   summary=tally101(entries,counts)
+   $d('[role=status]').textContent=summary?.title||'请至少选择一块板，每项填写 0 到 99 的整数。'
+   $d('[data-copy]').disabled=!summary||!summary.parts
+   $d('[data-save]').disabled=!summary
+   $d('[data-copy]').textContent='复制合购单'
+   $d('.copy101').hidden=true
+   $d('.review101').innerHTML=summary?
+     '<small>'+esc(summary.warning)+'</small>'+
+     summary.held.map(x=>'<div class="hold101"><b>暂不计入 · '+esc(x.label)+'</b><small>'+esc(x.origin)+' · '+esc(x.reason)+'</small></div>').join('')+
+     summary.order.map(x=>'<div><b>× '+x.count+'　'+esc(x.label)+'</b><small>'+esc(x.from.join(' / '))+'</small></div>').join(''):''
+   $d('.review101').scrollTop=0
+ }
+ $d('[data-copy]').onclick=async()=>{
+   const text=summary?.text
+   if(!text||ev!==m.ev)return
+   try{
+     await navigator.clipboard.writeText(text)
+     if(summary?.text===text)$d('[data-copy]').textContent='已复制'
+   }catch{
+     if(summary?.text!==text||!dialog.open)return
+     const field=document.createElement('textarea')
+     field.readOnly=true;field.value=text
+     const box=$d('.copy101');box.replaceChildren('按 Ctrl+C 复制',field);box.hidden=false
+     field.select()
+   }
+ }
+ $d('[data-save]').onclick=()=>{
+   if(!summary||!host.quantities101(ev,counts)){
+     $d('[role=status]').textContent='板件已经更新，请重新核对。';return
+   }
+   entries.forEach((entry,i)=>entry.quantity=counts[i])
+   dialog.close();toast('已记住板数，单板勾选保持不变')
+ }
+ $d('[data-close]').onclick=()=>dialog.close()
+ dialog.oninput=recalc
+ dialog.onclose=()=>dialog.remove()
+ document.body.append(dialog)
+ recalc();dialog.showModal()
 }

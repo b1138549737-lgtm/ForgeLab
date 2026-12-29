@@ -66,6 +66,9 @@ def hydrate(bridge,record,ui):
     state=dict(item,id=bridge.state['id']+1,busy=False)
     if 'kit' in ui:state['kit']=ui['kit']
     lib=SimpleNamespace(**record['assets'])
+    if not state.get('author101') and getattr(lib,'blocks',None):
+        from src.ui.evidence101 import author_brief
+        state['author101']=author_brief(lib)
     if state.get('firmware') and getattr(lib,'fw_blobs',None):
         from src.agent_lab.firmware import environment95
         environment95(state['firmware'].get('entries',[]),lib.fw_blobs)
@@ -112,7 +115,7 @@ def validate(ui):
     if not isinstance(ui,dict) or any(type(ui.get(k))!=int or not 0<=ui[k]<=n for k,n in [('pos',6),('verified',7),('stage',5)]):
         raise ValueError('step')
     if not isinstance(ui.get('notes'),list) or len(ui['notes'])>7:raise ValueError('notes')
-    if not isinstance(ui.get('done'),list) or not isinstance(ui.get('seq'),int):raise ValueError('done')
+    if not isinstance(ui.get('done'),list) or type(ui.get('seq')) is not int or not 0<=ui['seq']<2**53:raise ValueError('done')
     if len(json.dumps(ui,ensure_ascii=False))>4000000:raise ValueError('large')
 
 class Projects:
@@ -120,6 +123,7 @@ class Projects:
         self.path=path
         self.lock=threading.RLock()
         self.current=None
+        self.last_seq=None
 
     def connect(self):
         path=self.path or local_path()
@@ -130,7 +134,7 @@ class Projects:
 
     def preference64(self, name, value=None):
         import re
-        if not re.fullmatch('fold|star:[a-f0-9]{32}|look66:(dark|motion|jade|violet|manual3d|staychat|sheet70)',name):
+        if not re.fullmatch('fold|star:[a-f0-9]{32}|look66:(dark|motion|jade|violet|manual3d|staychat|sheet70|large101|list101|homefold101)',name):
             raise ValueError
         with self.lock,closing(self.connect()) as db,db:
             db.execute('CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value INTEGER)')
@@ -166,12 +170,16 @@ class Projects:
                     assets=encode(capture(bridge))
                     if bridge.state is not state:raise ValueError('changed')
                     db.execute('INSERT INTO projects VALUES(?,?,?,?,?,?)',(key,stamp,ui['seq'],meta,small,assets))
-                    self.current=(key,number)
                 else:
                     if self.current!=(key,number):raise ValueError('wrong')
-                    cur=db.execute('UPDATE projects SET stamp=?,seq=?,summary=?,ui=? WHERE id=? AND seq<?',
-                                   (stamp,ui['seq'],meta,small,key,ui['seq']))
-                    if cur.rowcount!=1:raise ValueError('stale')
+                    # A faster editor in another process may have superseded this
+                    # snapshot. A merely larger incoming sequence must not win.
+                    if self.last_seq is None or ui['seq']<=self.last_seq:raise ValueError('stale')
+                    cur=db.execute('UPDATE projects SET stamp=?,seq=?,summary=?,ui=? WHERE id=? AND seq=?',
+                                   (stamp,ui['seq'],meta,small,key,self.last_seq))
+                    if cur.rowcount!=1:raise ValueError('concurrent')
+            self.current=(key,number)
+            self.last_seq=ui['seq']
             return key
 
     def open(self,bridge,key):
@@ -183,6 +191,7 @@ class Projects:
             validate(ui)
             result=hydrate(bridge,decode(row[0]),ui)
             self.current=(key,result['data']['id'])
+            self.last_seq=ui['seq']
             db.execute('UPDATE projects SET stamp=? WHERE id=?',(time.time_ns(),key))
             db.commit()
             return result

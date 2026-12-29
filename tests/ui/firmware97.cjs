@@ -18,4 +18,10 @@ assert.equal(route(['platformio.ini'],'ESP32-C3'),null)
 assert.equal(route(['a.bin'],'ESP32-S3')[2],'esp')
 assert.equal(route(['a.bin'],'ESP32-C3',[],'https://oshwhub.com/kakaka/3Plus'),null)
 assert.match(route([{name:'a.bin',chip:'ESP32-C3'}],'ESP32-S3')[0],/不一致/)
-console.log('13 route checks passed')
+const model={esp:true,url:'',ev:{groups61:[{label:'ESP32-C3'}]}}
+const image=ctx.firmware95(['unknown.bin'])
+for(const level of ['review','unknown','conflict']){
+ assert.equal(ctx.route97(image,{...model,fit101:{level}}),null)
+}
+assert.equal(ctx.route97(image,{...model,fit101:{level:'match'}})[2],'esp')
+console.log('17 route checks passed')
