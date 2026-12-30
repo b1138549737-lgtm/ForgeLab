@@ -74,8 +74,56 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def inspect110(root, stage):
+    """Compare every shipped UI entry and required notice. Reject private file types anywhere."""
+    source = root / "src/ui"
+    target = stage / "_internal/src/ui"
+    ordinary(source)
+    assets = {p.name for p in source.iterdir() if p.suffix in {".css", ".js", ".html", ".ico"}}
+    assets.add("components64.NOTICE")
+    require({"frontend107.js", "frontend107.css", "progress110.js", "workshop.html",
+             "project_space.js", "studio64.js", "bootstrap108.js", "home64.html",
+             "guide64.html", "components64.js", "chat108.css"}.issubset(assets),
+            "桌面源码不完整")
+    require({p.name for p in target.iterdir() if p.is_file()} == assets, "桌面资源列表不一致")
+    for name in sorted(assets):
+        ordinary(source / name)
+        require(digest(source / name)==digest(target / name), "桌面资源与源码不一致")
+    for src,dest in [("LICENSE","ThirdParty/ForgeLab-LICENSE.txt"),
+                     ("src/ui/frontend107.NOTICE","ThirdParty/frontend107.NOTICE"),
+                     ("examples/eda/interface.json","_internal/examples/eda/interface.json")]:
+        require(digest(root / src)==digest(stage / dest),"声明或接口文件不匹配")
+    for name in ("license.occt.txt","license.occt-import-js.txt","occt-import-js.js",
+                 "occt-import-js-worker.js","occt-import-js.wasm"):
+        cad = target / "cad67" / name
+        require(cad.is_file() and cad.stat().st_size>0,"缺少 STEP 运行资源或许可")
+        require(digest(cad)==digest(root/".forgelab-build/cad67/node_modules/occt-import-js/dist"/name),
+                "STEP 资源与构建输入不一致")
+    reserved = {".git",".agents",".codex",".forgelab-build","_local_imports","_local_history",
+                "__pycache__","node_modules","window-state-v1",".env","credentials"}
+    rejected = {".db",".sqlite",".sqlite3",".flbackup",".key",".pfx",".p12",".log",
+                ".txt~",".dmp",".pyc",".pdb",".env",".bak",".7z",".rar"}
+    for path in inventory(stage):
+        rel = path.relative_to(stage)
+        parts={s.casefold() for s in rel.parts}
+        name=path.name.casefold()
+        require(not parts.intersection(reserved) and path.suffix.casefold() not in rejected
+                and not name.startswith((".env.","workspaces-v1.","credentials.","id_rsa","id_ed25519")),
+                "发现工作区或非发布文件")
+        if path.suffix.casefold()==".zip":
+            require(rel.as_posix()=="_internal/base_library.zip","未列入清单的压缩文件")
+        if path.suffix.casefold()==".pem":
+            require(rel.as_posix()=="_internal/certifi/cacert.pem" and b"PRIVATE KEY" not in path.read_bytes(),
+                    "证书文件不符合发布清单")
+        if path.suffix.casefold()==".png":
+            require(rel.parent.as_posix()=="_internal/src/ui/guide85" and name in {"step0.png","step1.png","step2.png"}
+                    and digest(path)==digest(root/".forgelab-build/web64/guide85"/path.name),"图片不符合帮助素材清单")
+    return len(assets)
+
+
 def run_checked(args, **kwargs):
     subprocess.run(args, check=True, timeout=180, stdin=subprocess.DEVNULL,
+                   creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
 
 
@@ -118,6 +166,10 @@ def verify(root, require_signature=False):
         ordinary(path)
     paths = (setup, archive, app)
     count = compare_archive(stage, archive)
+    modern=int(preview)>=110
+    details={}
+    if modern:
+        details['ui_count']=inspect110(root,stage)
     for name in ("VERSION", "PREVIEW"):
         require((stage / "_internal" / name).read_bytes() == (root / name).read_bytes(),
                 "暂存版本与源码不符")
@@ -133,12 +185,18 @@ def verify(root, require_signature=False):
         for path in (setup, app):
             check_signature(path)
     run_checked([str(setup), "--verify"])
+    if modern:
+        run_checked([str(setup), "--verify-lifecycle"])
+        for options in ([],["--classic"]):
+            run_checked([str(app), "--verify-desktop", *options])
+        details.update(isolated_lifecycle_verified=True,desktop_verified=["shadcn","classic"])
+        inspect110(root,stage)
     require(all(digest(p) == hashes[p.name] for p in paths), "验收期间产物发生变化")
     compare_archive(stage, archive)
     publish(folder / "SHA256SUMS.json", {
         "version": version, "preview": preview, "file_count": count,
         "authenticode": "valid" if require_signature else "unchecked",
-        "installer_verified": True, "sha256": hashes,
+        "installer_verified": True, "sha256": hashes, **details,
     })
 
 
