@@ -1102,14 +1102,25 @@ class Bridge:
     def _workspace_open(self,key):
         try:
             if self._station.monitor.poll()['running']:return dict(error='请先停止监视。')
-            result=self._projects.open(self,key)
-            if self._snapshot:
-                from src.providers.deep42 import author_indexes
-                result['data'].update(author_indexes(self._snapshot[1],result['data'].get('url','')))
-                result['data']['author101']=author_brief(self._snapshot[1])
+            def prepare(pending,result):
+                groups=result['data']['groups']
+                if len(groups)!=5 or not all(isinstance(x,dict) and isinstance(x.get('name'),str)
+                                             for g in groups for x in g):
+                    raise ValueError('groups')
+                if pending._snapshot:
+                    from src.providers.deep42 import author_indexes
+                    result['data'].update(author_indexes(pending._snapshot[1],result['data'].get('url','')))
+                    result['data']['author101']=author_brief(pending._snapshot[1])
+                # Fail before publication for malformed, non-serializable saved details.
+                import json
+                json.dumps(result,allow_nan=False,ensure_ascii=False)
+            result=self._projects.open(self,key,prepare=prepare)
             self._station.device=self._station.pending=None
             return result
-        except Exception as e:return dict(error=type(e).__name__)
+        except ValueError as e:
+            if str(e)=='concurrent':return dict(error='存档刚被另一个窗口更新，请重新打开。')
+            return dict(error='存档缺失或内容异常。当前项目已保留，请检查备份。')
+        except Exception:return dict(error='读取项目失败。请检查 Windows 账户和存储空间。')
 
     def esp_monitor(self,action,port='',baud=115200):
         monitor=self._station.monitor
@@ -1764,6 +1775,7 @@ def _desktop_page107():
     page=page.replace('</style>',(here/'market.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*FLASH_COACH*/',(here/'flash_coach.js').read_text(encoding='utf8')).replace('</style>',(here/'flash_coach.css').read_text(encoding='utf8')+'</style>',1)
     page=page.replace('/*COMPANION*/',(here/'companion.js').read_text(encoding='utf8')).replace('</style>',(here/'studio.css').read_text(encoding='utf8')+'</style>',1)
+    page=page.replace('/*PROGRESS110*/',(here/'progress110.js').read_text(encoding='utf8'))
     page=page.replace('/*PROJECT_SPACE*/',(here/'project_space.js').read_text(encoding='utf8'))
     page=page.replace('/*COACH44*/',(here/'ledger61.js').read_text(encoding='utf8')+'\n'+(here/'workflow101.js').read_text(encoding='utf8')+'\n'+(here/'configure60.js').read_text(encoding='utf8')+'\n'+(here/'mount59.js').read_text(encoding='utf8')+'\n'+(here/'matrix44.js').read_text(encoding='utf8')+'\n'+(here/'companion44.js').read_text(encoding='utf8'))
     page=page.replace('</style>',(here/'matrix44.css').read_text(encoding='utf8')+'</style>',1)

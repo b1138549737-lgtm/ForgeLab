@@ -1,8 +1,9 @@
 let spaceKey='',spaceSeq=0,spaceTimer=0,spaceQueue=Promise.resolve(),spaceLoading=false
 const spaceUI=globalThis.space110
 let cart={values:{},sources:{}}
-let boardWork={},incidentLog=[],lastUI=''
+let boardWork={},incidentLog=[],lastUI='',spaceEpoch110=0,spaceTurn110=false,listRequest110=0,spaceRepair110=false
 function spaceReset(){
+ spaceEpoch110++;listRequest110++;spaceRepair110=false
  clearTimeout(spaceTimer)
  saveNotice101('')
  spaceKey='';spaceSeq=0;cart={values:{},sources:{}};boardWork={};incidentLog=[];lastUI=''
@@ -487,7 +488,7 @@ window.flushSpace101=(closing=false)=>{
  ;(async()=>{
   for(let i=0;i<4;i++){
    const before=changeCount101
-   const ok=await saveSpace()
+   const ok=!spaceTurn110&&!switching&&await saveSpace()
    if(request!==saveRequest101)return
    if(!ok)break
    if(before===changeCount101){window.flushResult101='saved';return}
@@ -503,37 +504,74 @@ window.flushSpace101=(closing=false)=>{
 }
 function saveSpace(makeCopy=false){
  clearTimeout(spaceTimer)
+ const model=data,id=liveId,epoch=spaceEpoch110
+ const current=()=>model===data&&id===liveId&&epoch===spaceEpoch110
  const run=async()=>{
-  if(!liveId||active||spaceLoading||!data.groups)return true
-  const model=data,id=liveId
-  const ui=spaceSnapshot(),signature=JSON.stringify(ui)
-  if(!makeCopy&&lastUI===signature&&spaceKey){saveNotice101('');return true}
-  $('spaceStatus').textContent='正在保存…'
+  // Bind each request to its origin, even if another write is ahead of it.
+  if(!current()||spaceLoading)return false
+  if(!id||active||!model.groups)return true
   try{
-   const r=await api.workspace_save(id,makeCopy?'':spaceKey,{...ui,seq:++spaceSeq})
-   if(model!==data||id!==liveId)return false
+   const signature=JSON.stringify(spaceSnapshot())
+   if(!makeCopy&&lastUI===signature&&spaceKey){
+    if(spaceRepair110)return true
+    saveNotice101('')
+    if($('spaceStatus').textContent==='仍有改动待保存')$('spaceStatus').textContent='已保存到本机'
+    return true
+   }
+   if(spaceRepair110&&!makeCopy){
+    $('spaceStatus').textContent='原存档的摘要异常，请另存一份。'
+    saveNotice101($('spaceStatus').textContent,'concurrent')
+    return false
+   }
+   $('spaceStatus').textContent='正在保存…'
+   const r=await api.workspace_save(id,makeCopy?'':spaceKey,{...JSON.parse(signature),seq:++spaceSeq})
+   if(!current())return false
    if(!r.key){
     $('spaceStatus').textContent=r.error||'未能保存'
     saveNotice101($('spaceStatus').textContent,r.code)
     return false
    }
    saveNotice101('')
-   spaceKey=r.key;lastUI=signature
-   $('spaceStatus').textContent='已保存到本机'
+   spaceKey=r.key;lastUI=signature;spaceRepair110=false
+   const dirty=JSON.stringify(spaceSnapshot())!==signature
+   $('spaceStatus').textContent=dirty?'仍有改动待保存':'已保存到本机'
+   if(dirty)spaceChanged()
    return true
   }catch(e){
-   if(model===data){$('spaceStatus').textContent='保存中断，请重试';saveNotice101('请保持窗口打开，再试一次。')}
+   if(current()){$('spaceStatus').textContent='保存中断，请重试';saveNotice101('请保持窗口打开，再试一次。')}
    return false
   }
  }
  spaceQueue=spaceQueue.then(run,run);return spaceQueue
+}
+async function changeSpace110(action){
+ if(active||switching||spaceLoading||spaceTurn110||closeGate101||espRunning||monActive||window.pending40||window.lessonBusy66)return false
+ // Reserve the switch before the first await. Freeze both the document and its frames.
+ spaceTurn110=true
+ const gate=el('dialog','正在切换项目…')
+ gate.oncancel=e=>e.preventDefault()
+ try{
+  document.body.append(gate);gate.showModal()
+  for(let i=0;i<4;i++){
+   if(!await saveSpace()||active||switching||closeGate101)return false
+   if(liveId&&data.groups&&lastUI!==JSON.stringify(spaceSnapshot()))continue
+   clearTimeout(spaceTimer)
+   spaceLoading=true
+   return await action()
+  }
+  saveNotice101('仍有进度正在更新，已保留当前项目，请稍后再试。')
+  return false
+ }finally{
+  spaceLoading=false;spaceTurn110=false
+  gate.close();gate.remove()
+ }
 }
 function drawSpaceStep(box,btn){
  const row=data.coverage?.boards?.find(x=>x.tag===publicTag)
  const panel=el('div','','fc')
  panel.append(el('strong',(publicTag?publicTag+' '+(row?.name||'')+' · ':'')+route[pos][0]+' · 已确认 '+verified+'/7'))
  if(pos!==verified&&verified<7)panel.append(btn('回到待完成步骤 · '+route[verified][0],()=>goStep(verified)))
- if(liveId&&secret)panel.append(btn('结合本项目追问这一步',()=>{stage=route[pos][5];$('ask').click()}))
+ if(liveId&&secret)panel.append(btn('结合本项目追问这一步',()=>{dispatch110('section',route[pos][5]);$('ask').click()}))
  const missing=[]
  if(!row&&!linkedBoard)missing.push('尚未关联真实 PCB，请在第 2 步核对设计图。')
  if(row&&!row.files.includes('gerber'))missing.push('缺少 Gerber。请回到第 2 步补齐制板包，暂缓下单。')
@@ -567,41 +605,55 @@ function logIncident(label){
  incidentLog.push(item);incidentLog=incidentLog.slice(-30);drawHistory();spaceChanged()
 }
 async function openSpace(key){
- if(active||switching||spaceLoading||espRunning||monActive)return
- if(!await saveSpace())return
- spaceLoading=true;$('spaceStatus').textContent='正在恢复…'
- try{
-  const out=await api.workspace_open(key)
-  if(out.error)throw Error(out.error)
-  const u=out.ui
-  clearBoard();restartWizard();spaceReset()
-  spaceKey=key;spaceSeq=u.seq;previous='';liveId=out.data.id;data=out.data;data.additions=u.additions||[]
-  pictures=out.pictures||{};pendingPics={};ticket='';pendingDocs=null
-  checked=new Set(u.done);notes=u.notes;guided=u.guided;pos=u.pos;stage=u.stage
-  cart=u.cart||{values:{},sources:{}};boardWork=u.boardWork||{};incidentLog=u.incidentLog||[]
-  $('url').value=data.url
-  // A legacy public preview may refer to a different board in the bank.
-  const board=cart.material46?.evidence
-  if(data.hasBoard&&(!board||board.tag87))await pickPCB(board?.tag87||u.publicTag||null,true)
-  verified=u.verified;render();drawHistory()
-  lastUI=JSON.stringify(spaceSnapshot())
-  $('msg').textContent='存档来自本机 · 未连接硬件，商品图按本项目设置加载。重新读取链接会另存一次分析。'
-  $('spaceStatus').textContent='已恢复 · '+data.title.slice(0,36)
-  $('spaceDialog').close()
- }catch(e){$('spaceStatus').textContent='无法恢复，请检查本机账户或重新读取链接。'}
- finally{spaceLoading=false}
+ return changeSpace110(async()=>{
+  $('spaceStatus').textContent='正在恢复…'
+  try{
+   const out=await api.workspace_open(key)
+   if(out.error){$('spaceStatus').textContent=out.error;return false}
+   const u=out.ui
+   normalized110(u)
+   if(!Number.isSafeInteger(u.seq)||u.seq<0||!Array.isArray(out.data?.groups)||
+      !Number.isSafeInteger(out.data.id)||typeof out.data.title!=='string')throw Error()
+   clearBoard();restartWizard();spaceReset()
+   spaceKey=key;spaceSeq=u.seq;previous='';liveId=out.data.id;data=out.data;data.additions=u.additions||[]
+   pictures=out.pictures||{};pendingPics={};ticket='';pendingDocs=null
+   cart=u.cart||{values:{},sources:{}};boardWork=u.boardWork||{};incidentLog=u.incidentLog||[]
+   $('url').value=data.url
+   const board=cart.material46?.evidence,tag=board?.tag87||u.publicTag||null
+   let missing=false
+   if(data.hasBoard&&(!board||board.tag87)){
+    try{await pickPCB(tag,true)}catch{missing=true}
+    missing||=!linkedBoard||!!tag&&publicTag!==tag
+   }
+   dispatch110('load',u)
+   if(missing)invalidateProgress110(1)
+   render();drawHistory()
+   lastUI=JSON.stringify(spaceSnapshot())
+   $('msg').textContent=missing?'板图未能恢复，已保留笔记。请重新核对设计图。':'存档来自本机 · 未连接硬件，商品图按本项目设置加载。重新读取链接会另存一次分析。'
+   $('spaceStatus').textContent='已恢复 · '+data.title.slice(0,36)
+   if(out.repair110){
+    spaceRepair110=true
+    $('spaceStatus').textContent='原存档摘要异常，已按可读内容打开。原件保持不变。'
+    saveNotice101('请核对标题与进度，另存一份后继续。','concurrent')
+   }
+   $('spaceDialog').close()
+   return true
+  }catch(e){$('spaceStatus').textContent='无法恢复，请检查本机账户或重新读取链接。';return false}
+ })
 }
 function snapshotLabel44(row){
  const type=row.hasBoard===true?'含工程导出':row.hasEvidence?'已补充板图':row.hasBoard===false?'网页资料':'已有记录'
  return type+(['F421','M412'].includes(row.variant)?' · '+row.variant:'')
 }
 async function listSpaces(resume=false){
- if(active||switching||spaceLoading)return
+ if(active||switching||spaceLoading||spaceTurn110)return
+ const request=++listRequest110
  if(!await saveSpace())return
  const r=await api.workspace_list()
+ if(request!==listRequest110||spaceLoading||spaceTurn110||active||switching)return
  const root=$('spaceList');spaceUI?.unmount110(root);root.replaceChildren()
  if(r.error){$('spaceStatus').textContent=r.error;return}
- if(resume&&r.items.length){await openSpace(r.items[0].key);return}
+ if(resume&&r.items.length&&!r.items[0].unreadable){await openSpace(r.items[0].key);return}
  if(spaceUI)spaceUI.history(root,r.items,snapshotLabel44,route,openSpace)
  else {
  if(!r.items.length)root.append(el('p','粘贴项目链接并完成分析，工作台会在本机保存第一份快照。'))
@@ -613,13 +665,13 @@ async function listSpaces(resume=false){
  }
  if(!resume)$('spaceDialog').showModal()
 }
-$('spaceNew').onclick=async()=>{
- if(active||spaceLoading||switching||espRunning||monActive||!await saveSpace())return
+$('spaceNew').onclick=()=>changeSpace110(()=>{
  clearBoard();restartWizard();spaceReset();drawHistory()
- data={};pictures={};pendingPics={};previous='';liveId=null;ticket='';pendingDocs=null;stage=0;checked.clear()
+ data={};pictures={};pendingPics={};previous='';liveId=null;ticket='';pendingDocs=null
  $('url').value='';$('msg').textContent='粘贴新的公开项目链接，已有项目保留在本机。'
  render();$('url').focus();if(window.fl46)home46()
-}
+ return true
+})
 $('spaceListBtn').onclick=()=>listSpaces()
 $('spaceSave').onclick=()=>saveSpace()
 $('spaceDismiss').onclick=()=>$('spaceDialog').close()
@@ -664,7 +716,7 @@ function planFacts(){
 function revised(reason){
  const prev=cart.revision
  cart.revision={reason,n:(prev?.n||0)+1,answers:[]}
- verified=Math.min(verified,1)
+ invalidateProgress110(1)
  spaceChanged()
 }
 function checkedAdvice(answer){
@@ -769,7 +821,7 @@ function modulesUI(host,btn){
   cart.moduleSeen={}
   
   revised('功能配置已变化')
-  verified=0
+  invalidateProgress110(0)
   wizard();spaceChanged()
  }
  if(pos===0){
@@ -820,7 +872,7 @@ function modulesUI(host,btn){
   if(pos===4){
    reviewAssembly110(card,' 已断电核对本板位号、方向和装配结果',!!cart.moduleChecks?.[b.id],on=>{
     cart.moduleChecks??={};cart.moduleChecks[b.id]=on
-    if(!on)verified=Math.min(verified,4)
+    if(!on)invalidateProgress110(4)
     wizard();spaceChanged()
    })
    card.append(el('p',b.id===profile.base?'先对照下方主板交互图，再核对模块连接方向。':'按本板位号单独复核，不沿用主板坐标。'))
@@ -906,7 +958,7 @@ function autoUI(body,btn){
     wanted.add(item.tag)
    }else wanted.delete(item.tag)
    cart.want30=[...wanted];cart.applied30=null
-   revised('功能选择已变，请应用组合');verified=0;wizard();spaceChanged()
+   revised('功能选择已变，请应用组合');invalidateProgress110(0);wizard();spaceChanged()
  }
  if(!pos&&spaceUI)spaceUI.suggestions(grid,g.items,chosen,wanted,change)
  else if(!pos)for(const item of g.items){
@@ -928,12 +980,12 @@ function autoUI(body,btn){
  if(conflict)panel.append(el('strong',conflict))
  panel.append(el('strong',chosen.length?'试算 '+chosen.map(x=>x.name).join('、'):'尚未选择。先勾选主板和所需功能，核对版本。'))
  if(!pos&&chosen.length&&!conflict){
-  if(absent.length&&!g.warnings?.length)panel.append(btn('加入建议基础板',()=>{cart.want30=[...new Set([...wanted,...absent.map(x=>x.tag)])];cart.applied30=null;verified=0;revised('加入基础板建议');wizard();spaceChanged()}))
+  if(absent.length&&!g.warnings?.length)panel.append(btn('加入建议基础板',()=>{cart.want30=[...new Set([...wanted,...absent.map(x=>x.tag)])];cart.applied30=null;invalidateProgress110(0);revised('加入基础板建议');wizard();spaceChanged()}))
   const counts={}
   for(const b of g.items)counts[b.tag]=0
   for(const b of chosen){
    const line=el('label',''),value=cart.count30?.[b.tag]||1
-   const changed=()=>{cart.applied30=null;verified=0;spaceChanged()}
+   const changed=()=>{cart.applied30=null;invalidateProgress110(0);spaceChanged()}
    if(spaceUI)counts[b.tag]=spaceUI.boardCount(line,b.name,value,changed)
    else{
     const box=el('input','')
@@ -947,7 +999,7 @@ function autoUI(body,btn){
    const suggest=(b.suggest||[]).filter(t=>!chosen.some(x=>x.tag===t))
    if(suggest.length)panel.append(btn('建议另配 · 点击加入 '+suggest.map(t=>g.items.find(x=>x.tag===t)?.name).join('、'),()=>{
     cart.want30=[...new Set([...wanted,...suggest])]
-    cart.applied30=null;revised('加入建议配套');verified=0;wizard();spaceChanged()
+    cart.applied30=null;revised('加入建议配套');invalidateProgress110(0);wizard();spaceChanged()
    }))
   }
   panel.append(el('small','初始每种一块为试算值。先核实数量、配套和替代关系。'))
@@ -964,7 +1016,7 @@ function autoUI(body,btn){
    liveButton110(apply).disabled=false
    if(!kit?.boards){alert('不能取得物料表，请重新读取。');wizard();return}
    cart.reviewed30={};data.kit=kit;cart.count30=counts;cart.applied30=chosen.map(x=>x.tag).join(',')
-   revised('已按所选板件重算');verified=0;wizard();spaceChanged()
+   revised('已按所选板件重算');invalidateProgress110(0);wizard();spaceChanged()
   },'primary')
   panel.append(apply)
  }
@@ -988,7 +1040,7 @@ function autoUI(body,btn){
     for(const l of lines)row.append(el('p',(l.model||l.spec)+' · '+l.parts.filter(p=>p.startsWith(b.tag+' ')).join('、')))
     if(!lines.length&&!imported)row.append(el('p','缺位号，不足以定位焊点。'))
     reviewAssembly110(row,' 本人已复核本板实际装配',!!cart.reviewed30?.[b.tag],on=>{
-     cart.reviewed30??={};cart.reviewed30[b.tag]=on;verified=Math.min(verified,4);wizard();spaceChanged()
+     cart.reviewed30??={};cart.reviewed30[b.tag]=on;invalidateProgress110(4);wizard();spaceChanged()
     })
    }
    if(pos===6)row.append(el('p','观察目标（待核） · '+(b.test||'对照作者演示')))
@@ -1044,7 +1096,7 @@ function showCircuit(panel,btn){
   box.append(btn('预览补齐 · '+names,()=>{
    if(!confirm('将 '+names+' 加入待选组合，保留已有板数。请核对后点击“应用组合并重算”。没有下单或写入操作。'))return
    cart.want30=[...new Set([...(cart.want30||[]),...missing.map(x=>x.tag)])]
-   cart.applied30=null;verified=0;revised('配套板已加入，等待核对')
+   cart.applied30=null;invalidateProgress110(0);revised('配套板已加入，等待核对')
    goStep(0);spaceChanged()
   }))
  }
@@ -3493,7 +3545,7 @@ function extras44(box,btn,p){
    const owner=cart, rows=await api.extras40()
    if(owner!==cart||!rows)return
    if(!rows.length)return alert('请选择带辅料或工具工作表、名称和规格列的作者原表。')
-   cart.extra40=rows;cart.extraRev44=(cart.extraRev44||0)+1;verified=Math.min(verified,3);wizard();spaceChanged()
+   cart.extra40=rows;cart.extraRev44=(cart.extraRev44||0)+1;invalidateProgress110(3);wizard();spaceChanged()
   }))
   if(cart.extra40?.length){
    const details=el('details','');details.open=pos===3
@@ -3531,7 +3583,7 @@ function restoreContext44(context,r){
  Object.assign(cart,keep)
  if(r.kit40&&['F421','M412'].includes(v)){
   // Let the user confirm a newly read board before recalculation.
-  cart.suggested44=v;notes=[];pos=0;stage=0
+  cart.suggested44=v;dispatch110('reset')
  }else if(!r.kit40&&['M412','F421'].includes(v)){
   cart.variant40=v
  }
@@ -3580,8 +3632,8 @@ function mount40(host,btn){
     if(window.deepBusy||cart.variant40===v)return
     if(verified&&!confirm('切换版本将重新核对进度，保留此前版本的笔记。继续？'))return
     cart.notes40??={};cart.notes40[cart.variant40||'general']=notes
-    notes=cart.notes40[v]||[]
-    cart.variant40=v;verified=0;goStep(0);spaceChanged()
+    dispatch110('board',{notes:cart.notes40[v]||[],verified:0})
+    cart.variant40=v;goStep(0);spaceChanged()
    },v===cart.variant40?'primary':'')
    liveButton110(b).dataset.preview43=v;box.append(b)
   }
@@ -3604,9 +3656,9 @@ function mount40(host,btn){
  if(!kit?.boards){liveButton110(b).disabled=false;alert('重算失败，请重新读取工程。');return}
  cart.notes40??={}
  cart.notes40[p.selected]=notes
- notes=cart.notes40[o.id]||[]
+ dispatch110('board',{notes:cart.notes40[o.id]||[],verified:0})
  Object.assign(cart,{variant40:o.id,want30:next.tags,applied30:next.tags.join(','),reviewed30:{},count30:counts})
- data.kit=kit;verified=0;selectionOK=false
+ data.kit=kit;selectionOK=false
  await pickPCB(o.tag,true)
  if(owner===cart){
   if(!next.tags.includes(publicTag)){clearBoard();publicTag=''}
@@ -3626,7 +3678,7 @@ function mount40(host,btn){
  if([3,4,5].includes(pos)&&['C4943296','C41397115'].every(c=>p.items.some(x=>x.code===c&&x.qty===2)))box.append(el('p','两板对接 · 1.27 mm 双排 2×6，主板 C4943296 × 2，灯板 C41397115 × 2，已计入。作者所说的 2.54 mm 探针用于烧录。'))
  if(pos===4)for(const tag of p.tags){
   reviewAssembly110(box,' 已断电复核 '+tag+' 的实际焊接（预习不要勾选）',!!cart.reviewed30?.[tag],on=>{
-   cart.reviewed30??={};cart.reviewed30[tag]=on;verified=Math.min(verified,4);wizard();spaceChanged()
+   cart.reviewed30??={};cart.reviewed30[tag]=on;invalidateProgress110(4);wizard();spaceChanged()
   },publicTag!==tag||!linkedBoard)
  }
  if(pos===3){

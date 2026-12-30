@@ -154,7 +154,7 @@ $('guide').onclick=()=>{
  for(let s=0;s<5;s++){
   const k=data.groups?.[s]?.findIndex(t=>!checked.has(t.name))??-1
   if(k<0)continue
-  stage=s;render();let card=$('list').querySelectorAll('article')[k];card.classList.add('focusstep')
+  showSection110(s);let card=$('list').querySelectorAll('article')[k];card.classList.add('focusstep')
   card.querySelector('details').open=true;card.scrollIntoView({block:'center'})
   $('msg').textContent=data.groups[s][k].hold?'待确认。取得依据后再勾选。':'核对后勾选，再点继续核对。'
   return
@@ -173,7 +173,7 @@ $('sendpair').onclick=async()=>{
 function jumpTo(name,s){
  const n=data.groups[s].findIndex(item=>item.name===name)
  if(n<0)return
- stage=s;render();let item=$('list').querySelectorAll('article')[n]
+ showSection110(s);let item=$('list').querySelectorAll('article')[n]
  item.querySelector('details').open=true;item.classList.add('focusstep');item.scrollIntoView({block:'center'})
 }
 let linkedBoard=null
@@ -194,10 +194,16 @@ const isCore=()=>data.url?.replace?.(/\/$/,'')===slug
 /*FLASH_COACH*/
 let purchase=null
 let selectionOK=false
+/*PROGRESS110*/
 /*PROJECT_SPACE*/
 /*COACH44*/
-function restartWizard(){selectionOK=false;pos=verified=0;notes=[];guided=true;boardData=null}
-function goStep(n){if(pos!==n)$('question').value='';pos=n;stage=route[n][5];render();spaceChanged();$('wizard').scrollIntoView({block:'start'})}
+function restartWizard(){selectionOK=false;dispatch110('reset');boardData=null}
+function goStep(n){
+ const from=pos
+ if(!dispatch110('browse',n))return
+ if(from!==pos)$('question').value=''
+ render();$('wizard').scrollIntoView({block:'start'})
+}
 function mcuRoute(){
  const entries=data.firmware?.entries||[]
  const lines=data.kit?.lines||[]
@@ -273,7 +279,7 @@ function stepCoach(step,board,selected,missing,ai,btn,actions,details,help){
  const links=el('div','','wActions')
  links.append(jump,btn('补资料',()=>$('plus').click()),btn('查全部依据',details))
  if(liveId&&secret&&data.id===liveId)links.append(btn('打开 AI 陪伴',()=>{
-  stage=route[step][5];$('ask').click()
+  dispatch110('section',route[step][5]);$('ask').click()
  }))
  card.append(links)
  const more=el('details','')
@@ -306,7 +312,7 @@ function wizard(){
   try{feedback.textContent=await window.saveArtifact(k)}catch{feedback.textContent='保存未完成，请重新检查关联工程。'}
  }
  const current=()=>{if(pos!==verified)goStep(Math.min(6,verified))}
- const details=()=>{guided=false;stage=idx;render();$('step').scrollIntoView({block:'center'})}
+ const details=()=>{dispatch110('guided',false);showSection110(idx);$('step').scrollIntoView({block:'center'})}
  const open=async()=>{if($('url').value.trim()!==data.url){$('msg').textContent='链接已变化，请重新读取';return}
  if(liveId){const m=await api.locate_design(liveId);if(!m.includes('重新打开')){$('msg').textContent=m;return}}
  $('portal').click()}
@@ -398,7 +404,7 @@ function wizard(){
  const resume=()=>window.resumeEDA()
  const connect=()=>board?resume():$('edaEntry').click()
  if(pos===0){
-  actions.append(btn('换项目',()=>{guided=false;render();$('url').focus()}));fact(data.title);fact('来源 · '+data.url)
+  actions.append(btn('换项目',()=>{dispatch110('guided',false);render();$('url').focus()}));fact(data.title);fact('来源 · '+data.url)
   const c=data.coverage
   if(c){
    fact('资料核对 · 已提取 '+c.total+' 段，成功调查涉及 '+c.sent+' 段。'+(c.partial?'部分内容已截断。':''))
@@ -425,7 +431,7 @@ function wizard(){
  body.addEventListener('scopechange',()=>{const next=coach();topHint.replaceWith(next);topHint=next})
  if(pos===2&&missingGerber){
   fact(selected?.gap||'当前缺制板包，请打开作者原页核查，或另存设计后重新导出。')
-  actions.append(btn('重新读取项目',()=>{if(!active&&confirm('保留当前项目存档并重新读取公开链接？')){guided=false;render();$('go').click()}}))
+  actions.append(btn('重新读取项目',()=>{if(!active&&confirm('保留当前项目存档并重新读取公开链接？')){dispatch110('guided',false);render();$('go').click()}}))
   actions.append(btn('打开项目原页',open))
  }else if(pos===2&&(!standard||board)){
   fact((board||partial)&&!missingGerber&&fab?(linkedBoard?.name||selected.name)+' · 已生成制板包，尚未验证板厂预览。':'先在第 2 步取得真实板图和制板文件。')
@@ -457,7 +463,7 @@ function wizard(){
    for(const [answer,correct] of [['两个都装',false],['R8 留空，只装 R9',true],['只装 R8',false]]){
     q.append(btn(answer,()=>{
      selectionOK=correct
-     if(!correct)verified=Math.min(4,verified)
+     if(!correct)invalidateProgress110(4)
      reply.textContent=correct?'对应本版 BOM。R9 把 VDD 接到 3V3，R8 留空。':'请暂停。R8 接 VBUS，R9 接 3V3，两者都连 VDD。同时装会连通两路电源。核对本版 BOM 再选。'
      refresh()
     }))
@@ -535,9 +541,13 @@ function wizard(){
  if(checklistUI)checklistUI.note(block110,notes[pos]||'',placeholder110)
  const note=checklistUI?block110.querySelector('textarea'):el('textarea','')
  if(!checklistUI){note.rows=2;note.className='stepNote';note.value=notes[pos]||'';note.placeholder=placeholder110}
- note.oninput=()=>{const changed=!!notes[pos]?.trim()!==!!note.value.trim();notes[pos]=note.value
+ const noteStep=pos,noteOwner=cart
+ note.oninput=()=>{
+  if(noteOwner!==cart||noteStep!==pos||!note.isConnected)return
+  const changed=!!notes[pos]?.trim()!==!!note.value.trim()
+  dispatch110('note',note.value,{step:noteStep})
   if(pos>=5&&verified>pos&&blocker()){
-    verified=pos;invalidate98(cart);setTimeout(wizard,0)
+    invalidateProgress110(pos);invalidate98(cart);setTimeout(wizard,0)
   }
   refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(checklistUI?block110:note)
  const localStop44=window.coach44?.noteHelp(note,pos)
@@ -585,12 +595,17 @@ function wizard(){
  }
  body.addEventListener('progress101',()=>refresh())
  body.addEventListener('flashcheck',()=>refresh())
- const advance=btn(pos===6?'确认自查完成':'确认并继续 →',()=>{if(blocker()||pos!==verified)return;verified++;goStep(Math.min(verified,6))},'primary')
+ const advance=btn(pos===6?'确认自查完成':'确认并继续 →',()=>{
+  if(noteOwner!==cart||noteStep!==pos||!body.isConnected)return
+  if(!dispatch110('confirm',noteStep,{allowed:!blocker()}))return
+  if(noteStep!==pos)$('question').value=''
+  render();$('wizard').scrollIntoView({block:'start'})
+ },'primary')
  function refresh(){const msg=blocker();liveButton110(advance).disabled=!!msg;status.textContent=msg}
  body.append(el('b',pos<verified?'✓ '+done:'确认条件 · '+done),status,foot)
  if(pos>0)foot.append(btn('上一步',()=>goStep(pos-1)))
  foot.append(btn('查资料',details))
- if(pos<verified)foot.append(btn('撤回此步及后续确认',()=>{verified=pos;wizard()}))
+ if(pos<verified)foot.append(btn('撤回此步及后续确认',()=>{if(noteOwner===cart&&noteStep===pos&&body.isConnected){invalidateProgress110(pos);wizard()}}))
  if(pos>verified)foot.append(btn('返回当前步骤',current,'primary'))
  if(pos<6)foot.append(btn(pos<verified?'下一步':'预习下一步',()=>goStep(pos+1)))
  if(pos===verified)foot.append(advance)
@@ -608,7 +623,7 @@ $('edaDlg').addEventListener('close',()=>{
  if(prev&&prev.owner===data&&prev.tag===publicTag&&prev.checks===JSON.stringify(window.pcbChecks?.()))return
  wizard()
 })
-$('switchMode').onclick=()=>{guided=!guided;if(guided)stage=route[pos][5];render()}
+$('switchMode').onclick=()=>{dispatch110('guided',!guided);render()}
 
 let publicTag='',switching=false
 async function pickPCB(tag,first=false){
@@ -643,7 +658,7 @@ async function pickPCB(tag,first=false){
    rememberBoard();clearBoard();publicTag=out.tag
    if(!first&&found){
     const restored=switched101(cart,previous101,notes,before101,true)
-    verified=restored.verified;notes=restored.notes
+    dispatch110('board',restored)
    }
   window.bindPublicBoard(out)
   const saved=boardWork[publicTag]
@@ -702,7 +717,7 @@ function drawKit(body,btn){
   const id=liveId,counts=Object.fromEntries(Object.entries(fields).map(([tag,f])=>[tag,Number(f.value)]))
   const next=await api.recalculate(id,reset?null:counts)
   if(id!==liveId||!next.boards){alert('请重新读取项目');return}
-  data.kit=next;revised('板件数量变化');lastUI='';spaceChanged();verified=Math.min(verified,1);wizard()
+  data.kit=next;revised('板件数量变化');lastUI='';spaceChanged();invalidateProgress110(1);wizard()
  }
  if(liveId)panel.append(btn('按以上数量重算',()=>apply(false),'primary'),btn('恢复建议',()=>apply(true)))
  const summary=el('details','')
@@ -767,7 +782,7 @@ function boardChooser(body,btn){
 function clearBoard(){
  window.clearPCBMarks?.()
  publicTag=""
- purchase=null;selectionOK=false;boardData=null;verified=Math.min(verified,1)
+ purchase=null;selectionOK=false;boardData=null;invalidateProgress110(1)
 
  linkedBoard=null
  window.resetEDA?.()
@@ -802,7 +817,7 @@ function journey(){
  if(stage<=2){
   action('打开原页取工程',open,!board&&stage===0)
   action(board?'切换工程':'读取本地 PCB',()=>$('edaEntry').click(),!board&&stage!==0)
- }else action('返回焊接核对',()=>{stage=2;render()})
+ }else action('返回焊接核对',()=>{showSection110(2)})
  if(checklistUI)checklistUI.journey(actions,rows110)
  host.append(actions)
  if(stage===2||stage===4){
@@ -836,10 +851,10 @@ function render(){
    const project=data
    checklistUI.tasks($('nav'),$('list'),{groups,names,stage,pictures,checked,loaded:!!data.groups,
      canRead:data.id===liveId,canCompare:!!secret&&data.id===liveId,zoom:zoom110,jump:jumpTo,
-     check:(name,done)=>{if(done)checked.add(name);else checked.delete(name)
+     check:(name,done)=>{dispatch110('check',name,{on:done})
        const n=all.filter(x=>checked.has(x.name)).length
        $('counter').textContent=n+' / '+all.length;$('progress').value=n/(all.length||1)},
-     go:(s,k)=>{stage=s;render();if(k!=null)$('list').querySelectorAll('article')[k]?.scrollIntoView({block:'center'})},
+     go:(s,k)=>{showSection110(s);if(k!=null)$('list').querySelectorAll('article')[k]?.scrollIntoView({block:'center'})},
      locate:async()=>{const result=await api.locate_design(project.id);if(project===data)$('msg').textContent=result},
      save:async name=>{const result=await api.export_board(project.id,name);if(project===data)$('msg').textContent=result},
      compare:async id=>{
@@ -849,13 +864,13 @@ function render(){
        compareRef=id;$('difference').textContent=''
        $('pair').replaceChildren(photo(pictures[id]),photo(pic));$('compare').showModal()
      },
-     locateRow:(i,j)=>{stage=0;render()
+     locateRow:(i,j)=>{showSection110(0)
        const tr=$('list').querySelectorAll('.bomwrap table')[i]?.rows[j+1]
        if(tr){tr.closest('details').open=true;tr.classList.add('located');tr.scrollIntoView({block:'center'})}
      }
    })
  }else{
- $('nav').replaceChildren();names.forEach((n,i)=>{let b=el('button','', stage===i?'active':'');b.append(el('span','0'+(i+1),'num'),el('span',n,'grow'),el('small',groups[i].length||'–'));b.onclick=()=>{stage=i;render()};$('nav').append(b)})
+ $('nav').replaceChildren();names.forEach((n,i)=>{let b=el('button','', stage===i?'active':'');b.append(el('span','0'+(i+1),'num'),el('span',n,'grow'),el('small',groups[i].length||'–'));b.onclick=()=>{showSection110(i)};$('nav').append(b)})
  $('list').replaceChildren()
  }
  $('logs').textContent='';$('next').hidden=stage>=4
@@ -866,7 +881,7 @@ function render(){
  for(let x of groups[stage]){
  let a=el('article',''),l=el('label',''),c=el('input','');c.type='checkbox'
  if(x.ai||x.hold)l.append(el('small',x.hold?'待核':'建议','chip'));c.checked=checked.has(x.name)
- c.onchange=()=>{if(c.checked)checked.add(x.name);else checked.delete(x.name);$('counter').textContent=all.filter(v=>checked.has(v.name)).length+' / '+all.length;$('progress').value=all.filter(v=>checked.has(v.name)).length/all.length}
+ c.onchange=()=>{dispatch110('check',x.name,{on:c.checked});$('counter').textContent=all.filter(v=>checked.has(v.name)).length+' / '+all.length;$('progress').value=all.filter(v=>checked.has(v.name)).length/all.length}
  l.append(c,el('span',x.name,'grow'));if(x.ai&&!x.visual)l.append(el('span',x.source,'chip'))
  let d=el('details','');d.open=!x.ai||!!x.visual;d.append(el('summary',x.ai?'查看原文依据':x.source),el('p',x.text));if(Array.isArray(x.bom)){
  let box=el('div','','bomwrap'),table=el('table','')
@@ -880,7 +895,7 @@ function render(){
    groups.forEach((g,s)=>g.forEach((task,k)=>{
     if(Array.isArray(task.links)&&task.links.some(p=>p?.[0]===i&&p?.[1]===j)){
      let b=el('button',names[s]+' '+(k+1), 'usage');b.title=task.name
-     b.onclick=()=>{stage=s;render();$('list').querySelectorAll('article')[k]?.scrollIntoView({block:'center'})}
+     b.onclick=()=>{showSection110(s);$('list').querySelectorAll('article')[k]?.scrollIntoView({block:'center'})}
      td.append(b)
     }
    }))
@@ -936,7 +951,7 @@ if(Array.isArray(x.links)&&x.links.length){
   const [i,j]=pair,t=tables[i],row=t?.bom?.[j]
   if(!Array.isArray(row))continue
   let b=el('button','表 '+(i+1)+' · '+[row[6],row[1],row[2],row[4]].filter(v=>v&&v!=='—').join(' / ')+' · 数量 '+row[5]+' ↗')
-  b.title=t.name;b.onclick=()=>{stage=0;render();let tr=$('list').querySelectorAll('.bomwrap table')[i]?.rows[j+1];if(tr){tr.closest('details').open=true;tr.classList.add('located');tr.scrollIntoView({block:'center'})}}
+  b.title=t.name;b.onclick=()=>{showSection110(0);let tr=$('list').querySelectorAll('.bomwrap table')[i]?.rows[j+1];if(tr){tr.closest('details').open=true;tr.classList.add('located');tr.scrollIntoView({block:'center'})}}
   linked.append(b)
  }
  a.append(linked)
@@ -1071,7 +1086,7 @@ $('usepage').onclick=()=>{
 }
 async function start(fromPage=false,provided=null){
  if(active){await api.cancel();return}
- if(!await saveSpace())return
+ return changeSpace110(async()=>{
  const url=$('url').value.trim()
  if(linkedBoard&&data.url===url&&!confirm('重新分析将另存为新快照，原进度可在我的复刻项目中打开。继续？'))return
  const selected=fromPage===true&&secret?[...$('photos').querySelectorAll(':checked')].map(c=>c.value):[]
@@ -1083,7 +1098,7 @@ async function start(fromPage=false,provided=null){
  const savedNotes=same?notes.slice():[],savedPos=same?pos:0
  const context44=same&&data.groups?keepContext44():null
  let error=await api.start(url,secret,include?extra:'',fromPage===true,selected,ticket);if(error){$('msg').textContent=error;return}
- spaceReset();drawHistory();clearBoard();restartWizard();stage=route[savedPos][5];checked.clear();notes=savedNotes;pos=savedPos
+ spaceReset();drawHistory();clearBoard();restartWizard();dispatch110('load',{pos:savedPos,stage:route[savedPos][5],notes:savedNotes,verified:0,done:[]})
  pictures=fromPage===true?pendingPics:{};liveId=null;busy(true);previous=''
  async function poll(){let r=await api.status();$('msg').textContent=r.msg
  let sig=[r.id,!!r.groups,r.ai,r.busy,!!r.guide39].join('/')
@@ -1097,6 +1112,8 @@ async function start(fromPage=false,provided=null){
   }finally{busy(false);await saveSpace()}
  }}
  poll()
+ return true
+ })
 }
 async function useStored(){
  if(await api.has_saved_go()){secret='@windows';$('mode').textContent='AI 已启用 · Windows';$('settings').close()}
@@ -1175,13 +1192,28 @@ function combineDocs(docs){
  return docs.map((t,i)=>t?.trim()?'【用户补充 · '+route[i][0]+'】\n'+t.trim():'').filter(Boolean).join('\n')
 }
 
-$('next').onclick=()=>{stage++;render()};$('evidence').onclick=()=>{stage=5;render()}
+$('next').onclick=()=>{showSection110(stage+1)};$('evidence').onclick=()=>{showSection110(5)}
 $('save').onclick=()=>{if(!data.groups)return;let a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify({data,done:[...checked],stage,notes,pos})],{type:'application/json'}));a.download='ForgeLab-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 $('restore').onclick=()=>$('file').click()
-$('file').onchange=async()=>{try{let f=$('file').files[0];if(f.size>3000000)throw 1;let r=JSON.parse(await f.text());if(r.data.groups.length!==5||!r.data.groups.every(g=>Array.isArray(g)&&g.every(x=>x&&typeof x.name==='string'))||!Number.isInteger(r.stage)||r.stage<0||r.stage>5)throw 1;if(!await saveSpace())return;spaceReset();drawHistory();clearBoard();restartWizard()
- notes=Array.isArray(r.notes)?r.notes.slice(0,7).map(v=>String(v||'').slice(0,800)):[]
- pos=Number.isInteger(r.pos)&&r.pos>=0&&r.pos<7?r.pos:0
- checked=new Set(r.done);pictures={};liveId=null;data=r.data;stage=r.stage;$('url').value=data.url;$('msg').textContent='已恢复笔记和清单。重新核对版本和板图后继续，未联网。';render()}catch{$('msg').textContent='无法读取进度文件。'}}
+let fileRequest110=0
+$('file').onchange=async()=>{
+ const f=$('file').files[0],owner=data,epoch=spaceEpoch110,request=++fileRequest110
+ $('file').value=''
+ if(!f||spaceTurn110||active)return
+ try{
+  if(f.size>3000000)throw Error()
+  const input=progressFile110(JSON.parse(await f.text()))
+  if(owner!==data||epoch!==spaceEpoch110||request!==fileRequest110)return
+  await changeSpace110(()=>{
+   spaceReset();drawHistory();clearBoard();restartWizard()
+   dispatch110('load',input.progress)
+   pictures={};pendingPics={};previous='';ticket='';pendingDocs=null;liveId=null
+   data=input.data;$('url').value=data.url
+   $('msg').textContent='已恢复笔记和清单。重新核对版本和板图后继续，未联网。'
+   render();return true
+  })
+ }catch{if(owner===data&&request===fileRequest110)$('msg').textContent='无法读取进度文件，当前项目已保留。'}
+}
 window.addEventListener('pywebviewready',()=>{api=pywebview.api;Promise.resolve(useStored()).then(()=>listSpaces(true)).finally(()=>{$('go').disabled=false});$('go').onclick=readLink;$('url').onkeydown=e=>{if(e.key==='Enter')readLink()}})
 render()
 </script></html>

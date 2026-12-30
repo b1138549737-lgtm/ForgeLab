@@ -127,11 +127,58 @@ def validate_summary107(summary, ui=None):
 
 
 def validate(ui):
-    if not isinstance(ui,dict) or any(type(ui.get(k))!=int or not 0<=ui[k]<=n for k,n in [('pos',6),('verified',7),('stage',5)]):
+    if not isinstance(ui,dict) or any(type(ui.get(k)) is not int or not 0<=ui[k]<=n
+                                      for k,n in [('pos',6),('verified',7),('stage',5)]):
         raise ValueError('step')
-    if not isinstance(ui.get('notes'),list) or len(ui['notes'])>7:raise ValueError('notes')
-    if not isinstance(ui.get('done'),list) or type(ui.get('seq')) is not int or not 0<=ui['seq']<2**53:raise ValueError('done')
-    if len(json.dumps(ui,ensure_ascii=False))>4000000:raise ValueError('large')
+    if type(ui.get('seq')) is not int or not 0<=ui['seq']<2**53:
+        raise ValueError('sequence')
+    if type(ui.get('guided',True)) is not bool or not isinstance(ui.get('publicTag',''),str):
+        raise ValueError('view')
+    for name in ('notes','additions','done','incidentLog'):
+        values=ui.get(name,[] if name in ('additions','incidentLog') else None)
+        sparse=name in ('notes','additions')
+        if (not isinstance(values,list) or (sparse and len(values)>7) or
+                any(not isinstance(v,str) and not (sparse and v is None) for v in values)):
+            raise ValueError(name)
+    for name in ('cart','boardWork'):
+        if not isinstance(ui.get(name,{}),dict):
+            raise ValueError(name)
+    for work in ui.get('boardWork',{}).values():
+        if not isinstance(work,dict) or not isinstance(work.get('checks',[]),list):
+            raise ValueError('boardWork')
+    cart=ui.get('cart',{})
+    if cart.get('material46') is not None and not isinstance(cart['material46'],dict):
+        raise ValueError('material')
+    board=(cart.get('material46') or {}).get('evidence')
+    bank=cart.get('bank66',[])
+    if (board is not None and not isinstance(board,dict)) or not isinstance(bank,list) or any(
+            not isinstance(item,dict) for item in bank):
+        raise ValueError('board')
+    if ui.get('kit') is not None and not isinstance(ui['kit'],dict):
+        raise ValueError('kit')
+    if len(json.dumps(ui,ensure_ascii=False,allow_nan=False))>4000000:
+        raise ValueError('large')
+
+
+def validate_record110(record):
+    if not isinstance(record,dict) or not all(isinstance(record.get(k),dict)
+                                             for k in ('state','assets','boards')) or 'decision' not in record:
+        raise ValueError('project')
+    state=record['state']
+    if not all(isinstance(state.get(k),str) for k in ('title','url')):
+        raise ValueError('identity')
+    groups=state.get('groups')
+    if not isinstance(groups,list) or not groups or any(not isinstance(group,list) for group in groups):
+        raise ValueError('groups')
+    if any(not isinstance(row,(list,tuple)) or len(row)!=6 for row in record['boards'].values()):
+        raise ValueError('boards')
+
+
+def validate_pair110(summary,ui,record):
+    validate_summary107(summary,ui)
+    if summary['title']!=record['state']['title'] or summary.get('url',record['state']['url'])!=record['state']['url']:
+        raise ValueError('identity')
+
 
 class Projects:
     def __init__(self,path=None):
@@ -187,8 +234,8 @@ class Projects:
         summary,ui,assets=map(decode,records)
         validate(ui)
         validate_summary107(summary,ui)
-        if not isinstance(assets,dict):
-            raise ValueError("invalid project")
+        validate_record110(assets)
+        validate_pair110(summary,ui,assets)
         from hashlib import sha256
         digest=sha256(b''.join(records)).hexdigest()
         if preview:
@@ -217,8 +264,9 @@ class Projects:
         with self.lock:
             state=bridge.state
             if state['busy'] or not state.get('groups') or state['id']!=number:raise ValueError('stale')
-            validate(ui)
+            if not isinstance(ui,dict):raise ValueError('step')
             ui=dict(ui,kit=state.get('kit'))
+            validate(ui)
             variant=(ui.get('cart') or {}).get('variant40')
             meta=encode(dict(title=state['title'],cover=state.get('cover',''),url=state['url'],pos=ui['pos'],verified=ui['verified'],
                              hasBoard=bool(state.get('hasBoard')),hasEvidence=bool(((ui.get('cart') or {}).get('material46') or {}).get('evidence')),variant=variant if variant in ('M412','F421') else ''))
@@ -227,7 +275,9 @@ class Projects:
             with closing(self.connect()) as db,db:
                 if not key:
                     key=secrets.token_hex(16)
-                    assets=encode(capture(bridge))
+                    record=capture(bridge)
+                    validate_record110(record)
+                    assets=encode(record)
                     if bridge.state is not state:raise ValueError('changed')
                     db.execute('INSERT INTO projects VALUES(?,?,?,?,?,?)',(key,stamp,ui['seq'],meta,small,assets))
                 else:
@@ -242,16 +292,38 @@ class Projects:
             self.last_seq=ui['seq']
             return key
 
-    def open(self,bridge,key):
+    def open(self,bridge,key,*,prepare=None):
         with self.lock,closing(self.connect()) as db:
-            if bridge.state.get('busy'):raise ValueError('busy')
-            row=db.execute('SELECT assets,ui FROM projects WHERE id=?',(key,)).fetchone()
+            original=bridge.state
+            if original.get('busy'):raise ValueError('busy')
+            row=db.execute('SELECT seq,summary,ui,assets FROM projects WHERE id=?',(key,)).fetchone()
             if not row:raise ValueError('missing')
-            ui=decode(row[1])
+            seq,meta,small,assets=row
+            ui=decode(small)
             validate(ui)
-            result=hydrate(bridge,decode(row[0]),ui)
-            self.current=(key,result['data']['id'])
-            self.last_seq=ui['seq']
-            db.execute('UPDATE projects SET stamp=? WHERE id=?',(time.time_ns(),key))
-            db.commit()
+            if seq!=ui['seq']:raise ValueError('sequence')
+            record=decode(assets)
+            validate_record110(record)
+            try:
+                validate_pair110(decode(meta),ui,record)
+                repair=False
+            except Exception:
+                # Permit inspection of readable content. The source row is read-only.
+                repair=True
+            pending=SimpleNamespace(state=original)
+            result=hydrate(pending,record,ui)
+            if prepare:prepare(pending,result)
+            if bridge.state is not original or original.get('busy'):
+                raise ValueError('changed')
+            if not repair:
+                cur=db.execute('UPDATE projects SET stamp=? WHERE id=? AND seq=?',(time.time_ns(),key,seq))
+                if cur.rowcount!=1:raise ValueError('concurrent')
+                db.commit()
+            else:
+                result['repair110']=True
+            # Nothing above may publish a half-loaded project or new board tokens.
+            if bridge.state is not original:raise ValueError('changed')
+            vars(bridge).update(vars(pending))
+            self.current=None if repair else (key,result['data']['id'])
+            self.last_seq=None if repair else seq
             return result

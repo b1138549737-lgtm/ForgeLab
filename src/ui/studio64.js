@@ -136,7 +136,7 @@
    if($('qa').open)$('qa').close()
    if(!await saveSpace()){tools($('spaceStatus'));return}
    show(data.groups?'guide':'home');mount105()
-   if(data.groups&&!guided){guided=true;render()}
+   if(data.groups&&!guided){dispatch110('guided',true);render()}
    refresh()
  }
  async function home(){
@@ -385,7 +385,7 @@
  }
  function progress101(step){
    if(verified>step){
-     verified=step
+     invalidateProgress110(step)
      wizard()
      child?.toast('记录已变化，请从这一步重新核对。')
    }else document.querySelector('#wizard .lessonCard')?.dispatchEvent(new Event('progress101'))
@@ -416,11 +416,11 @@
    const same=sameBoards101([cart.material46?.evidence].filter(Boolean),[all[0]])
    change80(cart,all,data.url)
    const restored=switched101(cart,stage,notes,verified,same)
-   verified=restored.verified;notes=restored.notes
+   dispatch110('board',restored)
    if(!await saveSpace()){
      if(owner===cart&&liveId===id){
        for(const k of Object.keys(cart))delete cart[k]
-       Object.assign(cart,previous);verified=done;notes=prevNotes
+       Object.assign(cart,previous);dispatch110('board',{verified:done,notes:prevNotes})
        child.toast('板图保存失败，保留原有进度。请检查工作区容量。')
      }
      return false
@@ -575,8 +575,7 @@
        files.report105=r.report105;files.digest101=r.digest101
        files.linkedPackage101=r.linkedPackage101
        files.programs101=r.programs101||[]
-       notes=changeProgram101(cart,data.url,notes)
-       verified=Math.min(verified,5)
+       dispatch110('board',{notes:changeProgram101(cart,data.url,notes),verified:Math.min(verified,5)})
        files.attachments=r.attachments;files.source=r.source||[];files.known95=!!r.known95
      }
      if(r.manuals)files.manuals=r.manuals
@@ -584,7 +583,7 @@
      if(r.boards){
        carryAssembly101(cart)
        cart.extraRev44=(cart.extraRev44||0)+1
-       resetChecks101(cart,true);verified=Math.min(verified,1)
+       resetChecks101(cart,true);invalidateProgress110(1)
      }
      wizard();spaceChanged()
      if(r.report105)child.toast('已读取 '+r.report105.name+' · '+r.programs101.length+' 个程序候选 · '+r.report105.rows+' 行物料，版本待核')

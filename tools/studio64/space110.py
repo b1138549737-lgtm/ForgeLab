@@ -19,6 +19,7 @@ const liveButton110=node=>node.tagName==='BUTTON'?node:node.querySelector('butto
 const btn=globalThis.commands110?.action||((label,fn,style)=>{const b=el('button',label,style);b.onclick=fn;return b})
 const rec={key:'R1',title:'<模拟 & 记录>',url:$('url').value,pos:0,verified:0,date:'今天'}
 const route=['了解项目','工程核对','PCB 打样','元件采购','焊接装配','固件烧录','通电验收'].map(t=>[t]),calls=[]
+let notes=[],checked=new Set(),guided=true,stage=0
 let active=false,switching=false,liveId=null,pos=0,verified=0,secret='',data={},saved={},later
 const wizard=()=>calls.push('wizard')
 const api={
@@ -54,6 +55,7 @@ def walk(browser, bundle):
         if bundle:
             page.add_script_tag(content=bundle)
         page.add_script_tag(content=FIXTURE)
+        page.add_script_tag(content=(UI / 'progress110.js').read_text('utf8'))
         page.add_script_tag(content=(UI / 'project_space.js').read_text('utf8'))
         run = page.evaluate
         find = page.locator

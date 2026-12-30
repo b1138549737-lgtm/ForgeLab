@@ -85,6 +85,40 @@ async function test() {
   finish({key:'copy'})
   await next()
   assert.notEqual(w.window.flushResult101,'saved')
+  // Never apply an old queued save-as-copy or a late error to a new project.
+  let unblock
+  const ids110=[]
+  const s=workspace((id,key,ui)=>{
+    ids110.push([id,key,ui])
+    return new Promise(resolve=>{unblock=resolve})
+  })
+  const notes=['original']
+  s.spaceSnapshot=()=>({notes})
+  const writing=s.saveSpace()
+  await next()
+  const copyOld=s.saveSpace(true)
+  notes[0]='later'
+  assert.equal(ids110[0][2].notes[0],'original')
+  s.liveId=2;s.data={groups:[[]]}
+  unblock({error:'outdated'})
+  assert.equal(await writing,false)
+  assert.equal(await copyOld,false)
+  assert.equal(ids110.length,1)
+  assert.equal(s.$('saveNotice101'),undefined)
+  // Even without a browser change event a mutation during the write is dirty.
+  const edit=s.saveSpace()
+  await next()
+  notes[0]='during request'
+  unblock({key:'only'})
+  assert.equal(await edit,true)
+  assert.equal(s.$('spaceStatus').textContent,'仍有改动待保存')
+  const retry=s.saveSpace()
+  await next()
+  assert.equal(ids110.at(-1)[1],'only')
+  assert.equal(ids110.at(-1)[2].notes[0],'during request')
+  unblock({key:'only'})
+  await retry
+  assert.equal(s.$('spaceStatus').textContent,'已保存到本机')
   console.log('close101: queued edits, conflict copy, I/O failure and late replies passed')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

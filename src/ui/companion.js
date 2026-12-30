@@ -343,7 +343,7 @@ function attachNavigator(card,step,board,missing,btn){
  card.prepend(box)
  if(secret&&liveId&&verified<7)box.append(btn('请 AI 解释这一步',()=>{
 
-  stage=route[target][5];$('ask').click()
+  dispatch110('section',route[target][5]);$('ask').click()
   $('question').value=(step>verified?'只预习，不执行操作。':'')+'已确认 '+verified+' 步。现在要'+route[target][0]+'。'+(board?'已有焊盘图，请核对版本，':data.coverage?.boards?.some(b=>b.tag===publicTag&&b.positions)?'已有工程导出坐标，缺焊盘图，':'尚未关联 PCB，')+(target===5&&!data.firmware?.entries?.length?'缺少明确固件，':'')+'根据作者资料，现在先核对哪一项？缺什么，去哪里找？'
  }))
  if(!board||!liveId||![0,1,3,4].includes(step))return
@@ -371,7 +371,7 @@ function attachNavigator(card,step,board,missing,btn){
    if(x.lines.length)view.append(el('small','两份图纸都出现的同网端点，非接线指令'))
    for(const line of x.lines)view.append(el('code',line))
    if(secret&&/^[a-zA-Z0-9._+-]{2,45}$/.test(x.model)&&!x.conflicts.length)view.append(btn('问 AI 这个型号的用途',()=>{
-    stage=route[step][5];$('ask').click()
+    dispatch110('section',route[step][5]);$('ask').click()
     $('question').value='我已确认 '+verified+' 步，正在看 '+x.model+'。'+(x.lines.length?'本机已核对同网端点。'+(x.role.includes('I²C')?'信号名提示可能为 I²C。':'')+'':'未核对连接。')+'它可能负责什么功能？作者提供了什么依据？下一步看哪里？'
    }))
   }

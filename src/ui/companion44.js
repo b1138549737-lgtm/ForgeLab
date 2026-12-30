@@ -146,7 +146,7 @@
     return box
   }
   function choose(step){
-    if(!guided)guided=true
+    if(!guided)dispatch110('guided',true)
     goStep(step)
     if(!dialog.open)open()
     input.focus()
@@ -937,8 +937,7 @@
         if(old.evidence!==evidence&&cart.bank66?.length&&!window.confirm('替换工程会解除其他板件及其单独记录。只补充文字时请保留原工程。继续替换？'))return
         supplement80(cart,updated)
         if(old.evidence!==evidence){
-          notes=[notes[0]||'']
-          verified=Math.min(verified,1)
+          dispatch110('board',{notes:[notes[0]||''],verified:Math.min(verified,1)})
         }
         spaceChanged();wizard()
       }
@@ -1164,7 +1163,7 @@
     }
     if([3,4].includes(pos)&&!row?.mount59)configure60(card,row?.choices60||[],cart.material46?.evidence,cart,()=>{
       invalidate98(cart)
-      verified=Math.min(verified,3)
+      invalidateProgress110(3)
       resetChecks101(cart)
       spaceChanged()
     },row?.extras61,row?.intent62)
