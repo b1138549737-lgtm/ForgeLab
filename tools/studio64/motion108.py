@@ -4,7 +4,9 @@ from parity108 import fixture, desktop_page, MOCK, sync_playwright
 
 def walk(browser, mode, fallback=False):
     data=fixture(False)
-    if fallback:
+    if fallback=='partial':
+        data['bundle']['js'] += "\nconst originalDesktop=window.shell108.desktop;window.shell108.desktop=()=>{originalDesktop();throw Error('fixture')}"
+    elif fallback:
         data["bundle"]=None
     ctx=browser.new_context(offline=True, service_workers='block',
                             viewport=dict(width=1220,height=820),reduced_motion=mode)
@@ -23,7 +25,9 @@ def walk(browser, mode, fallback=False):
             frame.get_by_role('button',name='偏好设置',exact=True).click()
             page.locator('#settings[open] #vendor46').wait_for()
             assert not errors,errors
-            print('PASS fallback')
+            assert page.evaluate("!window.shell108 && !window.commands110 && !window.assistant110 && !window.space110")
+            assert page.evaluate("!!document.getElementById('studio64').contentWindow.customElements.get('wa-button')")
+            print('PASS fallback',fallback)
             return
         frame.locator('#url').evaluate('el=>el.ownerDocument.defaultView.pending(true)')
         busy=frame.locator('form[aria-busy=true] [type=submit]')
@@ -72,5 +76,6 @@ if __name__=='__main__':
             walk(browser,'no-preference')
             walk(browser,'reduce')
             walk(browser,'no-preference',True)
+            walk(browser,'no-preference','partial')
         finally:
             browser.close()
