@@ -16,7 +16,7 @@ CHECKS = (
     ("smoke107",), ("smoke107","--classic"), ("parity108",), ("steps110",),
     ("chat108",), ("motion108",), ("tools109",), ("desktop110",),
     ("stages110",), ("pcb110",), ("maps110",), ("supply110",),
-    ("space110",), ("frames110",), ("lamp110",), ("state110",),
+    ("space110",), ("frames110",), ("lamp110",), ("state110",), ("recovery110",),
     ("native107",), ("native107","--classic"),
 )
 

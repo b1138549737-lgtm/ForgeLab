@@ -6,13 +6,13 @@ import { Button } from "./button"
 import { Input, Card } from "./controls108"
 
 type Page = "home" | "all" | "fav"
-type Project = { key:string, name:string, tag:string }
+type Project = { key:string, name:string, tag:string, previous110?:boolean }
 type Exercise = {
   status:string, file:string,
   lines:{signal:string, diagram_gpio:number, firmware_gpio:number, status:string}[]
 }
 type Dashboard = {
-  page:Page, projects:Project[], location103:string, paths:Record<string,string>,
+  page:Page, projects:Project[], location103:string, interrupted110:boolean, paths:Record<string,string>,
   filter:string, still66:()=>boolean,
   nav:(to:Page)=>void, toggleRail:()=>void, theme:()=>void, searchBox:()=>void,
   start:()=>void, guide:()=>void, example:(rev?:"A"|"B")=>void, eda:()=>void,
@@ -20,7 +20,7 @@ type Dashboard = {
   storage103:()=>void, diagnostics107:(clear?:boolean)=>void, toast:(msg:string)=>void,
   host:{
     analyze:(url:string,plain?:boolean)=>void, open:(key:string)=>void,
-    archive103:(key:string|null)=>Promise<string>, refresh:()=>void,
+    archive103:(key:string|null)=>Promise<string>, recover110:(key:string)=>Promise<string>, refresh:()=>void,
     practice103:(rev:string)=>Promise<Exercise>, diagnostics107:(clear:boolean)=>Promise<string>
   }
 }
@@ -44,7 +44,8 @@ function Toolbar({h}:{h:Dashboard}) {
     <Button variant="ghost" className="tool" id="collapse" aria-label="切换侧栏" onClick={h.toggleRail}><Icon h={h} icon="bars"/></Button>
     <div className="crumb"><span>个人空间</span><Icon h={h} icon="arrow"/>{{home:"工作台",all:"我的项目",fav:"已收藏"}[h.page]}</div>
     <Button variant="ghost" className="search tool push" onClick={h.searchBox}><Icon h={h} icon="search"/><span>搜索项目</span><kbd>Ctrl K</kbd></Button>
-    <div className="status"><i className="dot"/>本地工作区</div>
+    {h.interrupted110?<Button variant="ghost" className="recovery110" onClick={h.storage103}>
+      <Icon h={h} icon="folder"/>上次未正常关闭 · 检查进度</Button>:<div className="status"><i className="dot"/>本地工作区</div>}
     <Button variant="ghost" className="tool" title="切换明暗主题" aria-label="切换明暗主题" onClick={()=>{
       h.theme()
       paint("top",<Toolbar h={h}/>)
@@ -142,11 +143,11 @@ function Search({h}:{h:Dashboard}) {
 }
 function Storage({h,current}:{h:Dashboard,current:()=>boolean}) {
   const [busy,setBusy]=useState(false)
-  async function transfer(key:string|null) {
+  async function transfer(key:string|null,previous=false) {
     if(busy)return
     setBusy(true)
     try {
-      const message=await h.host.archive103(key)
+      const message=await (previous&&key?h.host.recover110(key):h.host.archive103(key))
       if(message) {
         if(current())h.closeD()
         h.host.refresh()
@@ -160,10 +161,16 @@ function Storage({h,current}:{h:Dashboard,current:()=>boolean}) {
     <p>仅限同一台电脑、同一 Windows 用户。备份包含项目资料和进度，不含服务密钥、全局偏好或外部文件。请勿公开分享。</p>
     <Button className="primary" disabled={busy} onClick={()=>transfer(null)}><Icon h={h} icon="folder"/>恢复为新项目</Button>
     <Button variant="ghost" disabled={busy} onClick={()=>h.diagnostics107()}><Icon h={h} icon="help"/>本地诊断</Button>
-    {h.projects.length>0&&<><h3>选择要备份的项目</h3><div style={{maxHeight:"30vh",overflow:"auto"}}>
-      {h.projects.map(p=><Button variant="ghost" key={p.key} title={nameOf(p)} className="op" disabled={busy}
-        onClick={()=>transfer(p.key)}><Icon h={h} icon="folder"/><span>{nameOf(p)}</span></Button>)}
-    </div></>}
+    {h.projects.length>0&&<><h3>选择要备份的项目</h3>
+      <p>点项目名导出。每个项目只保留上一次保存的加密进度。恢复会新建副本，依赖当前库内的原始资料。</p>
+      <div style={{maxHeight:"30vh",overflow:"auto"}}>
+        {h.projects.map(p=><div key={p.key} className="archiveRow110">
+          <Button variant="ghost" title={nameOf(p)} className="op" disabled={busy}
+            onClick={()=>transfer(p.key)}><Icon h={h} icon="folder"/><span>{nameOf(p)}</span></Button>
+          {p.previous110&&<Button variant="ghost" disabled={busy} aria-label={'恢复上一版 · '+nameOf(p)}
+            onClick={()=>transfer(p.key,true)}><Icon h={h} icon="folder"/>恢复上一版</Button>}
+        </div>)}
+      </div></>}
   </>
 }
 async function practice(h:Dashboard,rev:"A"|"B") {

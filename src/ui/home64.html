@@ -6,7 +6,11 @@
 #dlg button.op[data-slot]{height:auto;white-space:normal;overflow-wrap:anywhere}
 #dlg div.row button[data-slot]{flex-shrink:0}
 form.field[aria-busy=true] button[type=submit]{cursor:wait;opacity:.72}
-.integrated65 .brand{display:none}.integrated65 .rail{padding-top:18px}</style><script>/*WA_JS*/</script><style>
+.integrated65 .brand{display:none}.integrated65 .rail{padding-top:18px}.archiveRow110{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:5px 0}
+.archiveRow110 .op{flex:1;min-width:150px;max-width:100%;overflow-wrap:anywhere}
+.archiveRow110 .op span{white-space:normal;overflow-wrap:anywhere;text-align:left}
+.recovery110{color:var(--ink);background:var(--soft);border:1px solid currentColor;font-size:12px}
+</style><script>/*WA_JS*/</script><style>
 :root{--wa-font-family-body:'Segoe UI','Microsoft YaHei',sans-serif;--wa-color-brand-fill-loud:#4056ed;--wa-color-brand-on-loud:#fff;--wa-border-radius-m:10px}
 wa-button::part(base){font:600 14px 'Segoe UI','Microsoft YaHei',sans-serif;border-radius:10px;transition:transform .15s}
 wa-button:not([disabled]):active::part(base){transform:scale(.97)}
@@ -43,11 +47,12 @@ function art(){
 const $=id=>document.getElementById(id),stage=['了解','工程','制板','采购','焊接','烧录','验收']
 const host=parent.studio64
 let projects=[],covers=[],draft101='',busy101=false
-let libraryError103='',location103=''
-function library(items,error='',location=''){
+let libraryError103='',location103='',interrupted110=false
+function library(items,error='',location='',interrupted=false){
+ interrupted110=interrupted
  libraryError103=error;location103=location
  projects=items.map((x,id)=>({
- id,key:x.key,coverTitle:escape(x.title.split(' - 立创')[0].slice(0,12)),unreadable:x.unreadable,step:x.pos,done:Array.from({length:7},(_,k)=>k<x.verified),star:x.star,
+ id,key:x.key,previous110:x.previous110===true,coverTitle:escape(x.title.split(' - 立创')[0].slice(0,12)),unreadable:x.unreadable,step:x.pos,done:Array.from({length:7},(_,k)=>k<x.verified),star:x.star,
  name:escape(x.title.split(' - 立创')[0]),tag:x.hasBoard?'关联板图':x.hasEvidence?'已补件':'原页资料',time:escape(x.date),
  bg:['#b9efe5,#91d7cb','#eae2ff,#cabdff','#ffeaca,#ffd39e'][id%3],c:['#029686','#8156e8','#ed8432'][id%3]}))
  covers=items.map(x=>host.clean(x.cover))
@@ -61,7 +66,7 @@ const done=p=>p.done.filter(Boolean).length
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2650)}
 function nav(to){page=to;filter='';draw();window.scrollTo(0,0)}
 function dashboard108(){
- return {page,projects,location103,paths,filter,still66,nav,toggleRail,theme,searchBox,start,guide,example,eda,analyze,
+ return {page,projects,location103,interrupted110,paths,filter,still66,nav,toggleRail,theme,searchBox,start,guide,example,eda,analyze,
    filterBy:q=>{filter=q;cards()},closeD,storage103,diagnostics107,toast,host}
 }
 function draw(){
@@ -74,7 +79,7 @@ function draw(){
  '<div class="grow"></div>'+btn('folder','备份与恢复','storage103()')+btn('help','使用指南','guide()')+btn('set','偏好设置','settings()')+'<div class="profile row"><div class="avatar">FL</div><div><b>本地工作区</b><br><small>__VERSION103__</small></div></div>'
  if(window.home108){home108.draw(dashboard108());mountLook66()}
  else {
- $('top').innerHTML='<button class="tool" id="collapse" aria-label="切换侧栏" onclick="toggleRail()">'+I('bars')+'</button><div class="crumb">'+(page==='detail'?'<button onclick="nav(\'home\')">工作台</button>'+I('arrow')+p.name:'<span>个人空间</span>'+I('arrow')+({home:'工作台',all:'我的项目',fav:'已收藏'})[page])+'</div><button class="search tool push" onclick="searchBox()">'+I('search')+'<span>搜索项目</span><kbd>Ctrl K</kbd></button><div class="status"><i class="dot"></i>本地工作区</div>'+icon(document.body.classList.contains('dark')?'sun':'moon','切换明暗主题','theme()')
+ $('top').innerHTML='<button class="tool" id="collapse" aria-label="切换侧栏" onclick="toggleRail()">'+I('bars')+'</button><div class="crumb">'+(page==='detail'?'<button onclick="nav(\'home\')">工作台</button>'+I('arrow')+p.name:'<span>个人空间</span>'+I('arrow')+({home:'工作台',all:'我的项目',fav:'已收藏'})[page])+'</div><button class="search tool push" onclick="searchBox()">'+I('search')+'<span>搜索项目</span><kbd>Ctrl K</kbd></button>'+(interrupted110?btn('folder','上次未正常关闭 · 检查进度','storage103()','recovery110'):'<div class="status"><i class="dot"></i>本地工作区</div>')+icon(document.body.classList.contains('dark')?'sun':'moon','切换明暗主题','theme()')
  mountLook66();$('main').innerHTML='<div class="enter">'+(page==='detail'?detail(p):home())+'</div>'
  }
  if($('url')){
@@ -180,14 +185,21 @@ async function diagnostics107(clear=false){
 }
 function storage103(){
  if(window.home108)return home108.storage(dashboard108())
- const items=projects.map((p,i)=>btn('folder',p.name,'transfer103('+i+')','op')).join('')
- modal('备份与恢复','<p>当前存档位置</p><p style="overflow-wrap:anywhere">'+escape(location103||'暂不可用')+'</p><p>仅限同一台电脑、同一 Windows 用户。备份包含项目资料和进度，不含服务密钥、全局偏好或外部文件。请勿公开分享。</p>'+btn('folder','恢复为新项目','transfer103()','primary') +btn('help','本地诊断','diagnostics107()')+(items?'<h3>选择要备份的项目</h3><div style="max-height:30vh;overflow:auto">'+items+'</div>':''))
+ const items=projects.map((p,i)=>'<div class="archiveRow110">'+btn('folder',p.name,'transfer103('+i+')','op')+
+    (p.previous110?btn('folder','恢复上一版','transfer103('+i+',true)'):'')+'</div>').join('')
+ modal('备份与恢复','<p>当前存档位置</p><p style="overflow-wrap:anywhere">'+escape(location103||'暂不可用')+'</p><p>仅限同一台电脑、同一 Windows 用户。备份包含项目资料和进度，不含服务密钥、全局偏好或外部文件。请勿公开分享。</p>'+btn('folder','恢复为新项目','transfer103()','primary') +btn('help','本地诊断','diagnostics107()')+(items?'<h3>选择要备份的项目</h3><p>点项目名导出。每个项目只保留上一次保存的加密进度。恢复会新建副本，依赖当前库内的原始资料。</p><div style="max-height:30vh;overflow:auto">'+items+'</div>':''))
 }
-async function transfer103(i){
+let transferring110=false
+async function transfer103(i,previous=false){
  const key=i==null?null:projects[i]?.key
- if(i!=null&&!key)return
- const msg=await host.archive103(key)
- if(msg){closeD();host.refresh();toast(msg)}
+ if(transferring110||i!=null&&!key)return
+ transferring110=true
+ const current=document.querySelector('#dlg .archiveRow110')||$('dlg').firstElementChild
+ try{
+  const msg=await (previous?host.recover110(key):host.archive103(key))
+  if(msg){if(current?.isConnected)closeD();host.refresh();toast(msg)}
+ }catch{toast('操作未完成，请核对文件和访问权限。')}
+ finally{transferring110=false}
 }
 async function example(rev='A'){
  if(window.home108)return home108.practice(dashboard108(),rev)

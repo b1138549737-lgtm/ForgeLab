@@ -92,6 +92,15 @@
      flashResult102:cart.flashResult102,notes:notes[pos]||'',previousNotes101:cart.previousNotes101?.[pos-5]||'',revision101:revision80(cart),lock:document.querySelector('#wizard .wStatus')?.textContent||'',
      can:!!confirm&&!confirm.disabled,esp:!$('espEntry').hidden,group:data.groups[route[pos][5]]||[]}
  }
+ let painted110=false
+ function measure110(view){
+   if(painted110||!api.first_frame110)return
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     if(painted110||screen!=='home'||child!==view||!view.document.querySelector('#cards'))return
+     painted110=true
+     Promise.resolve().then(()=>api.first_frame110(Math.round(performance.now()))).catch(()=>{})
+   }))
+ }
  async function refresh(){
    if(!child||active||reading||spaceLoading)return
    sync65()
@@ -101,7 +110,8 @@
      if(token===serial&&child&&screen==='home'){
        starred.clear()
        for(const x of result.items||[])if(x.star)starred.add(x.key)
-       child.library(result.items||[],result.error||'',result.location||'')
+       child.library(result.items||[],result.error||'',result.location||'',result.interrupted110===true)
+       measure110(child)
        if(result.error)child.toast(result.error)
      }
    }else if(data.groups&&guided)child.paint(status())
@@ -612,7 +622,7 @@
    spaceChanged()
    return true
  }
- return {diagnostics107:clear=>clear?api.diagnostic_clear107():api.diagnostic_report107(),practice103:rev=>api.practice103(rev),archive103:key=>api.archive103(key),quantities101,targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
+ return {diagnostics107:clear=>clear?api.diagnostic_clear107():api.diagnostic_report107(),practice103:rev=>api.practice103(rev),archive103:key=>api.archive103(key),recover110:key=>api.recover110(key),quantities101,targets100:()=>Object.keys(child?.targets100?.()||{}),stock89:(ev,i,on)=>{
     if(pos!==3||boardBusy66||!setPart101(cart,data.url,ev,'stock',i,on))return false
     progress101(3)
     return true

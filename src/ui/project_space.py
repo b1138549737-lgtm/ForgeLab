@@ -6,7 +6,9 @@ import secrets
 import sqlite3
 import threading
 import time
+import tempfile
 import zlib
+from hashlib import sha256
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,7 +31,7 @@ def decode(blob):
         return obj
     d=zlib.decompressobj()
     raw=d.decompress(protect(blob,True),LIMIT+1)
-    if not d.eof or len(raw)>LIMIT:raise ValueError('data')
+    if not d.eof or d.unused_data or len(raw)>LIMIT:raise ValueError('data')
     return json.loads(raw,object_hook=binary)
 
 def local_path():
@@ -180,6 +182,56 @@ def validate_pair110(summary,ui,record):
         raise ValueError('identity')
 
 
+def inspect110(records):
+    if not records or len(records)!=3 or any(not isinstance(blob,bytes) or
+            not 0<len(blob)<=LIMIT+1048576 for blob in records):
+        raise ValueError("invalid snapshot")
+    summary,ui,assets=map(decode,records)
+    validate(ui)
+    validate_summary107(summary,ui)
+    validate_record110(assets)
+    validate_pair110(summary,ui,assets)
+    # Exercise the same material/board reconstruction as open without publishing tokens.
+    hydrate(SimpleNamespace(state={'id':0}),assets,ui)
+    digest=sha256()
+    for blob in records:
+        digest.update(len(blob).to_bytes(4,"big"))
+        digest.update(blob)
+    return dict(title=summary["title"][:160],done=ui["verified"],pos=ui["pos"],
+                seq=ui["seq"],digest=digest.hexdigest())
+
+
+def write_archive110(path,records):
+    """Publish the complete, flushed file exclusively on the selected volume."""
+    path=Path(path)
+    if os.path.lexists(path):
+        raise FileExistsError
+    temp=tempfile.NamedTemporaryFile(dir=path.parent,prefix='.flbackup-',delete=False)
+    published=False
+    try:
+        with temp:
+            temp.write(b"FLBACK01")
+            for blob in records:
+                temp.write(len(blob).to_bytes(4,"big"))
+                temp.write(blob)
+            temp.flush()
+            os.fsync(temp.fileno())
+        if os.name=='nt':
+            os.rename(temp.name,path)  # Windows refuses an existing destination.
+            published=True
+        else:
+            os.link(temp.name,path)
+    finally:
+        if not published:
+            Path(temp.name).unlink(missing_ok=True)
+
+
+def insert_copy110(db,seq,records):
+    key=secrets.token_hex(16)
+    db.execute("INSERT INTO projects VALUES(?,?,?,?,?,?)",(key,time.time_ns(),seq,*records))
+    return key
+
+
 class Projects:
     def __init__(self,path=None):
         self.path=path
@@ -192,6 +244,10 @@ class Projects:
         path.parent.mkdir(parents=True,exist_ok=True)
         db=sqlite3.connect(path,timeout=6)
         db.execute('CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY,stamp INTEGER,seq INTEGER,summary BLOB,ui BLOB,assets BLOB)')
+        # The large protected source assets never change on updates. Retain only
+        # the two encrypted progress fields and the matching sequence numbers.
+        db.execute('''CREATE TABLE IF NOT EXISTS previous110 (
+            id TEXT PRIMARY KEY, seq INTEGER, successor INTEGER, summary BLOB, ui BLOB)''')
         return db
 
     def preference64(self, name, value=None):
@@ -208,13 +264,8 @@ class Projects:
         # Only copy the three already protected fields. Never export credentials or preferences.
         with self.lock, closing(self.connect()) as db:
             row=db.execute("SELECT summary,ui,assets FROM projects WHERE id=?", (key,)).fetchone()
-        if not row or any(not 0<len(blob)<=LIMIT+1048576 for blob in row):
-            raise ValueError("invalid snapshot")
-        with Path(path).open("xb") as stream:
-            stream.write(b"FLBACK01")
-            for blob in row:
-                stream.write(len(blob).to_bytes(4,"big"))
-                stream.write(blob)
+        inspect110(row)
+        write_archive110(path,row)
 
     def restore103(self, path, *, preview=False, expected=None):
         records=[]
@@ -231,33 +282,43 @@ class Projects:
                 records.append(blob)
             if stream.read(1):
                 raise ValueError("extra data")
-        summary,ui,assets=map(decode,records)
-        validate(ui)
-        validate_summary107(summary,ui)
-        validate_record110(assets)
-        validate_pair110(summary,ui,assets)
-        from hashlib import sha256
-        digest=sha256(b''.join(records)).hexdigest()
-        if preview:
-            return dict(title=summary["title"][:160],done=ui["verified"],digest=digest)
-        if expected is not None and digest!=expected:raise ValueError("changed backup")
-        key=secrets.token_hex(16)
+        info=inspect110(records)
+        if preview:return info
+        if expected is not None and info['digest']!=expected:
+            raise ValueError("changed backup")
         with self.lock, closing(self.connect()) as db, db:
-            db.execute("INSERT INTO projects VALUES(?,?,?,?,?,?)",
-                       (key,time.time_ns(),ui["seq"],*records))
-        return key
+            return insert_copy110(db,info['seq'],records)
+
+    def previous110(self,key,*,preview=False,expected=None):
+        if not preview and not expected:raise ValueError('confirmation required')
+        with self.lock,closing(self.connect()) as db,db:
+            if not preview:db.execute('BEGIN IMMEDIATE')
+            row=db.execute('''SELECT r.seq,r.successor,r.summary,r.ui,p.assets FROM previous110 r
+                              JOIN projects p ON p.id=r.id AND p.seq=r.successor WHERE p.id=?''',(key,)).fetchone()
+            if not row:raise ValueError('missing')
+            seq,successor,*records=row
+            info=inspect110(records)
+            if seq!=info['seq'] or seq>=successor:raise ValueError('sequence')
+            # Bind native confirmation to the exact source row and revision.
+            token=sha256(f"{key}/{successor}/{info['digest']}".encode()).hexdigest()
+            if preview:return dict(info,digest=token)
+            if expected!=token:raise ValueError('changed revision')
+            return insert_copy110(db,seq,records)
 
     def listing(self):
         with self.lock,closing(self.connect()) as db:
             rows=[]
             db.execute('CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value INTEGER)')
             stars={row[0] for row in db.execute("SELECT name FROM preferences WHERE value=1")}
-            for key,stamp,meta in db.execute('SELECT id,stamp,summary FROM projects ORDER BY stamp DESC'):
+            for key,stamp,meta,available in db.execute('''SELECT p.id,p.stamp,p.summary,r.id IS NOT NULL
+                    FROM projects p LEFT JOIN previous110 r ON r.id=p.id AND r.successor=p.seq
+                    ORDER BY p.stamp DESC'''):
                 try:
                     summary=decode(meta)
                     validate_summary107(summary)
                     rows.append(dict(summary,key=key,star='star:'+key in stars,date=time.strftime('%m-%d %H:%M',time.localtime(stamp/1e9))))
                 except Exception:rows.append(dict(key=key,title='项目摘要无法读取，进度未知',unreadable=True,date='',pos=0,verified=0))
+                rows[-1]['previous110']=bool(available)
             return rows
 
     def save(self,bridge,number,key,ui):
@@ -285,6 +346,11 @@ class Projects:
                     # A faster editor in another process may have superseded this
                     # snapshot. A merely larger incoming sequence must not win.
                     if self.last_seq is None or ui['seq']<=self.last_seq:raise ValueError('stale')
+                    if bridge.state is not state:raise ValueError('changed')
+                    cur=db.execute('''INSERT OR REPLACE INTO previous110(id,seq,successor,summary,ui)
+                                      SELECT id,seq,?,summary,ui FROM projects WHERE id=? AND seq=?''',
+                                   (ui['seq'],key,self.last_seq))
+                    if cur.rowcount!=1:raise ValueError('concurrent')
                     cur=db.execute('UPDATE projects SET stamp=?,seq=?,summary=?,ui=? WHERE id=? AND seq=?',
                                    (stamp,ui['seq'],meta,small,key,self.last_seq))
                     if cur.rowcount!=1:raise ValueError('concurrent')

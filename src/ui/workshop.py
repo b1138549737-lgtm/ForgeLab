@@ -43,11 +43,17 @@ def _timed107(event, fn, *args):
 
 class Bridge:
     def diagnostic_report107(self):
-        return diagnostics107.report()
+        return diagnostics107.report(getattr(self,'_interrupted110',None))
+
+    def first_frame110(self,ms):
+        if getattr(self,'_frame110',False) or type(ms) not in (int,float) or not 0<=ms<=600000:
+            return False
+        self._frame110=diagnostics107.record('first_frame',ms)
+        return self._frame110
 
     def diagnostic_clear107(self):
         diagnostics107.clear()
-        return diagnostics107.report()
+        return self.diagnostic_report107()
 
     def frontend107(self):
         return _timed107('frontend_load',self._frontend107)
@@ -1076,10 +1082,30 @@ class Bridge:
         except Exception:
             return "操作未完成。请核对文件完整性、访问权限和 Windows 用户。"
 
+    def recover110(self,key):
+        try:
+            try:
+                info=self._projects.previous110(key,preview=True)
+            except Exception:
+                diagnostics107.record('previous_copy',failed='invalid')
+                raise
+            if not self._main.create_confirmation_dialog("恢复上一版为独立副本",
+                    f"项目 {info['title']}\n上一次保存时已确认 {info['done']}/7，停在第 {info['pos']+1} 步。"
+                    "\n将新建副本，当前进度和原项目保持不变。确认恢复？"):
+                return "已取消，原项目未修改。"
+            _timed107('previous_copy',lambda:self._projects.previous110(key,expected=info['digest']))
+            return "上一版已恢复为独立副本，请在工作台核对。"
+        except ValueError as exc:
+            if str(exc)=='changed revision':return "确认期间存档已更新，请重新查看上一版。"
+            return "上一版不可用，请核对本机加密备份。"
+        except Exception:
+            return "恢复失败，原项目未修改。请核对账户和可用空间。"
+
     def workspace_list(self):
         try:
             from .project_space import local_path
-            return dict(items=self._projects.listing(),location=str(self._projects.path or local_path()))
+            return dict(items=self._projects.listing(),location=str(self._projects.path or local_path()),
+                        interrupted110=getattr(self,'_interrupted110',None) is True)
         except Exception:return dict(error='无法读取工作区。')
 
     def workspace_save(self,number,key,ui):
@@ -1888,7 +1914,11 @@ def _desktop_page107():
 def launch(proof=None):
     import webview
     webview.settings["ALLOW_DOWNLOADS"]=True
+    from .session110 import WindowSession
+    from .project_space import local_path
+    session=WindowSession(local_path().parent) if not proof else None
     api=Bridge()
+    api._interrupted110=session.interrupted if session else None
     studio46=os.environ.get('FL46')=='1'
     page=desktop_page()
     win=webview.create_window("ForgeLab   /   开源硬件复刻助手" if __import__('os').environ.get('FL55')=='1' else "ForgeLab   /   复刻向导 54" if __import__("os").environ.get("FL54")=="1" else "ForgeLab   /   复刻向导 53" if __import__('os').environ.get('FL53')=='1' else "ForgeLab   /   复刻向导 52" if __import__('os').environ.get('FL52')=='1' else "ForgeLab   /   复刻向导 51" if __import__('os').environ.get('FL51')=='1' else "ForgeLab   /   复刻向导 50" if __import__('os').environ.get('FL50')=='1' else "ForgeLab   /   复刻向导 49" if __import__('os').environ.get('FL49')=='1' else (("ForgeLab   /   复刻向导 48" if __import__('os').environ.get('FL48')=='1' else "ForgeLab   /   复刻向导 47") if __import__('os').environ.get('FL47')=='1' else "ForgeLab   /   复刻向导 46") if studio46 else "ForgeLab   /   硬件复刻工作室",html=page,js_api=api,width=1190,height=790,
@@ -1955,4 +1985,9 @@ def launch(proof=None):
                 f.write(str(result))
         finally:
             win.destroy()
-    webview.start(test if proof else None,gui="edgechromium",private_mode=True)
+    normal_exit=False
+    try:
+        webview.start(test if proof else None,gui="edgechromium",private_mode=True)
+        normal_exit=True
+    finally:
+        if session:session.close(clean=normal_exit)

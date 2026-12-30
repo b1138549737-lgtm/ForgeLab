@@ -12,6 +12,8 @@ _EVENTS = {
     "workspace_open": "打开工作区",
     "workspace_save": "保存工作区",
     "frontend_load": "加载前端",
+    "first_frame": "首页首次绘制估算",
+    "previous_copy": "恢复上一版",
     "backup": "备份",
     "restore": "恢复",
 }
@@ -73,12 +75,16 @@ def record(event: str, elapsed_ms: float = 0, failed: bool | str = False) -> boo
     return True
 
 
-def report() -> str:
+def report(interrupted=None) -> str:
     """生成当前会话自上次清空以来的本地摘要。"""
     lines = [
         f"ForgeLab {_VERSION}（预览版 {_PREVIEW}）· 本地诊断",
         f"当前会话自上次清空起累计次数和失败类别，耗时取各项最近 {_WINDOW} 次。",
-        "统计仅在内存中保留。若上次异常中断，无法追溯上次会话，请核对工作区与备份。",
+        "统计仅在内存中。加载前端计资源读取。首页从页面导航计至首次渲染后的两帧回调，不含程序启动耗时。",
+        "仅保留本机窗口开关标记，不记录项目、路径或内容。",
+        ("发现先前窗口未正常关闭。请核对最近进度，需要时在备份与恢复中另存上一版。"
+         if interrupted is True else "未发现先前窗口异常中断的标记。"
+         if interrupted is False else "异常中断检测不可用，本次不判断此前是否正常关闭。"),
     ]
     with _LOCK:
         for event, label in _EVENTS.items():
