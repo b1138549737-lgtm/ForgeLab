@@ -98,6 +98,30 @@ class InventoryTests(unittest.TestCase):
         meta = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=checklist.REPARSE)
         self.assertTrue(checklist._linked(meta))
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows directory junction")
+    def test_junction_and_direct_root_are_not_followed(self):
+        # Real NTFS reparse point, including on accounts without symlink rights.
+        import _winapi
+        outer = self.root.parent / "模拟工程外"
+        outer.mkdir()
+        sentinel = outer / "外部固件.bin"
+        sentinel.write_bytes(b"fixture")
+        link = self.root / "目录联接"
+        try:
+            _winapi.CreateJunction(str(outer), str(link))
+        except PermissionError as exc:
+            if exc.winerror != 5:
+                raise
+            self.skipTest("Windows sandbox denies directory junctions")
+        self.addCleanup(link.rmdir)
+        self.assertTrue(link.is_dir())
+        result = self.scan()
+        self.assertTrue(any("链接" in w for w in result["warnings"]))
+        self.assertEqual(checklist._enumerate(self.root)[0], [])
+        self.assertFalse(any(item["evidence"] for item in result["items"]))
+        self.assertEqual(checklist.scan(link)["items"], [])
+        self.assertEqual(sentinel.read_bytes(), b"fixture")
+
     def test_link_not_followed_if_filesystem_supports_it(self):
         outer = self.root.parent / "外"
         outer.mkdir()
