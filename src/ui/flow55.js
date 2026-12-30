@@ -37,9 +37,10 @@ function mount55(body,btn,open,tools){
  const card=el('section','','proof55'),head=el('div','','row'),grid=el('div','','grid55')
  head.append(el('b',p.name,'grow'),el('small','手动确认 '+verified+'/7'))
  const report=el('details',''),summary=el('summary','查看与复制复刻记录'),pre=el('pre',p.report)
- const copy=btn('复制文字',async()=>{try{await navigator.clipboard.writeText(p.report);copy.textContent='已复制'}catch{copy.textContent='请选中文字复制'}})
+ const copy=btn('复制文字',async()=>{try{await navigator.clipboard.writeText(p.report);liveButton110(copy).textContent='已复制'}catch{liveButton110(copy).textContent='请选中文字复制'}})
  report.append(summary,pre,copy)
- for(const [k,v,i] of p.items){
+ if(globalThis.commands110)commands110.proof(grid,p.items,i=>{if(pos!==i)goStep(i);else{tools.open=true;(tools.isConnected?tools:body.querySelector('.evidenceCard')||body).scrollIntoView({block:'start'})}})
+ else for(const [k,v,i] of p.items){
    const b=btn('',()=>{if(pos!==i)goStep(i);else{tools.open=true;(tools.isConnected?tools:body.querySelector('.evidenceCard')||body).scrollIntoView({block:'start'})}})
    b.append(el('b',k+'  ↗'),el('small',v));grid.append(b)
  }

@@ -9,7 +9,7 @@ async function home46(){
  top.append(el('b','继续复刻','grow'),el('small','本机保存  /  点击项目回到上次步骤'))
  host.append(top,grid)
  for(const [i,item] of r.items.slice(0,3).entries()){
-   const card=el('button','','recentItem46')
+   const card=el('button','', 'recentItem46')
    const line=el('div','','row'),meter=el('progress','')
    meter.max=7;meter.value=item.verified
    line.append(el('small','PROJECT   0'+(i+1),'grow'),el('span','↗'))

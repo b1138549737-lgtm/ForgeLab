@@ -1,3 +1,14 @@
+import {installFrames110} from './frames110'
+import {installLamp110} from './lamp110'
+import {installPcb110} from './pcb110'
+import {installStages110} from './stages110'
+import {installAssistant110} from './assistant110'
+import {installChecklist110} from './checklist110'
+import {installCommands110} from './commands110'
+import {installMaps110} from './maps110'
+import {installSpace110} from './space110'
+import {installSupply110} from './supply110'
+import {installWalk110} from './walk110'
 import {installShell108} from './shell108'
 import {installHome108} from './home108'
 import {installGuide108} from './guide108'
@@ -88,6 +99,17 @@ function Steps({m,mini,titles,icons,fold,next,favorite}:Guide){
       <Star fill={m.star?'currentColor':'none'}/>{mini?'':m.star?' 已收藏':' 收藏项目'}</Button>
   </>
 }
+installFrames110()
+installLamp110()
+installPcb110()
+installStages110()
+installAssistant110()
+installChecklist110()
+installCommands110()
+installMaps110()
+installSpace110()
+installSupply110()
+installWalk110()
 installShell108()
 installHome108()
 installGuide108()

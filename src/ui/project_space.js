@@ -1,4 +1,5 @@
 let spaceKey='',spaceSeq=0,spaceTimer=0,spaceQueue=Promise.resolve(),spaceLoading=false
+const spaceUI=globalThis.space110
 let cart={values:{},sources:{}}
 let boardWork={},incidentLog=[],lastUI=''
 function spaceReset(){
@@ -106,26 +107,33 @@ function drawShopping(body,btn,k){
  const modes=new Map()
  cart.features??={}
  const goalNames=new Set([...(k.materials||[]),...(k.lines||[]),...(k.preview||[])].flatMap(r=>r.usage?.need==='功能'?r.usage.features:[]))
+ const changed=()=>{refresh();body.dispatchEvent(new Event('scopechange'));spaceChanged()}
+ if(spaceUI)spaceUI.goals(goals,goalNames,cart.features,modes,changed)
+ else {
  for(const name of goalNames){
   const label=el('label',''), box=el('input','')
   box.type='checkbox';box.checked=cart.features['f:'+name]!==false
   box.style.cssText='width:auto;height:auto;margin-right:6px'
   label.append(box,document.createTextNode(name))
   modes.set(name,box);goals.append(label)
-  box.onchange=()=>{cart.features['f:'+name]=box.checked;refresh();body.dispatchEvent(new Event('scopechange'));spaceChanged()}
+  box.onchange=()=>{cart.features['f:'+name]=box.checked;changed()}
  }
  if(modes.size){
   for(const [label,on] of [['仅基础',false],['全部功能',true]])goals.append(btn(label,()=>{
    for(const [name,box] of modes){box.checked=on;cart.features['f:'+name]=on}
-   refresh();body.dispatchEvent(new Event('scopechange'));spaceChanged()
+   changed()
   }))
  }else goals.append(el('span','未识别到可单独取舍的功能'))
+ }
  panel.append(goals,el('p','基础与选配为 AI 推断。取消功能只暂停对应采购，不代表能省焊板上器件。点开合并依据可核对原文。'))
- const filter=el('select','')
- filter.setAttribute('aria-label','筛选物料')
- for(const label of ['全部物料','待确认','需购买','选配','自备','不装','已有库存','功能已关闭','基础需要','用途待核'])filter.add(new Option(label,label))
- filter.onchange=()=>refresh()
- panel.append(filter)
+ const filters=['全部物料','待确认','需购买','选配','自备','不装','已有库存','功能已关闭','基础需要','用途待核']
+ const filterHost=el('span',''), filter=spaceUI?spaceUI.filter(filterHost,filters,refresh):el('select','')
+ if(!spaceUI){
+  filter.setAttribute('aria-label','筛选物料')
+  for(const label of filters)filter.add(new Option(label,label))
+  filter.onchange=refresh
+ }
+ panel.append(spaceUI?filterHost:filter)
  const statuses=['需购买','待确认','选配','自备','不装']
  function add(key,name,detail,qty,initial,reason,part=null,usage=null,selection=null){
   if(seen.has(key))return
@@ -134,18 +142,22 @@ function drawShopping(body,btn,k){
   if(selection?.hold&&initial==='需购买')initial='待确认'
   if(usage?.conflict)initial='待确认'
   if(fitHold&&initial==='需购买')initial='待确认'
-  const saved=cart.values[key]||{},line=el('div','','buyLine'),info=el('div','')
+  const saved=cart.values[key]||{},line=el('div','','buyLine')
+  const want=qty??saved.need??'',stock=saved.have??0
+  const {info,choice,have,need,out}=spaceUI?spaceUI.buyLine(line,name,statuses,want,stock,qty!=null):
+   {info:el('div',''),choice:el('select',''),have:el('input',''),need:el('input',''),out:el('b','')}
   info.append(el('b',name),el('small',detail),el('small',reason))
-  const choice=el('select',''),have=el('input',''),need=el('input',''),out=el('b','')
+  if(!spaceUI){
   for(const state of statuses)choice.add(new Option(state,state))
-  choice.value=statuses.includes(saved.state)?saved.state:initial
-  if(fitHold&&choice.value==='需购买'&&saved.fitCode!==part[2])choice.value='待确认'
   choice.setAttribute('aria-label',name+' 采购状态')
-  for(const [input,label,v] of [[need,'用量',qty??saved.need??''],[have,'已有',saved.have??0]]){
+   for(const [input,label,v] of [[need,'用量',want],[have,'已有',stock]]){
    input.type='number';input.min=0;input.max=999999;input.step=1;input.value=v;input.placeholder='待核'
    input.setAttribute('aria-label',name+label)
   }
   need.readOnly=qty!=null
+  }
+  choice.value=statuses.includes(saved.state)?saved.state:initial
+  if(fitHold&&choice.value==='需购买'&&saved.fitCode!==part[2])choice.value='待确认'
   const slot=el('div','','productSlot')
   if(part)info.append(slot)
   const badge=el('small','','goalBadge')
@@ -190,9 +202,12 @@ function drawShopping(body,btn,k){
    update()
   }
   need.oninput=have.oninput=update
+  if(!spaceUI){
   line.append(info,choice)
   for(const [label,input] of [['用量',need],['已有',have]]){const l=el('label',label);l.append(input);line.append(l)}
-  line.append(out);rows.append(line)
+   line.append(out)
+  }
+  rows.append(line)
  }
  function refresh(){
   let sum=0,types=0,held=0,off=0
@@ -384,9 +399,12 @@ function drawShopping(body,btn,k){
  const copy=btn('复制待购条目',async()=>{
   if(loadingProducts)return
   const lines=all.filter(r=>r.count).map(r=>r.name+' · '+r.detail+' × '+r.count+(r.product?' · '+r.product.model+' '+r.product.url:''))
-  if(!lines.length){copy.textContent='暂无可复制条目';return}
-  try{await navigator.clipboard.writeText(['采购草稿 · '+data.title,summary.textContent,...lines].join('\n'));copy.textContent='已复制待购条目'}
-  catch{const t=el('textarea','');t.value=lines.join('\n');panel.append(t);t.select()}
+  if(!lines.length){liveButton110(copy).textContent='暂无可复制条目';return}
+  try{await navigator.clipboard.writeText(['采购草稿 · '+data.title,summary.textContent,...lines].join('\n'));liveButton110(copy).textContent='已复制待购条目'}
+  catch{
+   if(spaceUI)return spaceUI.copyFallback(panel,lines.join('\n'))
+   const t=el('textarea','');t.value=lines.join('\n');panel.append(t);t.select()
+  }
  })
  const exportPlan=btn('导出当前方案 CSV',()=>{
   const quote=v=>{const t=String(v??'');return '"'+(/^[\s]*[=+@-]/.test(t)?"'":"")+t.replaceAll('"','""')+'"'}
@@ -431,11 +449,12 @@ function spaceChanged(){
 }
 function saveNotice101(message,code=''){
  let panel=$('saveNotice101')
- if(!message){panel?.remove();return}
+ if(!message){if(panel)spaceUI?.unmount110(panel);panel?.remove();return}
  if(!panel){
   panel=el('section','');panel.id='saveNotice101';panel.setAttribute('role','alert')
   document.body.append(panel)
  }
+ if(spaceUI)return spaceUI.saveNotice(panel,message,code==='concurrent',saveSpace)
  panel.replaceChildren(el('strong','进度尚未保存'),el('span',message))
  const retry=el('button',code==='concurrent'?'另存一份':'重试保存')
  retry.onclick=async()=>{
@@ -580,14 +599,17 @@ async function listSpaces(resume=false){
  if(active||switching||spaceLoading)return
  if(!await saveSpace())return
  const r=await api.workspace_list()
- const root=$('spaceList');root.replaceChildren()
+ const root=$('spaceList');spaceUI?.unmount110(root);root.replaceChildren()
  if(r.error){$('spaceStatus').textContent=r.error;return}
  if(resume&&r.items.length){await openSpace(r.items[0].key);return}
+ if(spaceUI)spaceUI.history(root,r.items,snapshotLabel44,route,openSpace)
+ else {
  if(!r.items.length)root.append(el('p','粘贴项目链接并完成分析，工作台会在本机保存第一份快照。'))
  for(const item of r.items){
   const b=el('button','','spaceRow')
   b.append(el('strong',item.title),el('small',snapshotLabel44(item)+' · '+item.date+' · 已确认 '+item.verified+'/7 · 上次停在 '+route[item.pos][0]),el('small',item.url||''))
   b.onclick=()=>openSpace(item.key);root.append(b)
+ }
  }
  if(!resume)$('spaceDialog').showModal()
 }
@@ -753,12 +775,9 @@ function modulesUI(host,btn){
  if(pos===0){
   panel.append(el('p',profile.scope))
   const grid=el('div','','options29')
-  for(const o of profile.options){
-   const label=el('label',''),box=el('input','')
-   box.type='checkbox';box.dataset.module=o.id;box.checked=plan.ids.includes(o.id)
-   box.onchange=()=>{
+  const change=(o,checked)=>{
     let ids=new Set(plan.ids.slice(1))
-    if(box.checked){
+    if(checked){
      if(o.group)for(const other of profile.options)if(other.group===o.group)ids.delete(other.id)
      ids.add(o.id)
     }else{
@@ -766,16 +785,26 @@ function modulesUI(host,btn){
      for(const other of profile.options)if(other.needs===o.id)ids.delete(other.id)
     }
     update([...ids],plan.branch)
-   }
+  }
+  if(spaceUI)spaceUI.modules(grid,profile.options,plan.ids,change)
+  else for(const o of profile.options){
+   const label=el('label',''),box=el('input','')
+   box.type='checkbox';box.dataset.module=o.id;box.checked=plan.ids.includes(o.id)
+   box.onchange=()=>change(o,box.checked)
    label.append(box,el('span',o.name),el('small',o.id+(o.needs?' · 自动加选'+o.needs:'')));grid.append(label)
   }
   panel.append(grid)
  }
  if([0,5].includes(pos)){
+  if(spaceUI){
+   const host=el('span','');panel.append(host)
+   spaceUI.branch(host,plan.branch,value=>update(plan.ids.slice(1),value))
+  }else{
   const sw=el('select','');sw.id='branch29';sw.setAttribute('aria-label','改键软件')
   for(const [v,l] of [['','选择改键软件'],['via','VIA'],['vial','Vial']])sw.append(new Option(l,v))
   sw.value=plan.branch;sw.onchange=()=>update(plan.ids.slice(1),sw.value)
   panel.append(sw)
+  }
  }
  panel.append(el('strong',plan.board),el('p',plan.boards.length+' 种板 · 已读 '+plan.buy.length+' 组 / '+plan.qty+' 个装位，含待核项。板数为装配用量。'))
  if(plan.ids.length>2)panel.append(el('p','多块功能板按替换件备料，逐块替换测试，不代表可以同时插用。'))
@@ -789,14 +818,11 @@ function modulesUI(host,btn){
    else card.append(el('p','缺制板文件，需从相同版本单独导出。'))
   }
   if(pos===4){
-   const checked=el('input',''),label=el('label','')
-   checked.type='checkbox';checked.checked=!!cart.moduleChecks?.[b.id];checked.style.width='auto'
-   checked.onchange=()=>{
-    cart.moduleChecks??={};cart.moduleChecks[b.id]=checked.checked
-    if(!checked.checked)verified=Math.min(verified,4)
+   reviewAssembly110(card,' 已断电核对本板位号、方向和装配结果',!!cart.moduleChecks?.[b.id],on=>{
+    cart.moduleChecks??={};cart.moduleChecks[b.id]=on
+    if(!on)verified=Math.min(verified,4)
     wizard();spaceChanged()
-   }
-   label.append(checked,document.createTextNode(' 已断电核对本板位号、方向和装配结果'));card.append(label)
+   })
    card.append(el('p',b.id===profile.base?'先对照下方主板交互图，再核对模块连接方向。':'按本板位号单独复核，不沿用主板坐标。'))
    for(const r of b.rows||[])card.append(el('p',r[6]+' · '+(r[1]||r[0])+' × '+r[5]))
   }
@@ -807,17 +833,18 @@ function modulesUI(host,btn){
   panel.append(btn('复制当前备料表',async()=>{
    const rows=plan.buy.map(x=>[x.check?'待核':'装板',x.name,x.code,x.pkg,x.qty,x.locations.join(' / ')].join(' · '))
    const text=[plan.board,'装位数含待核项，非下单数',...rows,...plan.flags].join('\n')
-   try{await navigator.clipboard.writeText(text);alert('已复制到本机。')}catch{const area=el('textarea','');area.value=text;panel.prepend(area);area.select()}
+   try{await navigator.clipboard.writeText(text);alert('已复制到本机。')}catch{
+    if(spaceUI)return spaceUI.copyFallback(panel,text,true)
+    const area=el('textarea','');area.value=text;panel.prepend(area);area.select()
+   }
   }))
   panel.append(el('p','按型号、规格、封装和料号合并。无明确料号时按板分列。待核项不计入建议购买数。'))
   for(const item of plan.buy){
    const card=el('article','')
-   const label=el('label',''),check=el('input','')
-   check.type='checkbox';check.style.width='auto'
    const slot=JSON.stringify(item.locations)
-   check.checked=!!cart.moduleSeen?.[slot]
-   check.onchange=()=>{cart.moduleSeen??={};cart.moduleSeen[slot]=check.checked;spaceChanged()}
-   label.append(check,document.createTextNode(' 已核对'));card.append(label)
+   reviewAssembly110(card,' 已核对',!!cart.moduleSeen?.[slot],on=>{
+    cart.moduleSeen??={};cart.moduleSeen[slot]=on;spaceChanged()
+   })
    card.append(el('strong',item.name+' ｜ '+(item.check?'待核 · '+item.qty+' 个位置':'装板用量 × '+item.qty)),el('small',[item.code,item.pkg].filter(Boolean).join(' · ')),el('p',item.locations.join(' / ')))
    panel.append(card)
   }
@@ -827,6 +854,14 @@ function modulesUI(host,btn){
  host.append(panel)
 }
 
+function reviewAssembly110(host,text,value,change,disabled=false){
+ const label=el('label','');host.append(label)
+ if(spaceUI)return spaceUI.review(label,text,value,change,disabled)
+ const mark=el('input','')
+ mark.type='checkbox';mark.style.width='auto';mark.checked=value;mark.disabled=disabled
+ mark.onchange=()=>change(mark.checked)
+ label.append(mark,document.createTextNode(text))
+}
 function autoSelection(){
  const v=current40()
  if(v?.selected){
@@ -865,18 +900,20 @@ function autoUI(body,btn){
  }
  const {chosen,wanted,conflict}=a
  const grid=el('div','','options29')
- if(!pos)for(const item of g.items){
-  const box=el('input',''),label=el('label','')
-  box.type='checkbox';box.dataset.tag=item.tag
-  box.checked=chosen.includes(item);box.disabled=box.checked&&!wanted.has(item.tag)
-  box.onchange=()=>{
-   if(box.checked){
+ const change=(item,on)=>{
+   if(on){
     if(item.group)for(const other of g.items)if(other.group===item.group)wanted.delete(other.tag)
     wanted.add(item.tag)
    }else wanted.delete(item.tag)
    cart.want30=[...wanted];cart.applied30=null
    revised('功能选择已变，请应用组合');verified=0;wizard();spaceChanged()
-  }
+ }
+ if(!pos&&spaceUI)spaceUI.suggestions(grid,g.items,chosen,wanted,change)
+ else if(!pos)for(const item of g.items){
+  const box=el('input',''),label=el('label','')
+  box.type='checkbox';box.dataset.tag=item.tag
+  box.checked=chosen.includes(item);box.disabled=box.checked&&!wanted.has(item.tag)
+  box.onchange=()=>change(item,box.checked)
   label.append(box,el('span',item.label),el('small',item.tag+' '+item.name+' · '+(box.disabled?'依赖加入':({option:'可选建议',base:'主板候选',variant:'版本候选',unknown:'用途待核'}[item.kind]))))
   grid.append(label)
  }
@@ -895,11 +932,16 @@ function autoUI(body,btn){
   const counts={}
   for(const b of g.items)counts[b.tag]=0
   for(const b of chosen){
-   const box=el('input',''),line=el('label','')
-   box.type='number';box.min=1;box.max=50;box.value=cart.count30?.[b.tag]||1;box.style.width='68px'
-   box.oninput=()=>{cart.applied30=null;verified=0;spaceChanged()}
+   const line=el('label',''),value=cart.count30?.[b.tag]||1
+   const changed=()=>{cart.applied30=null;verified=0;spaceChanged()}
+   if(spaceUI)counts[b.tag]=spaceUI.boardCount(line,b.name,value,changed)
+   else{
+    const box=el('input','')
+    box.type='number';box.min=1;box.max=50;box.value=value;box.style.width='68px'
+    box.oninput=changed
    counts[b.tag]=box
    line.append(document.createTextNode(b.name+'　装配块数 '),box)
+   }
    panel.append(line,el('small',b.quote?b.ref+' · '+b.quote:'仅根据板名列出，缺少作者依据。'))
    if(b.proof)panel.append(el('p','配套线索 · '+b.proof))
    const suggest=(b.suggest||[]).filter(t=>!chosen.some(x=>x.tag===t))
@@ -916,10 +958,10 @@ function autoUI(body,btn){
     if(!v.value||!v.checkValidity()){alert('块数必须是 1 到 50 的整数');wizard();return}
     counts[tag]=Number(v.value);v.disabled=true
    }
-   apply.disabled=true
+   liveButton110(apply).disabled=true
    const kit=await api.recalculate(id,counts).catch(()=>null)
    if(owner!==cart||id!==liveId||snap!==JSON.stringify(cart.want30))return
-   apply.disabled=false
+   liveButton110(apply).disabled=false
    if(!kit?.boards){alert('不能取得物料表，请重新读取。');wizard();return}
    cart.reviewed30={};data.kit=kit;cart.count30=counts;cart.applied30=chosen.map(x=>x.tag).join(',')
    revised('已按所选板件重算');verified=0;wizard();spaceChanged()
@@ -945,10 +987,9 @@ function autoUI(body,btn){
     if(imported)for(const x of imported.lines)row.append(el('p',x.refs+' · '+x.name+' × '+x.qty+' / 板'))
     for(const l of lines)row.append(el('p',(l.model||l.spec)+' · '+l.parts.filter(p=>p.startsWith(b.tag+' ')).join('、')))
     if(!lines.length&&!imported)row.append(el('p','缺位号，不足以定位焊点。'))
-    const label=el('label',''),check=el('input','')
-    check.type='checkbox';check.style.width='auto';check.checked=!!cart.reviewed30?.[b.tag]
-    check.onchange=()=>{cart.reviewed30??={};cart.reviewed30[b.tag]=check.checked;verified=Math.min(verified,4);wizard();spaceChanged()}
-    label.append(check,document.createTextNode(' 本人已复核本板实际装配'));row.append(label)
+    reviewAssembly110(row,' 本人已复核本板实际装配',!!cart.reviewed30?.[b.tag],on=>{
+     cart.reviewed30??={};cart.reviewed30[b.tag]=on;verified=Math.min(verified,4);wizard();spaceChanged()
+    })
    }
    if(pos===6)row.append(el('p','观察目标（待核） · '+(b.test||'对照作者演示')))
    panel.append(row)
@@ -1039,10 +1080,10 @@ function showCircuit(panel,btn){
   const button=btn('请 AI 核对本组合',async()=>{
    const owner=data.kit,id=liveId
    if(!confirm('只向 Go 发送以下工程摘要，不含原始文件。确认无私密内容后继续。\n'+JSON.stringify(r,null,2)))return
-   button.disabled=true;button.textContent='正在复核…'
+   liveButton110(button).disabled=true;liveButton110(button).textContent='正在复核…'
    const result=await api.review_circuit(id,secret).catch(()=>null)
    if(owner!==data.kit||id!==liveId)return
-   button.disabled=false;button.textContent='请 AI 核对本组合'
+   liveButton110(button).disabled=false;liveButton110(button).textContent='请 AI 核对本组合'
    if(!result?.rows?.length){alert('未取得有引用的建议，保留本机检查结果。');return}
    cart.circuitMemo={key:JSON.stringify(r),result};wizard();spaceChanged()
   })
@@ -1054,9 +1095,12 @@ function showCircuit(panel,btn){
 // Local mesh viewer. The viewport is fitted independently for each part.
 function mesh33(host,models,walk,btn){
  if(!models?.length){host.append(el('p','尚无可预览的结构模型。请核对作者结构附件。'));return}
- const select=el('select',''),canvas=el('canvas',''),caption=el('small','')
- select.setAttribute('aria-label','结构零件')
- models.forEach((m,i)=>select.append(new Option(m.name,i)))
+ const picker=el('span',''),canvas=el('canvas',''),caption=el('small','')
+ const select=spaceUI?spaceUI.modelPicker(picker,models):el('select','')
+ if(!spaceUI){
+  select.setAttribute('aria-label','结构零件')
+  models.forEach((m,i)=>select.append(new Option(m.name,i)))
+ }
  canvas.width=940;canvas.height=510;canvas.style.cssText='width:100%;max-width:720px;border-radius:14px;touch-action:none;cursor:grab;border:2px solid #d99a2b;box-shadow:0 0 0 3px #d99a2b33'
  canvas.setAttribute('aria-label','拖动旋转结构件')
  const ctx=canvas.getContext('2d')
@@ -1093,8 +1137,11 @@ function mesh33(host,models,walk,btn){
  partTitle.style.cssText='font-weight:700'
  progress.setAttribute('aria-live','polite')
  chips.style.cssText='display:flex;flex-wrap:wrap;gap:6px'
- const prev=btn('上一件',()=>go(current-1)),next=btn('下一件',()=>go(current+1))
- actions.append(prev,next)
+ let prev,next
+ if(!spaceUI){
+  prev=btn('上一件',()=>go(current-1));next=btn('下一件',()=>go(current+1))
+  actions.append(prev,next)
+ }
  const note=el('small','模型顺序仅按附件排列，不是实际安装顺序；上一件/下一件只用于逐件查看，不代表拆装先后。')
  walkBox.append(partTitle,progress,actions,chips,hint,note)
  function tip(m){
@@ -1113,14 +1160,17 @@ function mesh33(host,models,walk,btn){
   partTitle.textContent='当前件 · '+(current+1)+' / '+models.length+' · '+m.name
   progress.textContent='已看 '+seen.size+' / '+models.length+' 件（'+(seen.size?[...seen].sort((a,b)=>a-b).map(i=>i+1).join('、')+' 号已看':'尚未查看')+'，未看 '+models.filter((_,i)=>!seen.has(i)).length+' 件）'
   hint.textContent='检查提示 · '+tip(m)
-  chips.replaceChildren(...models.map((x,i)=>{
-   const active=i===current
-   const chip=btn((seen.has(i)?'✓ ':'○ ')+x.name+(active?' · 当前':''),()=>go(i),active?'primary':'')
-   if(active)chip.style.cssText='border:2px solid #d99a2b;box-shadow:0 0 0 2px #d99a2b33;font-weight:700'
-   else if(!seen.has(i))chip.style.opacity='.75'
-   return chip
-  }))
-  prev.disabled=current<=0;next.disabled=current>=models.length-1
+  if(spaceUI)spaceUI.inspectParts(actions,chips,models,current,seen,go)
+  else{
+   chips.replaceChildren(...models.map((x,i)=>{
+    const active=i===current
+    const chip=btn((seen.has(i)?'✓ ':'○ ')+x.name+(active?' · 当前':''),()=>go(i),active?'primary':'')
+    if(active)chip.style.cssText='border:2px solid #d99a2b;box-shadow:0 0 0 2px #d99a2b33;font-weight:700'
+    else if(!seen.has(i))chip.style.opacity='.75'
+    return chip
+   }))
+   prev.disabled=current<=0;next.disabled=current>=models.length-1
+  }
   canvas.setAttribute('aria-label','当前件 '+(current+1)+' '+m.name+'，拖动旋转结构件')
  }
  function commit(){walk?.set?.({key:walk.key,i:current,seen:[...seen].sort((a,b)=>a-b)})}
@@ -1135,7 +1185,7 @@ function mesh33(host,models,walk,btn){
  select.onchange=()=>{current=Math.max(0,Math.min(models.length-1,+select.value||0));seen.add(current);paint();draw();commit()}
  select.value=String(current);seen.add(current);paint();draw()
  if(walk?.set&&(!same||saved.i!==current||!saved.seen?.includes(current)))commit()
- host.append(select,walkBox,canvas,caption)
+ host.append(spaceUI?picker:select,walkBox,canvas,caption)
 }
 
 function assembly33(panel,btn,chosen){
@@ -1954,6 +2004,12 @@ function assembly33(panel,btn,chosen){
 
     var inputs = {};
 
+    if (spaceUI) {
+      const form = h('div');
+      form.style.display = 'contents';
+      body.appendChild(form);
+      var resetBtn = spaceUI.calculator(form, ns, SECTIONS, SELECT_FIELDS, NUMBER_FIELDS, inputs);
+    } else {
     SECTIONS.forEach(function (sec) {
       var section = h('section', 'c34-section');
       var secHead = h('div', 'c34-sec-head');
@@ -2022,6 +2078,7 @@ function assembly33(panel,btn,chosen){
     resetBtn.type = 'button';
     resultsHead.appendChild(resetBtn);
     body.appendChild(resultsHead);
+    }
 
     function buildCard(group, title) {
       var card = h('article', 'c34-card');
@@ -2250,7 +2307,7 @@ function assembly33(panel,btn,chosen){
   const MAX_TRI = 18000, LEVELS = 48, COLORS = ['#4aa8ff', '#35d69b', '#ffb454', '#c08cff', '#ff7892', '#5fe0e6', '#f6d35b', '#ff9361'];
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const easeOut = t => 1 - Math.pow(1 - t, 3);
-  const tag = (name, cls, text) => { const n = (globalThis.control108?.(name)||document.createElement(name)); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const tag = (name, cls, text) => { const n = document.createElement(name); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   let cssDone = false;
   function injectCSS() {
     if (cssDone || document.querySelector('style[data-view35]')) { cssDone = true; return; }
@@ -2313,9 +2370,22 @@ function assembly33(panel,btn,chosen){
     stage.append(canvas, hud, tag('span', 'fl35-hint', '拖动旋转视角'));
     const side = tag('aside', 'fl35-side'), stepCard = tag('div', 'fl35-card'), eyebrow = tag('div', 'fl35-eyebrow'), stepNo = tag('span'), stepName = tag('h3', 'fl35-stepName'), stepTip = tag('p', 'fl35-tip'), partsBox = tag('div', 'fl35-parts');
     eyebrow.append(stepNo, tag('span', '', '沿 Z 轴落位')); stepCard.append(eyebrow, stepName, stepTip, partsBox);
-    const rows = data.parts.map((p, i) => { const b = tag('button', 'fl35-part'), dot = tag('span', 'fl35-dot'), st = tag('span', 'fl35-partState', '待开始'); b.type = 'button'; dot.style.background = p.color; dot.style.color = p.color; b.append(dot, tag('span', 'fl35-partName', `${String(i + 1).padStart(2, '0')} · ${p.name}`), st); b.addEventListener('click', () => go(i)); partsBox.appendChild(b); return { b, st }; });
-    const controls = tag('div', 'fl35-controls'), mkBtn = (label, cls) => { const b = tag('button', 'fl35-btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; return b; };
-    const bPrev = mkBtn('‹ 上一件'), bNext = mkBtn('下一件 ›', 'is-primary'), bReplay = mkBtn('↻ 重播'), bExpl = mkBtn('爆炸图'); bExpl.setAttribute('aria-pressed', 'false'); controls.append(bPrev, bNext, bReplay, bExpl);
+    const controls = tag('div', 'fl35-controls');
+    let rows, bPrev, bNext, bReplay, bExpl;
+    if (!spaceUI) {
+      rows = data.parts.map((p, i) => {
+        const b = tag('button', 'fl35-part'), dot = tag('span', 'fl35-dot'), st = tag('span', 'fl35-partState', '待开始');
+        b.type = 'button'; dot.style.background = p.color; dot.style.color = p.color;
+        b.append(dot, tag('span', 'fl35-partName', `${String(i + 1).padStart(2, '0')} · ${p.name}`), st);
+        b.addEventListener('click', () => go(i)); partsBox.appendChild(b); return { b, st };
+      });
+      const mkBtn = (label, cls) => {
+        const b = tag('button', 'fl35-btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; return b;
+      };
+      bPrev = mkBtn('‹ 上一件'); bNext = mkBtn('下一件 ›', 'is-primary'); bReplay = mkBtn('↻ 重播'); bExpl = mkBtn('爆炸图');
+      bExpl.setAttribute('aria-pressed', 'false'); controls.append(bPrev, bNext, bReplay, bExpl);
+      bPrev.addEventListener('click', () => { if (S.idx > 0) go(S.idx - 1); }); bNext.addEventListener('click', () => { if (S.idx < n - 1) go(S.idx + 1); }); bReplay.addEventListener('click', () => go(0)); bExpl.addEventListener('click', toggleExplode);
+    }
     const note = tag('div', 'fl35-card fl35-note'); note.append(tag('h4', 'fl35-cardTitle', '候选姿态说明'), tag('p', '', '零件按输入顺序依次出现，仅用于理解候选空间姿态，不代表真实安装顺序、配合间隙或装配可行性；请以官方图纸与说明书为准。'));
     side.append(stepCard, controls, note);
     if (warns.length) { const wc = tag('div', 'fl35-card fl35-warn'), ul = tag('ul', 'fl35-warnList'); wc.append(tag('h4', 'fl35-cardTitle', '注意事项')); warns.forEach(w => ul.appendChild(tag('li', '', w))); wc.appendChild(ul); side.appendChild(wc); }
@@ -2326,7 +2396,9 @@ function assembly33(panel,btn,chosen){
     let dead = false, DPR = 1;
     function syncUI() {
       const p = parts[S.idx]; stepNo.textContent = `步骤 ${S.idx + 1} / ${n}`; stepName.textContent = p.name; stepTip.textContent = p.tip || '按候选姿态沿 Z 轴缓动落位，具体方向与顺序请以图纸为准。';
-      hudNo.textContent = `${String(S.idx + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`; hudName.textContent = p.name; bPrev.disabled = S.idx === 0; bNext.disabled = S.idx === n - 1; bExpl.textContent = S.exploded ? '退出爆炸图' : '爆炸图'; bExpl.classList.toggle('is-on', S.exploded); bExpl.setAttribute('aria-pressed', String(S.exploded));
+      hudNo.textContent = `${String(S.idx + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`; hudName.textContent = p.name;
+      if (spaceUI) return spaceUI.assembly(partsBox, controls, parts, S.idx, S.exploded, go, toggleExplode);
+      bPrev.disabled = S.idx === 0; bNext.disabled = S.idx === n - 1; bExpl.textContent = S.exploded ? '退出爆炸图' : '爆炸图'; bExpl.classList.toggle('is-on', S.exploded); bExpl.setAttribute('aria-pressed', String(S.exploded));
       rows.forEach((r, i) => { const active = i === S.idx, done = i < S.idx; r.b.classList.toggle('is-active', active); r.b.classList.toggle('is-done', done); if (active) r.b.setAttribute('aria-current', 'step'); else r.b.removeAttribute('aria-current'); r.st.textContent = active ? '当前' : done ? '已完成' : '待开始'; });
     }
     function render(now) {
@@ -2375,7 +2447,6 @@ function assembly33(panel,btn,chosen){
       if (dead) return; const now = performance.now(), a = S.expAnim, t = a ? clamp((now - a.start) / a.dur, 0, 1) : 1; if (a) S.expl = a.from + (a.to - a.from) * easeOut(t);
       S.exploded = !S.exploded; S.expAnim = { from: S.expl, to: S.exploded ? 1 : 0, start: now, dur: 620 }; syncUI(); kick();
     }
-    bPrev.addEventListener('click', () => { if (S.idx > 0) go(S.idx - 1); }); bNext.addEventListener('click', () => { if (S.idx < n - 1) go(S.idx + 1); }); bReplay.addEventListener('click', () => go(0)); bExpl.addEventListener('click', toggleExplode);
     let drag = null;
     canvas.addEventListener('pointerdown', e => { if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} canvas.classList.add('is-drag'); e.preventDefault(); });
     canvas.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; S.yaw -= dx * 0.008; S.elev = clamp(S.elev + dy * 0.006, 0.23, 1.35); kick(); });
@@ -2389,6 +2460,7 @@ function assembly33(panel,btn,chosen){
     const onWinResize = () => layout(); window.addEventListener('resize', onWinResize);
     function destroy() {
       if (dead) return; dead = true; if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; } S.anim = null; S.expAnim = null; ro.disconnect(); window.removeEventListener('resize', onWinResize); wrap.remove();
+      spaceUI?.unmount110(partsBox); spaceUI?.unmount110(controls);
     }
     syncUI(); layout();
     return { destroy, next() { if (S.idx < n - 1) go(S.idx + 1); }, prev() { if (S.idx > 0) go(S.idx - 1); }, replay() { go(0); }, toggleExplode, go, get state() { return { step: S.idx, exploded: S.exploded, yaw: S.yaw, elev: S.elev, triangles: total }; } };
@@ -2427,12 +2499,20 @@ function mount35(body,k,g){
   demo=window.view35(stage,{...k,parts})
   stage.demo35=demo
  }
+ const choose=r=>{
+  const toggle=slot.querySelector('[data-angle="'+r.t.angle+'"]')
+  if(toggle)toggle.click()
+  else{draw(r);demo.go(2)}
+ }
  for(const r of k.poses){
-  const b=el('button',r.t.angle+'° · '+(r.point||r.under?'穿插':'待核'))
   const toggle=slot.querySelector('[data-angle="'+r.t.angle+'"]')
   if(toggle)toggle.addEventListener('click',()=>{draw(r);demo.go(2)})
-  b.onclick=()=>{if(toggle)slot.querySelector('[data-angle="'+r.t.angle+'"]').click();else{draw(r);demo.go(2)}};nav.append(b)
+  if(!spaceUI){
+    const b=el('button',r.t.angle+'° · '+(r.point||r.under?'穿插':'待核'))
+   b.onclick=()=>choose(r);nav.append(b)
+  }
  }
+ if(spaceUI)spaceUI.poses(nav,k.poses,choose)
  draw(k.poses.find(r=>r.t.angle===k.base.angle))
  const watch=new MutationObserver(()=>{if(!stage.isConnected){demo?.destroy();watch.disconnect()}})
  watch.observe(document.body,{childList:true,subtree:true})
@@ -2445,7 +2525,7 @@ function mount35(body,k,g){
   const parts = Array.isArray(d.parts) ? d.parts : [], poses = Array.isArray(d.poses) ? d.poses : [];
   const evidence = Array.isArray(d.evidence) ? d.evidence : [], steps = Array.isArray(d.steps) ? d.steps : [];
   const NS = "http://www.w3.org/2000/svg";
-  const h = (tag, cls, text) => { const el = (globalThis.control108?.(tag)||document.createElement(tag)); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
+  const h = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
   const s = (tag, attrs, text) => { const el = document.createElementNS(NS, tag); for (const k in attrs || {}) el.setAttribute(k, attrs[k]); if (text != null) el.textContent = text; return el; };
   if (!document.getElementById("guide36-style")) {
     const st = document.createElement("style");
@@ -2491,8 +2571,17 @@ function mount35(body,k,g){
   const poseAt = deg => poses.find(p => norm(p.angle) === deg);
   const head = h("div", "g36-head"), tw = h("div"), pill = h("div", "g36-pill"), pillTxt = h("span");
   tw.append(h("p", "g36-kicker", "装配核查 · 俯视定位"), h("h1", "g36-title", "实物装配核查面板")); pill.append(h("i"), pillTxt); head.append(tw, pill);
-  const dirsBar = h("div", "g36-dirs"); dirsBar.append(h("b", "", "核对方向"));
-  const dirBtns = dirs.map(deg => { const b = h("button", "g36-dir", deg + "°"); b.type = "button"; b.dataset.angle = deg; b.addEventListener("click", () => { angle = deg; paintHits(); }); dirsBar.append(b); return b; });
+  const dirsBar = h("div", "g36-dirs");
+  const choose = deg => { angle = deg; paintHits(); };
+  let dirBtns;
+  if (spaceUI) dirBtns = spaceUI.directions(dirsBar, dirs, choose);
+  else {
+    dirsBar.append(h("b", "", "核对方向"));
+    dirBtns = dirs.map(deg => {
+      const b = h("button", "g36-dir", deg + "°");
+      b.type = "button"; b.dataset.angle = deg; b.addEventListener("click", () => choose(deg)); dirsBar.append(b); return b;
+    });
+  }
   const board = s("svg", { class: "g36-board", viewBox: "0 0 90 90", role: "img", "aria-label": "PCB 俯视图，板 90×90，原点位于左下角" });
   board.append(s("title", {}, "PCB 俯视图：板 90×90，原点位于左下角"), s("rect", { x: .6, y: .6, width: 88.8, height: 88.8, rx: 2, fill: "#0c554d", stroke: "#2a9d8f", "stroke-width": 1.2 }));
   for (let v = 10; v < 90; v += 10) { board.append(s("line", { x1: v, y1: 1, x2: v, y2: 89, stroke: "#9fe8dc", "stroke-opacity": .11, "stroke-width": .35 })); board.append(s("line", { x1: 1, y1: v, x2: 89, y2: v, stroke: "#9fe8dc", "stroke-opacity": .11, "stroke-width": .35 })); }
@@ -2509,9 +2598,11 @@ function mount35(body,k,g){
   const evHead = h("div", "g36-sec-head"), evBox = h("div", "g36-evidence"), evPanel = h("section", "g36-panel");
   evHead.append(h("h2", "g36-sec-title", "照片证据"), h("span", "g36-count", evidence.length + " 张"));
   if (evidence.length) evidence.forEach(x => evBox.append(h("span", "g36-ev", String(x)))); else evBox.append(h("div", "g36-empty", "暂无照片证据")); evPanel.append(evHead, evBox);
-  const stepHead = h("div", "g36-sec-head"), stepBody = h("div", "g36-step"), stepTop = h("div", "g36-step-top"), stepTitle = h("strong", "g36-step-title", ""), stepNo = h("span", "g36-step-no", ""), stepText = h("p", "g36-step-text", ""), stepNav = h("div", "g36-step-nav"), prevBtn = h("button", "g36-btn", "← 上一步"), nextBtn = h("button", "g36-btn next", "下一步 →"), stepPanel = h("section", "g36-panel");
+  const stepHead = h("div", "g36-sec-head"), stepBody = h("div", "g36-step"), stepTop = h("div", "g36-step-top"), stepTitle = h("strong", "g36-step-title", ""), stepNo = h("span", "g36-step-no", ""), stepText = h("p", "g36-step-text", ""), stepNav = h("div", "g36-step-nav"), stepPanel = h("section", "g36-panel");
+  const [prevBtn, nextBtn] = spaceUI ? spaceUI.stepNav(stepNav) : [h("button", "g36-btn", "← 上一步"), h("button", "g36-btn next", "下一步 →")];
+  if (!spaceUI) { prevBtn.type = nextBtn.type = "button"; stepNav.append(prevBtn, nextBtn); }
   stepHead.append(h("h2", "g36-sec-title", "装配教程"), h("span", "g36-count", "上一步 / 下一步"));
-  prevBtn.type = nextBtn.type = "button"; stepTop.append(stepTitle, stepNo); stepNav.append(prevBtn, nextBtn); stepBody.append(stepTop, stepText, stepNav); stepPanel.append(stepHead, stepBody);
+  stepTop.append(stepTitle, stepNo); stepBody.append(stepTop, stepText, stepNav); stepPanel.append(stepHead, stepBody);
   const side = h("div", "g36-side"), layout = h("div", "g36-layout"); side.append(listPanel, evPanel, stepPanel); layout.append(left, side); root.append(head, layout);
   let step = 0;
   const paintStep = () => {
@@ -2528,10 +2619,12 @@ function mount35(body,k,g){
     coord.textContent = ""; coord.append(h("small", "", "首个穿插坐标" + (ref !== "—" ? " · " + ref : "")), h("strong", "", vals.length ? "(" + vals.join(", ") + ")" : "未提供坐标"), h("span", "", ref + " · " + (labelOf(ref) || "未匹配到元件")));
   };
   const paintHits = () => {
-    hitsBox.textContent = ""; coord.textContent = ""; const pose = poseAt(angle), hits = pose && Array.isArray(pose.hits) ? pose.hits : [];
+    coord.textContent = ""; const pose = poseAt(angle), hits = pose && Array.isArray(pose.hits) ? pose.hits : [];
     hitsCount.textContent = hits.length + " 处"; pillTxt.textContent = `当前核对 ${angle}° · ${hits.length} 处冲突`; dirBtns.forEach(b => b.classList.toggle("on", +b.dataset.angle === angle));
     board.querySelectorAll(".g36-part.on").forEach(el => el.classList.remove("on"));
     coord.append(h("small", "", "首个穿插坐标"), h("strong", "", hits.length ? "点击冲突列表定位" : "当前方向无穿插"), h("span", "", "板图保持原始俯视坐标"));
+    if (spaceUI) return spaceUI.conflictList(hitsBox, hits, labelOf, pickHit);
+    hitsBox.textContent = "";
     if (!hits.length) { hitsBox.append(h("div", "g36-empty", "当前方向未发现穿插冲突")); return; }
     hits.forEach(hit => {
       const ref = hit && hit.ref != null ? String(hit.ref) : "—", btn = h("button", "g36-hit"); btn.type = "button";
@@ -2600,9 +2693,11 @@ function mount35(body,k,g){
     info.append(E('div', 'ref', ref)); meta.append(`模型 ${model === null ? '—' : fmt(model) + ' mm'} · 可用 ${limit === null ? '未提供' : fmt(limit) + ' mm'}`);
     if (model !== null && limit !== null && model > limit) meta.append(E('span', 'flag', '模型已高于可用高度'));
     info.append(meta, E('div', 'src', `资料：${txt(r.source, '未提供说明')}`));
-    const field = E('label', 'cell'), input = E('input');
-    input.type = 'number'; input.step = 'any'; input.min = '0'; input.inputMode = 'decimal'; input.placeholder = '填入实测 mm'; input.setAttribute('aria-label', `${ref} 实测高度 mm`);
-    field.append(E('span', 'lab', '实测高度 / mm'), input);
+    const field = E('label', 'cell'), input = spaceUI ? spaceUI.height(field, ref) : E('input');
+    if (!spaceUI) {
+      input.type = 'number'; input.step = 'any'; input.min = '0'; input.inputMode = 'decimal'; input.placeholder = '填入实测 mm'; input.setAttribute('aria-label', `${ref} 实测高度 mm`);
+      field.append(E('span', 'lab', '实测高度 / mm'), input);
+    }
     const diffCell = E('div', 'cell'), diffOut = E('output', 'diff', '—'); diffOut.dataset.tone = 'none';
     diffCell.append(E('span', 'lab', '实测 − 模型'), diffOut);
     const verdict = E('div', 'cell verdict'), status = E('div', 'status', '待填实测 · 空值不推断');
@@ -2622,15 +2717,19 @@ function mount35(body,k,g){
   }); else rowList.append(E('div', 'empty', '暂无量测项。'));
   rowsSec.append(rowList); body.append(rowsSec);
   const stepsSec = E('section'), stepsHead = E('div', 'head'), progress = E('span', 'tag', `已勾选 0 / ${steps.length} · 仅本次预览`), stepList = E('ol', 'steps');
-  stepsHead.append(E('h3', '', '分步说明'), progress); stepsSec.append(stepsHead);
-  if (steps.length) steps.forEach((s, i) => {
-    s = s && typeof s === 'object' ? s : {};
-    const li = E('li', 'step'), label = E('label'), box = E('input'), text = E('div');
-    box.type = 'checkbox'; text.append(E('div', 'stitle', txt(s.title, `步骤 ${i + 1}`)), E('div', 'stext', txt(s.text, '')));
-    box.addEventListener('change', () => { li.classList.toggle('done', box.checked); progress.textContent = `已勾选 ${stepList.querySelectorAll('input:checked').length} / ${steps.length} · 仅本次预览`; });
-    label.append(box, E('span', 'num', String(i + 1).padStart(2, '0')), text); li.append(label); stepList.append(li);
-  }); else stepList.append(E('li', 'empty', '暂无分步说明。'));
-  stepsSec.append(stepList); body.append(stepsSec);
+  if (spaceUI) spaceUI.checklist(stepsSec, steps, txt);
+  else {
+    stepsHead.append(E('h3', '', '分步说明'), progress); stepsSec.append(stepsHead);
+    if (steps.length) steps.forEach((s, i) => {
+      s = s && typeof s === 'object' ? s : {};
+      const li = E('li', 'step'), label = E('label'), box = E('input'), text = E('div');
+      box.type = 'checkbox'; text.append(E('div', 'stitle', txt(s.title, `步骤 ${i + 1}`)), E('div', 'stext', txt(s.text, '')));
+      box.addEventListener('change', () => { li.classList.toggle('done', box.checked); progress.textContent = `已勾选 ${stepList.querySelectorAll('input:checked').length} / ${steps.length} · 仅本次预览`; });
+      label.append(box, E('span', 'num', String(i + 1).padStart(2, '0')), text); li.append(label); stepList.append(li);
+    }); else stepList.append(E('li', 'empty', '暂无分步说明。'));
+    stepsSec.append(stepList);
+  }
+  body.append(stepsSec);
   body.append(E('p', 'foot', '仅本次预览：不保存输入、不写入资料、不外发；勾选仅表示本次阅读进度。量测与结论请结合实物、公差和整机装配复验。'));
   root.append(body); mount.replaceChildren(root);
 };
@@ -2704,7 +2803,9 @@ function mount35(body,k,g){
   if (!state.measurements) state.measurements = { H2: null, H3: null };
   if (!Array.isArray(state.photos)) state.photos = [];
   if (!['unknown', 'blocked', 'clear'].includes(state.fit)) state.fit = 'unknown';
-  host.classList.add('fb38'); host.replaceChildren();
+  host.classList.add('fb38');
+  if (spaceUI) return spaceUI.feedback(host, state, save, ask, globalThis.grade38);
+  host.replaceChildren();
   const root = mk('div', 'root'), head = mk('div', 'row');
   head.append(mk('span', 'title', '快速反馈'));
   const resetBtn = mk('button', 'reset', '清空'); resetBtn.type = 'button'; resetBtn.title = '清空并恢复默认';
@@ -2794,19 +2895,23 @@ function mount35(body,k,g){
  d.id='resume38';d.style.cssText='max-width:min(440px,90vw);padding:24px;border:0;border-radius:18px'
  const current=Number.isInteger(row.verified)&&row.verified>=0&&row.verified<7?row.verified:null
  const label=current==null?'打开已保存的项目':'继续第 '+(current+1)+' 步 · '+['了解项目','工程核对','PCB 打样','元件采购','焊接装配','固件烧录','通电验收'][current]
- d.append(el('h3',row.title),el('p','已保存 · '+row.date+'。继续会保留工程、笔记和进度。重新读取会另建项目。'))
  d.style.width='410px'
- for(const [v,s] of [['resume',label],['fit','查看装配反馈'],['fresh','重新读取图文与附件'],['cancel','取消']]){
-  const b=el('button',s)
-  b.style.cssText=v==='resume'?'display:block;width:100%;background:#3656e9;color:white;border-radius:10px;padding:13px;margin:18px 0 10px':'font-size:13px;padding:9px;background:transparent'
-  b.onclick=()=>d.close(v);d.append(b)
- }
- if(matches.length>1){
-  const other=el('button','选择其他记录（共 '+matches.length+' 份）')
-  other.onclick=()=>d.close('list');d.append(other)
+ if(spaceUI)spaceUI.resume(d,row,label,matches.length)
+ else{
+  d.append(el('h3',row.title),el('p','已保存 · '+row.date+'。继续会保留工程、笔记和进度。重新读取会另建项目。'))
+  for(const [v,s] of [['resume',label],['fit','查看装配反馈'],['fresh','重新读取图文与附件'],['cancel','取消']]){
+   const b=el('button',s)
+   b.style.cssText=v==='resume'?'display:block;width:100%;background:#3656e9;color:white;border-radius:10px;padding:13px;margin:18px 0 10px':'font-size:13px;padding:9px;background:transparent'
+   b.onclick=()=>d.close(v);d.append(b)
+  }
+  if(matches.length>1){
+   const other=el('button','选择其他记录（共 '+matches.length+' 份）')
+   other.onclick=()=>d.close('list');d.append(other)
+  }
  }
  document.body.append(d)
- const v=await new Promise(done=>{d.onclose=()=>done(d.returnValue);d.showModal()});d.remove()
+ const v=await new Promise(done=>{d.onclose=()=>done(d.returnValue);d.showModal()})
+ spaceUI?.unmount110(d);d.remove()
  if(v==='list'){await listSpaces();return true}
  if(v==='fresh')return false
  if(v==='resume'||v==='fit'){
@@ -2837,12 +2942,17 @@ function show38(wrap,a){
   if(!/^[a-zA-Z0-9_.-]{0,20}$/.test(ref)){info.textContent='位号请填 H2 等，或留空。';return}
   const pic=await api.photo_preview()
   if(!pic||!valid()){info.textContent='没有选中可读取的照片。';return}
-  const d=document.createElement('dialog'),img=document.createElement('img')
-  img.src=pic;img.style.cssText='max-width:70vw;max-height:50vh;display:block'
-  d.append(el('h3','只发送这张照片、类型和位号给 OpenCode Go'),img,el('p','请先遮住人脸、订单、地址和序列号。'))
-  for(const [v,t] of [['cancel','取消'],['yes','确认发送给 DeepSeek']]){const b=el('button',t);b.onclick=()=>d.close(v);d.append(b)}
+  const d=document.createElement('dialog')
+  if(spaceUI)spaceUI.previewPhoto(d,pic)
+  else{
+   const img=document.createElement('img')
+   img.src=pic;img.style.cssText='max-width:70vw;max-height:50vh;display:block'
+   d.append(el('h3','只发送这张照片、类型和位号给 OpenCode Go'),img,el('p','请先遮住人脸、订单、地址和序列号。'))
+   for(const [v,t] of [['cancel','取消'],['yes','确认发送给 OpenCode Go（DeepSeek）']]){const b=el('button',t);b.onclick=()=>d.close(v);d.append(b)}
+  }
   document.body.append(d)
-  const ok=await new Promise(done=>{d.onclose=()=>done(d.returnValue==='yes');d.showModal()});d.remove()
+  const ok=await new Promise(done=>{d.onclose=()=>done(d.returnValue==='yes');d.showModal()})
+  spaceUI?.unmount110(d);d.remove()
   if(!ok||!valid()){await api.forget_photo();info.textContent='已取消，未发送。';return}
   info.textContent='正在辨认照片…'
   try{const r=await api.review38(id,secret,pic,kind,ref)
@@ -2895,7 +3005,8 @@ globalThis.focus39 = (host, d, act) => {
   const index = Math.min(Math.max(0, Math.trunc(Number(d.index)) || 0), Math.max(0, len - 1));
   const verified = Math.min(Math.max(0, Math.trunc(Number(d.verified)) || 0), len), cur = steps[index], busy = !!d.busy;
   const txt = v => (Array.isArray(v) ? v.join('；') : v == null ? '' : String(v)) || '—';
-  const el = (tag, cls, text) => { const n = (globalThis.control108?.(tag)||document.createElement(tag)); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  if (spaceUI) return spaceUI.focus(host, d.title, steps, index, verified, busy, txt, emit);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const card = el('section', 'f39'); card.setAttribute('lang', 'zh-CN');
   const hd = el('header', 'f39-hd');
   hd.appendChild(el('h2', 'f39-title', d.title || '未命名项目'));
@@ -3156,9 +3267,10 @@ function steps39(){
     if (!rootHost || !document.head) return;
     style();
     const data = Array.isArray(items) ? items : [];
+    if (spaceUI) return spaceUI.table(rootHost, heads, data.map(row => fields.map(k => txt(row && row[k]))));
     const box = document.createElement('div');
     box.className = 't40';
-    const input = (window.control108?.('input')||document.createElement('input'));
+    const input = document.createElement('input');
     input.className = 't40-in';
     input.type = 'search';
     input.placeholder = '搜索名称 / 编号 / 封装 / 位号';
@@ -3348,7 +3460,7 @@ function deep42(box,btn,p){
  const label=stored?'更新七步建议':'预览并生成七步建议'
  const button=btn(label,async()=>{
   if(window.deepBusy)return
-  window.deepBusy=true;button.disabled=true
+  window.deepBusy=true;liveButton110(button).disabled=true
   const stale=()=>owner!==cart||liveId!==id||cart.variant40!==v||pos!==step||verified!==done
   try{
    const a=await api.deep42(id,v,'',context)
@@ -3356,19 +3468,22 @@ function deep42(box,btn,p){
    if(!a.preview)return alert(a.error)
    const dialog=document.createElement('dialog')
    dialog.id='deepPreview';dialog.style.width='min(680px,85vw)'
-   const text=el('textarea','');text.readOnly=true;text.value=a.preview;text.style.height='38vh'
-   dialog.append(el('h3','发送到 DeepSeek 官方 Flash · 按量计费'),el('p','下方是完整提示。不会发送个人备注、辅料文件或图片。'),text,btn('取消',()=>dialog.close()),btn('确认发送',()=>dialog.close('send')))
+   if(spaceUI)spaceUI.preview(dialog,a.preview)
+   else{
+    const text=el('textarea','');text.readOnly=true;text.value=a.preview;text.style.height='38vh'
+    dialog.append(el('h3','发送到 DeepSeek 官方 Flash · 按量计费'),el('p','下方是完整提示。不会发送个人备注、辅料文件或图片。'),text,btn('取消',()=>dialog.close()),btn('确认发送',()=>dialog.close('send')))
+   }
    document.body.append(dialog)
    const ok=await new Promise(done=>{dialog.onclose=()=>done(dialog.returnValue==='send');dialog.showModal()})
-   dialog.remove()
+   spaceUI?.unmount110(dialog);dialog.remove()
    if(!ok||stale())return
-   button.textContent='生成中…'
+   liveButton110(button).textContent='生成中…'
    const r=await api.deep42(id,v,a.preview,context)
    if(stale())return
    if(!r.steps)return alert(r.error)
    r.context=context
    cart.deep42??={};cart.deep42[v]=r;wizard();spaceChanged()
-  }finally{window.deepBusy=false;button.disabled=false;button.textContent=label}
+  }finally{window.deepBusy=false;liveButton110(button).disabled=false;liveButton110(button).textContent=label}
  })
  panel.append(button);box.append(panel)
 }
@@ -3468,7 +3583,7 @@ function mount40(host,btn){
     notes=cart.notes40[v]||[]
     cart.variant40=v;verified=0;goStep(0);spaceChanged()
    },v===cart.variant40?'primary':'')
-   b.dataset.preview43=v;box.append(b)
+   liveButton110(b).dataset.preview43=v;box.append(b)
   }
   webHelp44(box,btn);deep42(box,btn,{selected:cart.variant40,web:true,tags:[]});host.append(box);return
  }
@@ -3481,12 +3596,12 @@ function mount40(host,btn){
  if(verified&&!confirm('切换版本将重新核对进度，保留各板焊接记录。继续？'))return
  const next=plan40(data.kit40,o.id),owner=cart,id=liveId
  const counts=Object.fromEntries(data.kit40.boards.map(x=>[x.tag,Number(next.tags.includes(x.tag))]))
- b.disabled=true
+ liveButton110(b).disabled=true
  window.pending40=true
  try{
  const kit=await api.recalculate(id,counts).catch(()=>null)
  if(owner!==cart||id!==liveId||active||switching)return
- if(!kit?.boards){b.disabled=false;alert('重算失败，请重新读取工程。');return}
+ if(!kit?.boards){liveButton110(b).disabled=false;alert('重算失败，请重新读取工程。');return}
  cart.notes40??={}
  cart.notes40[p.selected]=notes
  notes=cart.notes40[o.id]||[]
@@ -3497,25 +3612,22 @@ function mount40(host,btn){
   if(!next.tags.includes(publicTag)){clearBoard();publicTag=''}
   goStep(0);spaceChanged()
  }
- }finally{window.pending40=false;b.disabled=false}
- },p.selected===o.id?'primary':'');b.dataset.version=o.id;box.append(b)}
+ }finally{window.pending40=false;liveButton110(b).disabled=false}
+ },p.selected===o.id?'primary':'');liveButton110(b).dataset.version=o.id;box.append(b)}
  box.append(el('p',p.why))
  extras44(box,btn,p)
  if(p.selected){
  if([4,6].includes(pos)&&p.tags[1]&&data.hasBoard){
   const b=btn('在 '+p.tags[1]+' 灯板上查位号',()=>window.lamp44.show())
-  b.dataset.lampView='true'
+  liveButton110(b).dataset.lampView='true'
   box.append(b)
  }
  if(pos===1||pos===2||pos===4)for(const t of p.tags)box.append(btn((publicTag===t?'正在查看 ':'查看 ')+t+' · '+data.kit40.boards.find(x=>x.tag===t).name,()=>pickPCB(t)))
  if([3,4,5].includes(pos)&&['C4943296','C41397115'].every(c=>p.items.some(x=>x.code===c&&x.qty===2)))box.append(el('p','两板对接 · 1.27 mm 双排 2×6，主板 C4943296 × 2，灯板 C41397115 × 2，已计入。作者所说的 2.54 mm 探针用于烧录。'))
  if(pos===4)for(const tag of p.tags){
-  const label=el('label',''),mark=el('input','')
-  mark.type='checkbox';mark.style.width='auto';mark.checked=!!cart.reviewed30?.[tag]
-  mark.disabled=publicTag!==tag||!linkedBoard
-  mark.onchange=()=>{cart.reviewed30??={};cart.reviewed30[tag]=mark.checked;verified=Math.min(verified,4);wizard();spaceChanged()}
-  label.append(mark,document.createTextNode(' 已断电复核 '+tag+' 的实际焊接（预习不要勾选）'))
-  box.append(label)
+  reviewAssembly110(box,' 已断电复核 '+tag+' 的实际焊接（预习不要勾选）',!!cart.reviewed30?.[tag],on=>{
+   cart.reviewed30??={};cart.reviewed30[tag]=on;verified=Math.min(verified,4);wizard();spaceChanged()
+  },publicTag!==tag||!linkedBoard)
  }
  if(pos===3){
  box.append(el('b',p.items.length+' 组 · '+p.items.reduce((a,x)=>a+x.qty,0)+' 件 · 每板一块，不含辅料及待核项'))

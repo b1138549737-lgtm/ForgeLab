@@ -10,21 +10,27 @@ window.addEventListener('pywebviewready',async()=>{
     document.head.append(script)
     script.remove()
   }
-  const original=document.body.cloneNode(true)
+  // Save references only. Restore the exact original controls on startup failure.
+  const original=[...document.querySelectorAll('body > :is(main,header,dialog)')].map(
+    root=>[root,Array.from(root.childNodes)])
+  let style
   try{
     const bundle=await Promise.race([window.pywebview.api.frontend107?.(),
       new Promise(resolve=>setTimeout(resolve,4000))])
     if(bundle?.js){
       load(bundle.js)
-      const style=document.createElement('style')
+      style=document.createElement('style')
       style.textContent=bundle.chat
       document.head.append(style)
       window.shell108.desktop()
       window.assets108=Promise.resolve(bundle)
     }
   }catch{
-    document.body.replaceWith(original)
-    window.control108=window.shell108=undefined
+    style?.remove()
+    for(const [root,children] of original)root.replaceChildren(...children)
+    document.body.classList.remove('shell108')
+    for(const key of ['shell108','commands110','assistant110','checklist110','supply110','space110','maps110',
+      'lamp110','frames110','views107','walk110','pcb110','stages110','home108','guide108'])delete window[key]
   }
   window.assets108??=Promise.resolve(null)
   sources.forEach(load)

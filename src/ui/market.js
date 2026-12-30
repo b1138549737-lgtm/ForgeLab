@@ -50,6 +50,43 @@ function market(root,state,core){
  const section=el('section','','market')
  root.append(section)
  const ledger=state.ledger??=[]
+ const amount=x=>/^\d{1,6}(\.\d{1,2})?$/.test(x.trim())?Math.round(Number(x)*100):NaN
+ function add(shop,fee,paid,items){
+  const name=shop.trim(),ship=amount(fee)
+  const batch=items.map(x=>({idx:x.idx,qty:Number(x.qty),cost:amount(x.total),shop:name,ship,paid}))
+  if(!name||!Number.isFinite(ship)||!batch.length||batch.some(x=>!Number.isInteger(x.idx)||x.idx<0||x.idx>=state.rows.length||!Number.isInteger(x.qty)||x.qty<1||x.qty>100000||!Number.isFinite(x.cost))){
+   return '请填写店铺、明确运费、数量、整包总价，匹配位号并勾选已核对行。'}
+  if(ledger.some(o=>o.shop===name&&o.paid===paid&&ship!==o.ship)){return '同一店铺运费不一致。分单请改用另一个订单名。'}
+  if(ledger.length+batch.length>250||new Set([...ledger,...batch].filter(o=>!o.paid).map(o=>o.shop)).size>12){return '最多 250 条记录、12 家报价店。'}
+  if(batch.some((o,i)=>[...ledger,...batch.slice(0,i)].some(v=>v.shop===name&&v.idx===o.idx&&v.paid===paid&&v.cost===o.cost&&v.qty===o.qty))){return '发现重复记录，请先检查或修改订单名。'}
+  ledger.push(...batch)
+ }
+ async function recognize(f){
+    if(f.size>8*1024*1024)throw Error()
+    const src=await new Promise((yes,no)=>{let fr=new FileReader();fr.onload=()=>yes(fr.result);fr.onerror=no;fr.readAsDataURL(f)})
+    const r=await window.pywebview.api.receipt_ocr(src)
+    if(!r.text)throw Error()
+    return r.text
+ }
+ const ids=state.rows.map(r=>[r.line.code,r.line.model,r.line.refs])
+ async function read(f){
+   if(f.size>300000)throw Error()
+   const d=JSON.parse(await f.text())
+   if(JSON.stringify(ids)!==JSON.stringify(d.ids)||!Array.isArray(d.items)||d.items.length>250)throw Error()
+   const seen=new Map()
+   const all=d.items.map(({idx,qty,cost,shop,ship,paid})=>{
+    if(!Number.isInteger(idx)||idx<0||idx>=state.rows.length||!Number.isInteger(qty)||qty<1||qty>100000||typeof shop!=='string'||!shop.trim()||typeof paid!=='boolean'||![ship,cost].every(n=>Number.isInteger(n)&&n>=0&&n<100000000))throw Error()
+    const k=paid+shop;if(seen.has(k)&&seen.get(k)!==ship)throw Error()
+    seen.set(k,ship);return {idx,qty,cost,shop,ship,paid}
+   })
+   cheapest(state,all)
+   return all
+ }
+ function save(){
+  const a=el('a',''),url=URL.createObjectURL(new Blob([JSON.stringify({ids,items:ledger})],{type:'application/json'}))
+  a.href=url;a.download='ForgeLab-market.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+ }
+ if(globalThis.supply110)return supply110.market(section,{state,core,ledger,add,read,save,recognize,parseOffers,cheapest})
  const btn=(name,fn)=>{const b=el('button',name,'usage');b.onclick=fn;return b}
  const field=(tag,txt,v)=>{const x=el(tag,'');x.placeholder=txt;x.setAttribute('aria-label',txt);x.value=v;return x}
  const select=(values,i)=>{const s=el('select','');values.forEach((v,j)=>s.add(new Option(v,String(j))));s.selectedIndex=i;return s}
@@ -77,16 +114,10 @@ function market(root,state,core){
   }
   if(draft.length)preview.append(btn('确认加入勾选行',commit))
  }
- const amount=x=>/^\d{1,6}(\.\d{1,2})?$/.test(x.trim())?Math.round(Number(x)*100):NaN
  function commit(){
-  const name=shop.value.trim(),ship=amount(fee.value),paid=mode.selectedIndex===1
-  const batch=draft.filter(x=>x.ok.checked).map(x=>({idx:x.pick.selectedIndex-1,qty:Number(x.qty.value),cost:amount(x.cost.value),shop:name,ship,paid}))
-  if(!name||!Number.isFinite(ship)||!batch.length||batch.some(x=>x.idx<0||!Number.isInteger(x.qty)||x.qty<1||x.qty>100000||!Number.isFinite(x.cost))){
-   notice.textContent='请填写店铺、明确运费、数量、整包总价，匹配位号并勾选已核对行。';return}
-  if(ledger.some(o=>o.shop===name&&o.paid===paid&&ship!==o.ship)){notice.textContent='同一店铺运费不一致。分单请改用另一个订单名。';return}
-  if(ledger.length+batch.length>250||new Set([...ledger,...batch].filter(o=>!o.paid).map(o=>o.shop)).size>12){notice.textContent='最多 250 条记录、12 家报价店。';return}
-  if(batch.some((o,i)=>[...ledger,...batch.slice(0,i)].some(v=>v.shop===name&&v.idx===o.idx&&v.paid===paid&&v.cost===o.cost&&v.qty===o.qty))){notice.textContent='发现重复记录，请先检查或修改订单名。';return}
-  ledger.push(...batch)
+  const batch=draft.filter(x=>x.ok.checked).map(x=>({idx:x.pick.selectedIndex-1,qty:x.qty.value,total:x.cost.value}))
+  const error=add(shop.value,fee.value,mode.selectedIndex===1,batch)
+  if(error){notice.textContent=error;return}
   const remain=draft.filter(x=>!x.ok.checked).map(x=>({idx:x.pick.selectedIndex-1,qty:x.qty.value,total:x.cost.value,raw:x.pick.parentElement.previousElementSibling.textContent}))
   draw(remain);if(!remain.length)area.value=''
   notice.textContent='已录入 '+batch.length+' 项。';update()
@@ -100,11 +131,8 @@ function market(root,state,core){
   for(const [i,f] of files.entries()){
    notice.textContent='本机识别 '+(i+1)+' / '+files.length
    try{
-    if(f.size>8*1024*1024)throw Error()
-    const src=await new Promise((yes,no)=>{let fr=new FileReader();fr.onload=()=>yes(fr.result);fr.onerror=no;fr.readAsDataURL(f)})
-    const r=await window.pywebview.api.receipt_ocr(src)
-    if(!r.text)throw Error()
-    area.value+=(area.value?'\n':'')+r.text
+    const text=await recognize(f)
+    area.value+=(area.value?'\n':'')+text
    }catch{failed++}
   }
   parse();if(failed)notice.textContent+=' 有 '+failed+' 张未识别，请裁剪后重试或粘贴文字。'
@@ -120,26 +148,13 @@ function market(root,state,core){
  }))
  const restore=el('input','')
  restore.type='file';restore.accept='.json';restore.hidden=true;section.append(restore)
- const ids=state.rows.map(r=>[r.line.code,r.line.model,r.line.refs])
  restore.onchange=async()=>{
   try{
-   const f=restore.files[0];if(f.size>300000)throw Error()
-   const d=JSON.parse(await f.text())
-   if(JSON.stringify(ids)!==JSON.stringify(d.ids)||!Array.isArray(d.items)||d.items.length>250)throw Error()
-   const seen=new Map()
-   const all=d.items.map(({idx,qty,cost,shop,ship,paid})=>{
-    if(!Number.isInteger(idx)||idx<0||idx>=state.rows.length||!Number.isInteger(qty)||qty<1||qty>100000||typeof shop!=='string'||!shop.trim()||typeof paid!=='boolean'||![ship,cost].every(n=>Number.isInteger(n)&&n>=0&&n<100000000))throw Error()
-    const k=paid+shop;if(seen.has(k)&&seen.get(k)!==ship)throw Error()
-    seen.set(k,ship);return {idx,qty,cost,shop,ship,paid}
-   })
-   cheapest(state,all)
+   const all=await read(restore.files[0])
    if(confirm('用文件中的 '+all.length+' 行替换本次比价和已购记录？')){ledger.splice(0,ledger.length,...all);update()}
   }catch{notice.textContent='账本格式错误或与当前板的物料不一致。'}finally{restore.value=''}
  }
- buttons.append(btn('导出本地账本',()=>{
-  const a=el('a',''),url=URL.createObjectURL(new Blob([JSON.stringify({ids,items:ledger})],{type:'application/json'}))
-  a.href=url;a.download='ForgeLab-market.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
- }),btn('恢复账本',()=>restore.click()))
+ buttons.append(btn('导出本地账本',save),btn('恢复账本',()=>restore.click()))
  function update(){
   list.replaceChildren();suggest.replaceChildren()
   if(!state.valid){top.textContent='请先修正上方数量和费用。';return}

@@ -210,14 +210,19 @@ function paint(model){
  const k=m.pos,step=m.step||{},p=m.proof,r=m.route
  $('name').textContent=m.title;$('name').title=m.title
  $('boardSel').hidden=!m.boards.length
- $('boardSel').innerHTML='<option value="-1">选择板件</option>'+m.boards.map((x,i)=>'<option value="'+i+'" '+(x.tag===m.tag?'selected':'')+'>'+esc(x.name||x.tag)+'</option>').join('')
+ $('boardSel').replaceChildren(new Option('选择板件','-1'),...m.boards.map((x,i)=>
+   new Option(x.name||x.tag,String(i),x.tag===m.tag,x.tag===m.tag)))
  rail()
  const target=$('content')
  const keep=preserve&&m.tag===previousTag&&$('check64')?.checked&&m.verified===k
  previousTag=m.tag
  const headline=k===1&&b?'核对板件与物料':k===5&&m.fit101?.level==='conflict'?'先处理程序与板件的冲突':headlines[k]
  if(window.guide108)guide108.paint({k,verified:m.verified,headline,titles,condition:r[3],
-    lock:m.lock,hint:hint89(k),step:step88(k),host,guard})
+    lock:m.lock,hint:hint89(k,true),tips:learn105(k,true),m,b:!!b,host,guard,
+    actions:{network105,hasSource101,role92,name88,canStock101,canTick101,route97,companions101,firmware95,
+      showPick66,boardTag66,dock,zip88,filterOrders79,expand93,view93,combineDialog101,filterBom87,mark89,ticked66,
+      open3D66,goJoint101,group104,save95,acceptanceRows101,isPlus88,checks105,checkChanged101,note,ask89,pick,guard,
+      expanded:()=>!!window.expanded84,setExpanded:value=>{window.expanded84=value}}})
  else target.innerHTML='<div class=kicker>第 '+(k+1)+' / 7 步　 ·　'+titles[k]+'<span class=grow></span><span class="progress101">已确认 '+m.verified+' / 7</span></div><h1 id="headline101" tabindex="-1">'+esc(headline)+'</h1>'+
  hint89(k)+step88(k)+
  footer91(k,r)

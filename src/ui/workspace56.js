@@ -5,10 +5,12 @@ async function library56(){
  if(!host||active||data.groups)return
  const res=await api.workspace_list()
  if(id!==view56||active||data.groups)return
- host.replaceChildren()
+ globalThis.checklist110?.clear(host);host.replaceChildren()
  if(res.error){host.append(el('p',res.error));return}
  const items=res.items||[]
- const head=el('div','','toolbar56'),search=el('input'),select=el('select'),grid=el('div','','recentGrid46')
+ if(globalThis.checklist110)return checklist110.library(host,{items,route,initial:term56,filter:filter56,
+   onQuery:(term,mode)=>{term56=term;filter56=mode},onOpen:async key=>{await openSpace(key);if(data.groups)window.scrollTo(0,0)}})
+ const head=el('div','','toolbar56'),search=el('input',''),select=el('select',''),grid=el('div','','recentGrid46')
  const title=el('strong','','grow')
  search.type='search';search.placeholder='搜索项目、作者或链接';search.value=term56;search.setAttribute('aria-label','搜索本机项目')
  for(const [v,l] of [['all','全部项目'],['todo','尚未完成'],['done','已完成自查']])select.add(new Option(l,v))
@@ -22,7 +24,7 @@ async function library56(){
    grid.replaceChildren()
    if(!found.length)grid.append(el('p',items.length?'没有匹配记录，请调整筛选。':'粘贴项目链接开始。资料会保存在本机。'))
    for(const x of found.slice(0,limit)){
-     const card=el('button','','recentItem46'),line=el('div','','row'),bar=el('progress')
+     const card=el('button','', 'recentItem46'),line=el('div','','row'),bar=el('progress')
      const clean=x.title.replace(/\s*-\s*立创开源硬件平台/,'')
      bar.max=7;bar.value=x.verified;bar.setAttribute('aria-label','手动确认进度')
      line.append(el('small',x.date+'   ·   '+(x.hasBoard?'关联板图':x.hasEvidence?'工程补件':'网页资料'),'grow'),el('b','↗'))
@@ -65,7 +67,7 @@ function panel56(body,btn){
  const missing=needs.filter((x,i)=>!lesson.steps[i]?.ref||lesson.steps[i].local)
  if(missing.length){
    const d=el('details',''),question=el('pre','你好，我在复刻《'+data.title.split(' - 立创')[0]+'》。当前教程尚未核实以下内容，能否告知对应版本的资料位置？\n'+missing.map(x=>'· '+x).join('\n'))
-   const copy=btn('复制问题',async()=>{try{await navigator.clipboard.writeText(question.textContent);copy.textContent='已复制，未发送'}catch{copy.textContent='请选中文字复制'}})
+   const copy=btn('复制问题',async()=>{try{await navigator.clipboard.writeText(question.textContent);liveButton110(copy).textContent='已复制，未发送'}catch{liveButton110(copy).textContent='请选中文字复制'}})
    d.append(el('summary','整理补件问题 · '+missing.length+' 步缺少直接引用'),question,copy);card.append(d)
  }
 }
@@ -96,9 +98,9 @@ function setup56(){
  dock.append(el('summary','更多工具'),...[$('videoEntry48')].filter(Boolean),$('edaEntry'),$('espEntry'),$('classic'),$('save'),$('restore'))
  header.insertBefore(dock,$('config'))
  
- const home=el('button','项目首页','home56')
+ const home=$('libraryHome110')||el('button','项目首页', 'home56')
  home.onclick=()=>{term56='';filter56='all';if(active||spaceLoading||switching)return;if(data.groups)$('spaceNew').click();else library56();window.scrollTo(0,0)}
- header.insertBefore(home,header.querySelector('.grow').nextSibling)
+ if(!home.isConnected)header.insertBefore(home,header.querySelector('.grow').nextSibling)
  document.addEventListener('click',e=>{if(!dock.contains(e.target)||e.target.tagName==='BUTTON')dock.open=false})
  $('url').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!active&&!$('go').disabled){e.preventDefault();$('go').click()}})
  $('spaceNew').textContent='＋ 新建复刻'

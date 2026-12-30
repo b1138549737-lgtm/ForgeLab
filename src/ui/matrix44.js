@@ -27,11 +27,15 @@
     const current=()=>id===liveId&&owner===cart&&cart.variant40===v&&tag===current40()?.tags?.[1]&&!active
     const panel=el('dialog','','lamp44');panel.id='lamp44'
     panel.setAttribute('aria-labelledby','lampTitle44')
-    const close=el('button','返回向导','lampClose')
-    close.onclick=()=>panel.close()
-    const head=el('header'),title=el('h2',tag+' · 灯板位置对照')
-    title.id='lampTitle44'
-    head.append(title,close)
+    const head=el('header'),ui=globalThis.lamp110
+    if(ui)ui.head(head,tag,panel)
+    else{
+      const close=el('button','返回向导','lampClose')
+      close.onclick=()=>panel.close()
+      const title=el('h2',tag+' · 灯板位置对照')
+      title.id='lampTitle44'
+      head.append(title,close)
+    }
     const status=el('div','正在读取本机已有的灯珠焊盘…','lampStatus')
     status.setAttribute('role','status')
     panel.append(head,status)
@@ -51,44 +55,46 @@
     const lamps=board.leds
     const root=el('div','','lampGrid')
     const view=el('div','','lampView'),side=el('div','','lampSide')
-    const txt=el('p','以下只看已有灯板导出。选择两个角对准实物正面，或先按图纸预习。')
-    function option(label,items){
-      const line=el('label',label)
-      const sel=el('select')
-      sel.setAttribute('aria-label',label)
-      for(const [value,name] of items)sel.add(new Option(name,String(value)))
-      line.append(sel)
-      return [line,sel]
+    const step1=el('section','','lampControl'),step2=el('section','','lampControl'),memory=el('section','','lampControl')
+    if(ui)ui.controls(step1,step2,corners.map(i=>[i,lamps[i].ref]))
+    else{
+      const txt=el('p','以下只看已有灯板导出。选择两个角对准实物正面，或先按图纸预习。')
+      function option(label,items){
+        const line=el('label',label)
+        const sel=el('select','')
+        sel.setAttribute('aria-label',label)
+        for(const [value,name] of items)sel.add(new Option(name,String(value)))
+        line.append(sel)
+        return [line,sel]
+      }
+      const values=corners.map(i=>[i,lamps[i].ref])
+      const [l,first]=option('照片左上角',[['','待核对'],...values])
+      const [r,second]=option('照片右上角',[['','待核对'],...values])
+      const fields=el('div','','lampFields')
+      const start=el('button','按图纸预习', 'primary'),align=el('button','按两角对齐')
+      start.dataset.lampAction='practice';align.dataset.lampAction='align'
+      fields.append(l,r)
+      const note=el('p','','lampNote')
+      const contact=el('div','','lampButtons');contact.append(start,align)
+      step1.append(el('b','1　先确认朝向'),txt,fields,contact,note)
+      const nums=Array.from({length:8},(_,i)=>[i+1,i+1])
+      const [u,unit]=option('方向',[['行','按行'],['列','按列']])
+      const [z,lo]=option('从',nums),[end,hi]=option('到',nums)
+      const ranges=el('div','','lampFields')
+      ranges.append(u,z,end)
+      const helper=el('p','','lampNote')
+      const focus=el('div','','lampButtons')
+      const onSingle=el('button','查单颗'),onPair=el('button','对照交界')
+      onSingle.dataset.lampAction='single';onPair.dataset.lampAction='pair'
+      focus.append(onSingle,onPair)
+      const clear=el('button','清除范围'), unlock=el('button','重新对齐')
+      clear.dataset.lampAction='clear';unlock.dataset.lampAction='reset'
+      const actions=el('div','','lampButtons');actions.append(clear,unlock)
+      step2.append(el('b','2　标出要核对的范围'),ranges,focus,helper,actions)
     }
-    const values=corners.map(i=>[i,lamps[i].ref])
-    const [l,first]=option('照片左上角',[['','待核对'],...values])
-    const [r,second]=option('照片右上角',[['','待核对'],...values])
-    const fields=el('div','','lampFields')
-    const start=el('button','按图纸预习','primary'),align=el('button','按两角对齐')
-    start.dataset.lampAction='practice';align.dataset.lampAction='align'
-    fields.append(l,r)
-    const note=el('p','','lampNote')
-    const contact=el('div','','lampButtons');contact.append(start,align)
-    const step1=el('section','','lampControl')
-    step1.append(el('b','1　先确认朝向'),txt,fields,contact,note)
-    const step2=el('section','','lampControl')
-    const nums=Array.from({length:8},(_,i)=>[i+1,i+1])
-    const [u,unit]=option('方向',[['行','按行'],['列','按列']])
-    const [z,lo]=option('从',nums),[end,hi]=option('到',nums)
-    const ranges=el('div','','lampFields')
-    ranges.append(u,z,end)
-    const helper=el('p','','lampNote')
-    const focus=el('div','','lampButtons')
-    const onSingle=el('button','查单颗'),onPair=el('button','对照交界')
-    onSingle.dataset.lampAction='single';onPair.dataset.lampAction='pair'
-    focus.append(onSingle,onPair)
-    const clear=el('button','清除范围'), unlock=el('button','重新对齐')
-    clear.dataset.lampAction='clear';unlock.dataset.lampAction='reset'
-    const actions=el('div','','lampButtons');actions.append(clear,unlock)
-    step2.append(el('b','2　标出要核对的范围'),ranges,focus,helper,actions)
-    const memory=el('section','','lampControl')
-    const keep=el('button','在本机记下对照位置')
-    keep.dataset.lampAction='keep'
+    const [first,second]=step1.querySelectorAll('select'),[unit,lo,hi]=step2.querySelectorAll('select')
+    const [start,align]=step1.querySelectorAll('button'),[onSingle,onPair,clear,unlock]=step2.querySelectorAll('button')
+    const note=step1.querySelector('.lampNote'),helper=step2.querySelector('.lampNote')
     const info=el('section','','lampInfo')
     info.setAttribute('aria-live','polite')
     const caption=el('div','','lampLegend')
@@ -117,7 +123,8 @@
     const localEntry=()=>cart.lampNote44?.[v]?.layout===board.layout?cart.lampNote44[v]:null
     function savedView(){
       const rec=localEntry()
-      memory.replaceChildren()
+      if(!ui)memory.replaceChildren()
+      let summary='',recall=null
       memory.hidden=!rec&&!mode
       if(memory.hidden)return
       if(rec){
@@ -125,12 +132,8 @@
         const base=pose(rec.left,rec.right)
         if(base&&list.length){
           const prefix=rec.simulated?'模拟记录':rec.practice?'图纸预习':'按用户选择的方向'
-          memory.append(el('b','上次对照 · '+v+' · 仅本机'),
-                        el('p',prefix+' · '+list.map(i=>lamps[base.at(i>>3,i%8)].ref).join(' ↔ ')),
-                        el('small','已记录查图位置，没有确认焊接或电路状态。'))
-          const resume=el('button','回看上次位置')
-          resume.dataset.lampAction='recall'
-          resume.onclick=()=>{
+          summary=prefix+' · '+list.map(i=>lamps[base.at(i>>3,i%8)].ref).join(' ↔ ')
+          recall=()=>{
             transform=base
             first.value=String(rec.left);second.value=String(rec.right)
             mode='review'
@@ -140,12 +143,24 @@
             note.textContent='正在回看上次位置，未对照当前实物。换照片时请重新对齐。'
             render()
           }
-          if(mode!=='review')memory.append(resume)
+          if(!ui){
+            memory.append(el('b','上次对照 · '+v+' · 仅本机'),el('p',summary),el('small','已记录查图位置，没有确认焊接或电路状态。'))
+            const resume=el('button','回看上次位置')
+            resume.dataset.lampAction='recall'
+            resume.onclick=recall
+            if(mode!=='review')memory.append(resume)
+          }
         }
       }
-      if(mode&&mode!=='review')memory.append(keep)
+      if(ui)ui.memory(memory,v,summary,mode==='review'?null:recall,mode&&mode!=='review'?save:null)
+      else if(mode&&mode!=='review'){
+        const keep=el('button','在本机记下对照位置')
+        keep.dataset.lampAction='keep'
+        keep.onclick=save
+        memory.append(keep)
+      }
     }
-    keep.onclick=()=>{
+    function save(){
       if(!current()||!mode||mode==='review'||chosen<0)return
       const records=cart.lampNote44??={}
       if(localEntry()&&!confirm('用当前对照位置替换本版本上次的查图记录？焊接进度不变。'))return

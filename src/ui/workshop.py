@@ -1836,6 +1836,10 @@ def _desktop_page107():
         if __import__('os').environ.get('FL64','1')!='0':
             import base64, gzip
             script64=(here/'flow66.js').read_text('utf8')+'\n'+(here/'studio64.js').read_text('utf8')
+            # Keep the classic component library once, outside the two views.
+            # Its custom elements are needed only by a classic or failed mount.
+            classic=gzip.compress((here/'components64.js').read_bytes(),compresslevel=5,mtime=0)
+            script64=script64.replace('__CLASSIC110__',base64.b64encode(classic).decode('ascii'))
             for key,file in [('HOME64','home64.html'),('GUIDE64','guide64.html')]:
                 template=(here/file).read_text('utf8')
                 version=(here.parent.parent/'VERSION').read_text('ascii').strip()
@@ -1849,7 +1853,7 @@ def _desktop_page107():
                 addons=addons.replace((here/'model67.js').read_text('utf8').split('// VIEW67')[0],'')
                 template=template.replace('host.loaded(window,',addons+'\nhost.loaded(window,')
                 template=template.replace('/*WA_THEME*/',(here/'components64.css').read_text('utf8'))
-                template=template.replace('/*WA_JS*/',(here/'components64.js').read_text('utf8'))
+                template=template.replace('/*WA_JS*/','/*CLASSIC110*/')
                 # WebView2 rejects large NavigateToString payloads before the bridge
                 # even starts. Pack only trusted application assets, independently
                 # of the project size. No local HTTP server or writable HTML cache.

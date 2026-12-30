@@ -135,7 +135,9 @@ function flashCoach(host,fw,btn){
  const bins=fw.entries.filter(x=>/\.bin$/i.test(x.name))
  const chips=(fw.boards||[]).filter(b=>b.chips.length===1&&b.candidates.length)
  const issue=bins.length&&(!chips.length||!fields.length||rows.length!==bins.length||new Set(rows.map(r=>r.split(' → ')[0])).size!==bins.length||rows.some(r=>r.includes('暂停')||!r.includes(' → '))||fw.boards.some(b=>b.status.includes('冲突')))
- const problems=el('details',''),diag=el('div','','fcPane'),log=el('textarea',''),result=el('div','','fcResult'),ai=el('div','','fcResult'),img=el('div','')
+ const log110=el('div','');log110.style.display='contents'
+ globalThis.commands110?.flashLog(log110)
+ const problems=el('details',''),diag=el('div','','fcPane'),log=log110.querySelector('textarea')||el('textarea',''),result=el('div','','fcResult'),ai=el('div','','fcResult'),img=el('div','')
  result.setAttribute('role','status')
  problems.append(el('summary','遇到报错？粘贴日志或选取截图'),diag);node.append(problems)
  let pic='',kind='',seq=0
@@ -164,16 +166,21 @@ function flashCoach(host,fw,btn){
   if(!pic&&!kind){ai.textContent='请先点本地分析，或选择报错截图。';return}
   if(!confirm('发送给 Go 的内容包括当前阶段、芯片系列、候选与截图数量、错误分类 '+(kind||'未知')+'。不发送日志原文和本机端口。'+(pic?'同时发送预览中的整张截图，请确认已遮挡私人信息。':'')+'继续吗？'))return
   const turn=++seq
-  send.disabled=true;ai.textContent='正在复核…'
+  liveButton110(send).disabled=true;ai.textContent='正在复核…'
   try{
    const reply=await api.flash_review(project.id,secret,kind||'unknown',s.i,pic||null)
    if(turn===seq){ai.textContent=reply;pic='';img.replaceChildren()}
-  }catch{ai.textContent='请求未完成，保留本地结果。'}finally{send.disabled=false}
+  }catch{ai.textContent='请求未完成，保留本地结果。'}finally{liveButton110(send).disabled=false}
  })
  const bar=el('div','','fcBar');bar.append(inspect,pick,send)
- diag.append(el('small','先在本地检查。Go 复核需单独确认。关闭本页后不会把日志或照片写入进度文件。'),log,img,bar,result,decision,ai)
+ diag.append(el('small','先在本地检查。Go 复核需单独确认。关闭本页后不会把日志或照片写入进度文件。'),globalThis.commands110?log110:log,img,bar,result,decision,ai)
  const text=(v,alert=false)=>pane.append(el('p',v,alert?'fcAlert':''))
- const check=(k,v)=>{const a=el('label','','fcLine'),c=el('input','');c.type='checkbox';c.checked=!!s.check[k];c.onchange=()=>{s.check[k]=c.checked;refresh()};a.append(c,document.createTextNode(v));pane.append(a)}
+ const check=(k,v)=>{
+   const a=el('label','','fcLine'),change=value=>{s.check[k]=value;refresh()}
+   if(globalThis.commands110)commands110.flashCheck(a,v,!!s.check[k],change)
+   else{const c=el('input','');c.type='checkbox';c.checked=!!s.check[k];c.onchange=()=>change(c.checked);a.append(c,document.createTextNode(v))}
+   pane.append(a)
+ }
  const scan=async reset=>{
   const r=await api.flash_ports(project.id,reset)
   if(project!==data||!node.isConnected)return
@@ -189,8 +196,12 @@ function flashCoach(host,fw,btn){
   summary.textContent=mismatch?'实物芯片与程序目标不一致，只进行连接练习，不要写入。':issue?'资料不完整或存在冲突，暂停写入。核对实物版号、固件及截图。':!correct?'先逐项核对下载工具中的地址。':!ready?'尚有未核对项，可随时预习下一步。':'已记录人工核对。仍需在厂商工具中自行操作，本软件无法确认真实设备。'
  }
  function draw(){
-  pane.replaceChildren();tabs.replaceChildren()
-  ;['文件','连接','参数','结果'].forEach((v,i)=>tabs.append(btn((i+1)+' '+v,()=>{s.i=i;draw()},s.i===i?'current':'')))
+  pane.replaceChildren()
+  if(globalThis.commands110)commands110.flashTabs(tabs,s.i,i=>{s.i=i;draw()})
+  else{
+    tabs.replaceChildren()
+    ;['文件','连接','参数','结果'].forEach((v,i)=>tabs.append(btn((i+1)+' '+v,()=>{s.i=i;draw()},s.i===i?'current':'')))
+  }
   if(s.i===0){
    text('先看实物丝印和 PCB 版号，再对照可用的固件。')
    ;[...(fw.components||[]),...(fw.warnings||[])].forEach(v=>text(v))
@@ -201,12 +212,17 @@ function flashCoach(host,fw,btn){
    }
    fw.tools.forEach(t=>text(t.tool+' · '+t.env+' · '+t.url))
    if(fw.entries.some(x=>x.chip)){
-    const label=el('label','实物丝印 · ','fcLine'),select=el('select','')
+    const label=el('label','实物丝印 · ','fcLine'),change=target=>{s.target=target;s.check={};draw()}
+    if(globalThis.commands110)commands110.flashChip(label,s.target||'',change)
+    else{
+    const select=el('select','')
     for(const name of ['','ESP32-C3','ESP32-S3','ESP32','RP2040','其他']){
      const option=el('option',name||'尚未确认');option.value=name;select.append(option)
     }
-    select.value=s.target||'';select.onchange=()=>{s.target=select.value;s.check={};draw()}
-    label.append(select);pane.append(label)
+    select.value=s.target||'';select.onchange=()=>change(select.value)
+    label.append(select)
+    }
+    pane.append(label)
    }
    check('board','已核对实物、PCB 版本与整套程序，工具已准备好')
   }else if(s.i===1){
@@ -232,10 +248,12 @@ function flashCoach(host,fw,btn){
     for(const r of t.files){
      const i=n++,addr=r.match(/→ (0x[\da-f]+)/i)?.[1]
      if(!addr||r.includes('暂停')){text(r,true);continue}
-     const line=el('label','','fcLine'),input=el('input',''),msg=el('strong','')
+     const line=el('label','','fcLine')
+     globalThis.commands110?.flashAddress(line,r,s.values[i]||'')
+     const input=line.querySelector('input')||el('input',''),msg=line.querySelector('strong')||el('strong','')
      input.type='text';input.maxLength=10;input.placeholder='输入 0x 地址';input.value=s.values[i]||''
      input.oninput=()=>{const v=s.values[i]=input.value.trim();msg.textContent=!v?'待核对':/^0x[0-9a-f]+$/i.test(v)&&Number(v)===Number(addr)?'与图一致':'不一致，暂停';refresh()}
-     input.oninput();line.append(el('span',r),input,msg);pane.append(line)
+     input.oninput();if(!globalThis.commands110)line.append(el('span',r),input,msg);pane.append(line)
     }
    }
    check('config','已放大原图逐项复核文件、接口、速率和所有参数')

@@ -85,54 +85,62 @@ function sheet61(host,ev,rows,cart,extras,card,intent){
       if(intent.rows.length)add.push('作者表 · 不叠加',...intent.rows.map(r=>r.key+' · '+r.name+' × '+r.qty+' · '+r.notes.join(' / ')+' · 候选编号 '+r.codes.join('、')))
       plan.text+=[ '',...add].join('\n')
     }
-    const assembly=el('details',''),copy=el('button','复制整表和装配核对单')
-    assembly.append(el('summary','按板面核对焊接位置 · 含留空与待核'))
-    for(const line of plan.stages)assembly.append(el('p',line))
-    assembly.append(el('small','计入仅表示预估用量。先核对型号、极性和引脚，再检查连接器及外壳空间。'))
-    copy.type='button'
-    copy.onclick=async()=>{
-      try{await navigator.clipboard.writeText(plan.text);copy.textContent='已复制本次配置'}
-      catch{
-        if(sheet.querySelector('textarea'))return
-        const txt=el('textarea','');txt.value=plan.text;txt.readOnly=true
-        sheet.append(txt);txt.select();copy.textContent='请在下方按 Ctrl+C'
-      }
-    }
-    sheet.append(el('strong','单板用量 · 按原表分组'),el('p',plan.sum,'count60'),
-      el('small','计入表示按 BOM 试算，未核实型号、库存或起购量。未入表和冲突项单列，表外件另查。'))
-    const list=el('div','','list61')
-    function draw(filter){
-      list.replaceChildren()
-      for(const g of groups){
-        if(filter&&!g.items.some(v=>v.status===filter)&&!(filter==='待核'&&!g.items.length))continue
-        const d=el('details',''),n=g.items.filter(v=>v.status==='待核').length
-        d.append(el('summary',(g.group?'#'+g.group+' · ':'')+g.label+'　'+(g.qty??'?')+' → '+g.count+' 件'+(n?'　待核 '+n:'')+(!g.items.length?' · 位号缺失或重复':'')))
-        d.append(el('small',g.status||'核对原始表格'))
-        for(const v of g.items){
-          const s=v.ref+' · '+v.side+' · '+v.status+(v.reason?' · '+v.reason:'')
-          const a=el(card.locate59?'button':'p',s)
-          if(card.locate59){a.type='button';a.onclick=()=>{card.locate59(v.ref);card.querySelector('.mount59 svg')?.scrollIntoView({block:'center'})}}
-          d.append(a)
+    const warnings=Object.entries(ev.duplicates62||{}).map(([r,n])=>r+' 重号 · '+n+' 个位置未计入合计，需逐个找作者确认。')
+    for(const warn of warnings)plan.text+='\n'+warn
+    if(globalThis.supply110){
+      host.append(sheet)
+      supply110.sheet(sheet,{groups,plan,warnings,card})
+    }else{
+      const assembly=el('details',''),copy=el('button','复制整表和装配核对单')
+      assembly.append(el('summary','按板面核对焊接位置 · 含留空与待核'))
+      for(const line of plan.stages)assembly.append(el('p',line))
+      assembly.append(el('small','计入仅表示预估用量。先核对型号、极性和引脚，再检查连接器及外壳空间。'))
+      copy.type='button'
+      copy.onclick=async()=>{
+        try{await navigator.clipboard.writeText(plan.text);copy.textContent='已复制本次配置'}
+        catch{
+          if(sheet.querySelector('textarea'))return
+          const txt=el('textarea','');txt.value=plan.text;txt.readOnly=true
+          sheet.append(txt);txt.select();copy.textContent='请在下方按 Ctrl+C'
         }
-        list.append(d)
       }
-      if(!list.childElementCount)list.append(el('p','这类位置暂无记录。'))
+      sheet.append(el('strong','单板用量 · 按原表分组'),el('p',plan.sum,'count60'),
+        el('small','计入表示按 BOM 试算，未核实型号、库存或起购量。未入表和冲突项单列，表外件另查。'))
+      const list=el('div','','list61')
+      function draw(filter){
+        list.replaceChildren()
+        for(const g of groups){
+          if(filter&&!g.items.some(v=>v.status===filter)&&!(filter==='待核'&&!g.items.length))continue
+          const d=el('details',''),n=g.items.filter(v=>v.status==='待核').length
+          d.append(el('summary',(g.group?'#'+g.group+' · ':'')+g.label+'　'+(g.qty??'?')+' → '+g.count+' 件'+(n?'　待核 '+n:'')+(!g.items.length?' · 位号缺失或重复':'')))
+          d.append(el('small',g.status||'核对原始表格'))
+          for(const v of g.items){
+            const s=v.ref+' · '+v.side+' · '+v.status+(v.reason?' · '+v.reason:'')
+            const a=el(card.locate59?'button':'p',s)
+            if(card.locate59){a.type='button';a.onclick=()=>{card.locate59(v.ref);card.querySelector('.mount59 svg')?.scrollIntoView({block:'center'})}}
+            d.append(a)
+          }
+          list.append(d)
+        }
+        if(!list.childElementCount)list.append(el('p','这类位置暂无记录。'))
+      }
+      const filters=el('div','','actions59')
+      for(const label of ['全部','计入','留空','待核']){
+        const btn=el('button',label);btn.type='button'
+        btn.onclick=()=>{for(const b of filters.children)b.setAttribute('aria-pressed',String(b===btn));draw(label==='全部'?'':label)}
+        filters.append(btn)
+      }
+      for(const warn of warnings)sheet.append(el('p',warn,'gap46'))
+      sheet.append(copy,assembly,filters,list);host.append(sheet);filters.firstChild.click()
     }
-    const filters=el('div','','actions59')
-    for(const label of ['全部','计入','留空','待核']){
-      const btn=el('button',label);btn.type='button'
-      btn.onclick=()=>{for(const b of filters.children)b.setAttribute('aria-pressed',String(b===btn));draw(label==='全部'?'':label)}
-      filters.append(btn)
-    }
-    for(const [r,n] of Object.entries(ev.duplicates62||{})){
-      const warn=r+' 重号 · '+n+' 个位置未计入合计，需逐个找作者确认。'
-      sheet.append(el('p',warn,'gap46'))
-      plan.text+='\n'+warn
-    }
-    sheet.append(copy,assembly,filters,list);host.append(sheet);filters.firstChild.click()
   }
   if(extras?.length){
     const area=el('section','')
+    if(globalThis.supply110){
+      host.append(area)
+      supply110.extras(area,extras)
+      return
+    }
     area.append(el('strong','作者提到的实物 · 单独核对'),el('small','可能已经随板或套件提供。展开原句，确认是否另购和所需数量，不重复计入。'))
     for(const x of extras){
       const d=el('details','')

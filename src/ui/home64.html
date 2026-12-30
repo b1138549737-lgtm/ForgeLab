@@ -61,7 +61,7 @@ const done=p=>p.done.filter(Boolean).length
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2650)}
 function nav(to){page=to;filter='';draw();window.scrollTo(0,0)}
 function dashboard108(){
- return {page,projects,location103,paths,filter,art,still66,nav,toggleRail,theme,searchBox,start,guide,example,eda,analyze,
+ return {page,projects,location103,paths,filter,still66,nav,toggleRail,theme,searchBox,start,guide,example,eda,analyze,
    filterBy:q=>{filter=q;cards()},closeD,storage103,diagnostics107,toast,host}
 }
 function draw(){

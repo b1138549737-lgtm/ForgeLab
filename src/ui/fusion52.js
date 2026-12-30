@@ -1,5 +1,6 @@
 window.map52=function(root,project,ctx={}){
- const node=(tag,s='',cls='')=>{const n=(globalThis.control108?.(tag)||document.createElement(tag));n.textContent=s;n.className=cls;return n}
+ if(window.maps110)return maps110.map(root,project,ctx,paint)
+ const node=(tag,s='',cls='')=>{const n=document.createElement(tag);n.textContent=s;n.className=cls;return n}
  const btn=(s,f)=>{const n=node('button',s);n.type='button';n.onclick=f;return n}
  const select=(values,fn)=>{const n=node('select');for(const [v,t] of values)n.add(new Option(t,v));n.onchange=()=>fn(n.value);return n}
  const boards=project.boards
@@ -14,8 +15,12 @@ window.map52=function(root,project,ctx={}){
  main.append(panel,side)
  let locations=[]
  function draw(){
+   locations=paint(canvas,board,back,topic,ref)
+   flip.textContent=back?'回到顶面':'翻到背面'
+ }
+ function paint(canvas,board,back,topic,ref){
    const b=board,all=Object.entries(b.parts),pts=all.map(x=>x[1].xy).concat(b.edges.flat())
-   if(!pts.length)return
+   if(!pts.length)return []
    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),x1=Math.max(...xs),y1=Math.max(...ys)
    const W=660,H=940,scale=Math.min((W-120)/(x1-x0||1),(H-112)/(y1-y0||1))
    const point=(x,y)=>[W/2+(back?-1:1)*(x-(x0+x1)/2)*scale,H/2-(y-(y0+y1)/2)*scale]
@@ -32,7 +37,7 @@ window.map52=function(root,project,ctx={}){
      g.lineWidth=active?3.5:1.3
      g.beginPath();g.moveTo(...point(x,y));g.lineTo(...point(u,v));g.stroke()
    }
-   g.globalAlpha=1;locations=[]
+   g.globalAlpha=1;const locations=[]
    const labels=[]
    for(const [r,d] of all){
      const [x,y]=point(...d.xy),on=r===ref||topic?.refs.includes(r)
@@ -51,7 +56,7 @@ window.map52=function(root,project,ctx={}){
    }
    g.fillStyle='#bbd6e3';g.font='20px sans-serif';g.textAlign='left'
    g.fillText((back?'背面 · 水平翻转':'顶面 · 原视角')+'    '+board.pcb,20,30)
-   flip.textContent=back?'回到顶面':'翻到背面'
+   return locations
  }
  canvas.onclick=e=>{
    const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height
@@ -115,59 +120,87 @@ window.map52=function(root,project,ctx={}){
 
 window.mount52=function(host){
  if(![1,3,4,5,6].includes(pos))return
- const id=liveId,owner=cart,section=document.createElement('section'),btn=(window.control108?.('button')||document.createElement('button')),note=document.createElement('small'),root=document.createElement('div')
- section.append(btn,note,root);host.prepend(section)
- const draw=()=>{
+ const id=liveId,owner=cart,section=document.createElement('section'),views=window.maps110
+ let note='',reading=false,reviewing=false,ask,root,ready=false
+ function render(){
+   const label=ready?'重新选择 .epro2':'导入专业版 .epro2 定位器件'
+   if(views){
+     views.workspace(section,{label,note,reading,reviewing,read,ask})
+     root=section.children[2]
+     return
+   }
+   if(!root){
+     root=document.createElement('div')
+     section.append(document.createElement('button'),document.createElement('small'),root)
+   }
+   const [btn,status]=section.children
+   btn.textContent=label;btn.disabled=reading;btn.onclick=read;status.textContent=note
+   const old=section.querySelector('.again52')
+   if(!ask){old?.remove();return}
+   const action=old||document.createElement('button')
+   action.className='again52';action.textContent='预览本版联合复核 · DeepSeek 官方'
+   action.onclick=ask;action.disabled=reviewing;if(!old)section.append(action)
+ }
+ function detachPhoto(){
+   const pane=root.querySelector('.photo53')
+   if(pane){views?.clear(pane);pane.remove()}
+ }
+ function draw(){
    const pack=owner.fusion52
-   if(!pack||pack.url!==data.url){btn.textContent='导入专业版 .epro2 定位器件';return}
-   btn.textContent='重新选择 .epro2'
+   ask=null;ready=!!pack&&pack.url===data.url
+   render()
+   if(!ready)return
    const ctx={board:pack.selected,screen:pack.screen,prefer:pos===4?'FPC1':pos===5?'SW6':'USB1'}
-   ctx.save=()=>{pack.selected=ctx.board;pack.screen=ctx.screen;spaceChanged();if(window.attach53){root.querySelector('.photo53')?.remove();window.attach53(root,pack,ctx)}}
-   section.querySelectorAll('.again52').forEach(x=>x.remove())
-   window.map52(root,pack,ctx);window.attach53?.(root,pack,ctx)
+   const attach=()=>window.attach53?.(root,pack,ctx)
+   ctx.save=()=>{pack.selected=ctx.board;pack.screen=ctx.screen;spaceChanged();detachPhoto();attach()}
+   const redraw=()=>{detachPhoto();window.map52(root,pack,ctx);attach()}
+   redraw()
    const story=cart.story49
    const series=story?.series51?.tag===story?.tag?story?.series51?.cards:[]
    if(!series?.length||!pack.boards.some(b=>b.passBoard))return
-   const ask=(window.control108?.('button')||document.createElement('button'))
-   ask.textContent='预览本版联合复核 · DeepSeek 官方'
    const valid=()=>owner===cart&&id===liveId&&section.isConnected&&owner.fusion52===pack
-   ask.onclick=async()=>{
+   ask=async()=>{
      const index=pack.selected||0,b=pack.boards[index]
      const run=preview=>api.review52(id,b,series,preview)
-     ask.disabled=true
+     reviewing=true;render()
      try{
        const r=await run('')
        if(!valid()||index!==(pack.selected||0))return
-       if(!r.preview){note.textContent=r.error;return}
-       const d=document.createElement('dialog'),text=(window.control108?.('textarea')||document.createElement('textarea'))
-       d.className='preview51';text.style.cssText='width:100%;height:46vh'
-       text.readOnly=true;text.value=r.preview
-       const cancel=(window.control108?.('button')||document.createElement('button')),ok=(window.control108?.('button')||document.createElement('button'))
-       cancel.textContent='取消';ok.textContent='确认发送'
-       cancel.onclick=()=>d.close();ok.onclick=()=>d.close('yes')
-       d.append('按量计费，仅发送以下工程摘要、视频观察和原作说明。',text,cancel,ok)
+       if(!r.preview){note=r.error;return}
+       const d=document.createElement('dialog')
+       d.className='preview51'
+       if(views)views.preview(d,r.preview)
+       else{
+         const text=document.createElement('textarea'),cancel=document.createElement('button'),ok=document.createElement('button')
+         text.style.cssText='width:100%;height:46vh';text.readOnly=true;text.value=r.preview
+         cancel.textContent='取消';ok.textContent='确认发送'
+         cancel.onclick=()=>d.close();ok.onclick=()=>d.close('yes')
+         d.append('按量计费，仅发送以下工程摘要、视频观察和原作说明。',text,cancel,ok)
+       }
        document.body.append(d)
        const yes=await new Promise(done=>{d.onclose=()=>done(d.returnValue==='yes');d.showModal()})
-       d.remove()
+       views?.clear(d);d.remove()
        if(!yes||!valid()||index!==(pack.selected||0))return
-       note.textContent='正在核对所选版本…'
+       note='正在核对所选版本…';render()
        const result=await run(r.preview)
        if(!valid())return
-       if(!result.review||!Object.keys(result.review).length){note.textContent=result.error||'无可靠结果。';return}
+       if(!result.review||!Object.keys(result.review).length){note=result.error||'无可靠结果。';return}
        b.ai=result.review;b.tokens=result.tokens;spaceChanged()
-       note.textContent=b.pcb+' 已复核。';window.map52(root,pack,ctx);window.attach53?.(root,pack,ctx)
-     }finally{ask.disabled=false}
+       note=b.pcb+' 已复核。';redraw()
+     }catch{if(valid())note='请求失败，未取得联合复核结果。'}
+     finally{reviewing=false;if(section.isConnected)render()}
    }
-   ask.className='again52';section.append(ask)
+   render()
  }
- btn.onclick=async()=>{
-   btn.disabled=true;note.textContent='本地读取，工程不会自动外发…'
+ async function read(){
+   reading=true;note='本地读取，工程不会自动外发…';render()
    try{
      const res=await api.import52(id)
      if(id!==liveId||cart!==owner||!section.isConnected||res.cancel)return
-     if(res.error){note.textContent=res.error;return}
+     if(res.error){note=res.error;return}
      cart.fusion52=res;spaceChanged();draw()
-   }finally{btn.disabled=false;if(note.textContent.startsWith('本地'))note.textContent=''}
+   }catch{note='未能读取本地工程。'}
+   finally{reading=false;if(note.startsWith('本地'))note='';if(section.isConnected)render()}
  }
- draw()
+ host.prepend(section);draw()
 }

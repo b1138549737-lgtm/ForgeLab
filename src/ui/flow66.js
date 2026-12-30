@@ -3,10 +3,13 @@
  let operation=0,started=0,rows=[],cycle,hide,mini=false,current='',totals={}
  const panel=document.createElement('section')
  panel.id='pulse66';panel.hidden=true;panel.setAttribute('aria-label','实际处理进度')
- const head=el('div','','pulse-head'),dot=el('i',''),label=el('strong',''),elapsed=el('time',''),fold=el('button','收起')
- const stream=el('div','','pulse-stream'),result=el('p','')
- stream.setAttribute('role','status')
- head.append(dot,label,elapsed,fold);panel.append(head,stream,result)
+ if(globalThis.commands110)commands110.progress(panel)
+ else{
+   const head=el('div','','pulse-head'),stream=el('div','','pulse-stream')
+   stream.setAttribute('role','status')
+   head.append(el('i',''),el('strong',''),el('time',''),el('button','收起'));panel.append(head,stream,el('p',''))
+ }
+ const [head,stream,result]=panel.children,[dot,label,elapsed,fold]=head.children
  document.body.append(panel)
  fold.onclick=()=>{if(panel.dataset.state!=='running'){panel.hidden=true;return}
    mini=!mini;panel.classList.toggle('mini',mini);fold.textContent=mini?'展开':'收起'}

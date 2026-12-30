@@ -7,16 +7,76 @@ function componentGuide(root,board,onLocate){
  window.pywebview.api.part_pictures(board.lines.map(l=>l.code))
   .then(data=>Object.assign(partSources,data)).catch(()=>{}).finally(render)
 }
+function partsData110(board,onLocate){
+ const art=(l)=>{const a=Object.hasOwn(partSources,l.code)&&partSources[l.code];return a&&a.model===l.model&&a.pkg===l.pkg?a:null}
+ const groups=['全部','芯片','连接与按键','阻容','灯与二极管']
+ const target=l=>l.refs.find(ref=>board.points.some(p=>p.ref===ref&&p.pads.length))
+ const all=board.lines,known=all.filter(l=>art(l)&&target(l))
+ const shuffle=xs=>{let a=xs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+ const type=l=>art(l)?.title||l.model||l.code
+ const family=l=>{
+  const ref=l.refs[0]
+  if(/^LED/.test(ref))return '指示灯'
+  if(/^SW/.test(ref))return '按键'
+  if(/TYPE-?C|USB/i.test(l.model+' '+l.pkg))return 'USB接口'
+  return {H:'排针',C:'电容',R:'电阻',U:'芯片',D:'二极管'}[ref[0]]||'不确定'
+ }
+ const checklist={
+ '排针':['核对针数、间距与安装面，先试插','所有排针都能按相同方向安装','针脚数对了就不用检查板面'],
+ 'USB接口':['核对开口朝向与固定脚位置','外形相同就一定能互换','只固定外壳就算检查完成'],
+ '芯片':['核对完整型号、一脚标记和底部焊盘','只要外壳尺寸相同就可以互换','只检查芯片顶面就能确认底部连接'],
+ '电阻':['核对阻值、封装和选装要求','外观相同的电阻可任意互换','所有空焊盘都要补上'],
+ '电容':['核对料袋上的容量、耐压和封装','按陶瓷体深浅判断容量','大小一样就当作一样的容量'],
+ '指示灯':['按器件资料核对极性和板上标识','按模型颜色决定方向','两端器件都不分极性'],
+ '二极管':['核对阴极标记和原理图符号','任意方向都能安装','只按渲染图颜色判断阴极'],
+ '按键':['核对按压方向、脚位和高度','只要按得动就一定匹配','只核对外壳颜色']
+ }
+ function choices(line){
+   const kind=family(line)
+   const others=known.filter(x=>type(x)!==type(line)&&(!['电容','电阻'].includes(kind)||family(x)!==kind))
+   const picked=[line,...shuffle(others).slice(0,2)]
+   return shuffle(picked)
+ }
+ const route=known.slice().sort((x,y)=>{
+  const order=['C5252714','C2937625','C2840012','C5299908','C60474','C17168']
+  return (order.indexOf(x.code)+1||99)-(order.indexOf(y.code)+1||99)
+ })
+ const search=(category,value)=>board.lines.filter(l=>{
+   const a=art(l)
+   return (category==='全部'||a?.group===category)&&[l.code,l.spec,l.model,l.pkg,...l.refs,a?.title,a?.alias].join(' ').toLowerCase().includes(value.trim().toLowerCase())
+  }).sort((a,b)=>(art(a)?.rank??100)-(art(b)?.rank??100))
+ function match(s,types=[]){
+   const labels=s.toUpperCase().split(/[^A-Z0-9_.+-]+/).filter(Boolean)
+   const exact=all.filter(l=>[l.code,l.model].some(k=>k&&labels.includes(k.toUpperCase())))
+   const options=exact.length?exact:all.filter(l=>family(l)!=='不确定'&&types.includes(family(l)))
+   const message=exact.length?'编号或型号命中，请核对料袋和封装。':options.length?'仅为外形候选，不能确定型号。请对照原标签。':'无法唯一辨认。请拍清料袋完整编号，或手动输入。'
+   return {message,options}
+ }
+ async function prepare(f,current){
+    if(!['image/jpeg','image/png'].includes(f.type)||f.size>8388608)throw Error()
+    const bitmap=await createImageBitmap(f)
+    if(!current()){bitmap.close();return}
+    if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error()}
+    const canvas=document.createElement('canvas'),ratio=Math.min(1,1200/Math.max(bitmap.width,bitmap.height))
+    canvas.width=bitmap.width*ratio;canvas.height=bitmap.height*ratio
+    const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close()
+    const source=canvas.toDataURL('image/jpeg',.84)
+    if(Math.min(canvas.width,canvas.height)<64||source.length>1500000)throw Error()
+    return source
+ }
+ const answers=l=>checklist[family(l)]||['核对原理图和器件手册','只看颜色','只看大小']
+ return {board,onLocate,art,groups,known,shuffle,type,target,answers,choices,route,search,match,prepare}
+}
 function renderParts(root,board,onLocate){
+ const model=partsData110(board,onLocate),{art,groups}=model
+ if(globalThis.supply110)return supply110.parts(root,model)
  const host=el('div','','partsGuide'),grid=el('div','','partGrid'),filters=el('div','','partFilters')
  const input=el('input','');input.type='search';input.placeholder='输入位号、名称、型号或编号，如 U2、排针、100nF'
  const btn=(text,cb)=>{const b=el('button',text);b.type='button';b.onclick=cb;return b}
  const imageOf=(src,title)=>{const img=el('img','');img.src=src;img.alt=title;img.loading='lazy';return img}
- const art=(l)=>{const a=Object.hasOwn(partSources,l.code)&&partSources[l.code];return a&&a.model===l.model&&a.pkg===l.pkg?a:null}
  const help=el('div','先看形状，再对料袋编号。图按各自尺寸放大，不按比例，颜色和表面字符以实物为准。','partNote')
  host.append(help,input,filters,grid);root.append(host)
  let category='全部'
- const groups=['全部','芯片','连接与按键','阻容','灯与二极管']
  function open(l,a){
   const dlg=el('dialog','','partDialog'),left=el('section',''),right=el('section','')
   const top=el('div','','partHead');top.append(el('strong',l.refs.join(' · ')+'　'+a.title),btn('关闭 ×',()=>dlg.close()))
@@ -59,10 +119,7 @@ function renderParts(root,board,onLocate){
  }
  function draw(){
   grid.replaceChildren();filters.replaceChildren()
-  const lines=board.lines.filter(l=>{
-   const a=art(l)
-   return (category==='全部'||a?.group===category)&&[l.code,l.spec,l.model,l.pkg,...l.refs,a?.title,a?.alias].join(' ').toLowerCase().includes(input.value.trim().toLowerCase())
-  }).sort((a,b)=>(art(a)?.rank??100)-(art(b)?.rank??100))
+  const lines=model.search(category,input.value)
   for(const g of groups){
    const b=btn(g,()=>{category=g;draw()});b.setAttribute('aria-pressed',String(g===category));filters.append(b)
   }
@@ -78,11 +135,11 @@ function renderParts(root,board,onLocate){
   }
   if(!lines.length)grid.append(el('p','没有匹配的物料。试试清空搜索，切换到全部。'))
  }
- const train=labGuide(host,board,art,open,onLocate)
+ const train=labGuide(host,model,open)
  input.oninput=draw;draw()
 }
-function labGuide(host,board,art,open,onLocate){
- const e=el,all=board.lines,known=all.filter(l=>art(l)&&board.points.some(p=>l.refs.includes(p.ref)&&p.pads.length))
+function labGuide(host,model,open){
+ const e=el,{board,art,onLocate,known,shuffle,type,route}=model
  const b=(s,fn,cls='')=>{let x=e('button',s,cls);x.type='button';x.onclick=fn;return x}
  const menu=e('div','','partFilters')
  host.prepend(menu)
@@ -94,30 +151,7 @@ function labGuide(host,board,art,open,onLocate){
   dlg.append(top,box);document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal()
   return {dlg,box}
  }
- const shuffle=xs=>{let a=xs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
- const type=l=>art(l)?.title||l.model||l.code
  const img=(src,alt)=>{const im=e('img','');im.src=src;im.alt=alt;return im}
- const family=l=>{
-  const ref=l.refs[0]
-  if(/^LED/.test(ref))return '指示灯'
-  if(/^SW/.test(ref))return '按键'
-  if(/TYPE-?C|USB/i.test(l.model+' '+l.pkg))return 'USB接口'
-  return {H:'排针',C:'电容',R:'电阻',U:'芯片',D:'二极管'}[ref[0]]||'不确定'
- }
- const checklist={
- '排针':['核对针数、间距与安装面，先试插','所有排针都能按相同方向安装','针脚数对了就不用检查板面'],
- 'USB接口':['核对开口朝向与固定脚位置','外形相同就一定能互换','只固定外壳就算检查完成'],
- '芯片':['核对完整型号、一脚标记和底部焊盘','只要外壳尺寸相同就可以互换','只检查芯片顶面就能确认底部连接'],
- '电阻':['核对阻值、封装和选装要求','外观相同的电阻可任意互换','所有空焊盘都要补上'],
- '电容':['核对料袋上的容量、耐压和封装','按陶瓷体深浅判断容量','大小一样就当作一样的容量'],
- '指示灯':['按器件资料核对极性和板上标识','按模型颜色决定方向','两端器件都不分极性'],
- '二极管':['核对阴极标记和原理图符号','任意方向都能安装','只按渲染图颜色判断阴极'],
- '按键':['核对按压方向、脚位和高度','只要按得动就一定匹配','只核对外壳颜色']
- }
- const route=known.slice().sort((x,y)=>{
-  const order=['C5252714','C2937625','C2840012','C5299908','C60474','C17168']
-  return (order.indexOf(x.code)+1||99)-(order.indexOf(y.code)+1||99)
- })
  function train(first){
   const {dlg,box}=dialog('元件练习室')
   const queue=first?[first,...route.filter(l=>l!==first)]:route
@@ -131,14 +165,12 @@ function labGuide(host,board,art,open,onLocate){
   function hint(msg){hints++;helped=true;status.textContent=msg}
   function start(){
    helped=false
-   const line=queue[round],a=art(line),kind=family(line),ref=line.refs[0]
-   const point=board.points.find(p=>p.ref===ref)
+   const line=queue[round],a=art(line),ref=model.target(line)
+   const point=board.points.find(p=>p.ref===ref&&p.pads.length)
    frame(1,'① 这是什么元件？')
    const choices=e('div','','partFilters')
    box.append(img(a.pic,'待识别元件的工程模型'),e('div','练习料袋 · '+line.code+'　'+line.model),choices,b('提示',()=>hint(a.look+' '+a.hint)))
-   const others=known.filter(x=>type(x)!==type(line)&&(!['电容','电阻'].includes(kind)||family(x)!==kind))
-   const picked=[line,...shuffle(others).slice(0,2)]
-   for(const opt of shuffle(picked)){
+   for(const opt of model.choices(line)){
     choices.append(b(type(opt),()=>{
      if(opt!==line){miss('再看看。'+type(opt)+' 的特征是：'+art(opt).look+' 当前元件：'+a.look);return}
      find()
@@ -173,7 +205,7 @@ function labGuide(host,board,art,open,onLocate){
    }
    function install(){
     frame(3,'③ 装 '+ref+' 前要检查什么？')
-    const answers=checklist[kind]||['核对原理图和器件手册','只看颜色','只看大小']
+    const answers=model.answers(line)
     const actions=e('div','','partFilters')
     box.append(img(a.back||a.pic,a.back?'元件背面':'元件外形'),actions)
     for(const s of shuffle(answers))actions.append(b(s,()=>{
@@ -200,10 +232,8 @@ function labGuide(host,board,art,open,onLocate){
   let revision=0,source=''
   function match(s,types=[]){
    result.replaceChildren()
-   const labels=s.toUpperCase().split(/[^A-Z0-9_.+-]+/).filter(Boolean)
-   const exact=all.filter(l=>[l.code,l.model].some(k=>k&&labels.includes(k.toUpperCase())))
-   const options=exact.length?exact:all.filter(l=>family(l)!=='不确定'&&types.includes(family(l)))
-   msg.textContent=exact.length?'编号或型号命中，请核对料袋和封装。':options.length?'仅为外形候选，不能确定型号。请对照原标签。':'无法唯一辨认。请拍清料袋完整编号，或手动输入。'
+   const {options,message}=model.match(s,types)
+   msg.textContent=message
    for(const l of options){
     const card=b(type(l)+' · '+l.code+' · '+l.refs.join(' / '),()=>{dlg.close();if(art(l))open(l,art(l));else onLocate?.(l.refs[0])})
     if(art(l))card.prepend(img(art(l).pic,type(l)))
@@ -220,15 +250,8 @@ function labGuide(host,board,art,open,onLocate){
   async function load(f){
    const id=++revision;preview.replaceChildren();result.replaceChildren();txt.value='';source=''
    try{
-    if(!['image/jpeg','image/png'].includes(f.type)||f.size>8388608)throw Error()
-    const bitmap=await createImageBitmap(f)
-    if(id!==revision||!dlg.open){bitmap.close();return}
-    if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error()}
-    const canvas=document.createElement('canvas'),ratio=Math.min(1,1200/Math.max(bitmap.width,bitmap.height))
-    canvas.width=bitmap.width*ratio;canvas.height=bitmap.height*ratio
-    const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close()
-    source=canvas.toDataURL('image/jpeg',.84)
-    if(Math.min(canvas.width,canvas.height)<64||source.length>1500000)throw Error()
+    source=await model.prepare(f,()=>id===revision&&dlg.open)
+    if(!source||id!==revision||!dlg.open)return
     preview.append(img(source,'将要识别的压缩图'),e('p','仅本机读字。请先裁掉地址、电话和订单信息。云端识别只发送上方图片。'))
     async function read(cloud){
      if(cloud&&!confirm('确认只把预览图发送到 OpenCode Go 的 DeepSeek V4.1 Flash？会使用已保存的凭据并消耗额度。'))return

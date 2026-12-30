@@ -8,6 +8,15 @@
  function mount(body,rail,btn,tools,open,details,connect,board,foot){
    window.guide63.actions={details,connect,open}
    const root=rail.parentNode
+   if(globalThis.commands110){
+     function draw(){
+       root.classList.toggle('folded63',collapsed)
+       commands110.rail(rail,{titles,icons,pos,verified,collapsed,go:goStep,toggle:()=>{
+         collapsed=!collapsed;draw();try{localStorage.setItem('forge.rail63',collapsed?'1':'0')}catch{}
+       }})
+     }
+     draw()
+   }else{
    const toggle=btn('',()=>{collapsed=!collapsed;layout();try{localStorage.setItem('forge.rail63',collapsed?'1':'0')}catch{}},'fold63')
    function layout(){
      root.classList.toggle('folded63',collapsed)
@@ -25,6 +34,7 @@
      node.replaceChildren(svg,el('b',titles[k]),el('i',k<verified?'✓':k===verified?'●':''))
    })
    rail.prepend(toggle);layout()
+   }
    const panel=el('section','','guide63'),head=el('div','','line63'),row=el('div','','line63')
    const ev=cart.material46?.evidence,links=ev?.links57||[]
    const source=proof55(data,publicTag,linkedBoard,cart,pos,verified,localDocs())
@@ -51,24 +61,24 @@
      plan.open=state.auto&&pos===4
      plan.ontoggle=()=>{if(plan.isConnected&&!plan.open)state.auto=false}
    }
-   const drawer=el('section','','drawer63'),ask=txt=>{drawer.hidden=true;pin.textContent='查看 PCB';window.coach44.open(txt)}
+   const drawer=el('section','','drawer63'),ask=txt=>{drawer.hidden=true;liveButton110(pin).textContent='查看 PCB';window.coach44.open(txt)}
    const pin=btn('查看 PCB',()=>display(drawer.hidden))
-   const closeForChat=()=>{drawer.hidden=true;pin.textContent='查看 PCB'}
+   const closeForChat=()=>{drawer.hidden=true;liveButton110(pin).textContent='查看 PCB'}
    panel.addEventListener('click',event=>{
      if(event.target.closest('button')&&$('qa').open)closeForChat()
    })
    function display(on){
-     if(!on){state.auto=false;drawer.hidden=true;pin.textContent='查看 PCB';return}
+     if(!on){state.auto=false;drawer.hidden=true;liveButton110(pin).textContent='查看 PCB';return}
      if(hasPlan){
        const plan=body.querySelector('.plan63')
        plan.open=true;focus(plan);return
      }
      if(!geo){connect();return}
      if($('qa').open)$('qa').close()
-     drawer.hidden=false;pin.textContent='收起 PCB'
+     drawer.hidden=false;liveButton110(pin).textContent='收起 PCB'
      if(!drawer.locate){
        drawer.locate=mount59(drawer,ev,null,null,()=>{},pos)
-       const query=btn('询问选中位号',()=>{},'primary')
+       const queryNode=btn('询问选中位号',()=>{},'primary'),query=liveButton110(queryNode)
        query.disabled=true
        drawer.querySelector('svg').addEventListener('click',event=>{
          const ref=event.target.closest('[data-ref]')?.dataset.ref
@@ -80,7 +90,7 @@
          query.textContent='询问 '+ref;query.disabled=false
          query.onclick=()=>ask(('核对 '+ref+' · '+a.side+'。'+a.label+'。装配前还需要确认什么？').slice(0,400))
        }
-       drawer.append(query)
+       drawer.append(queryNode)
        const locate=drawer.locate
        drawer.locate=ref=>{locate(ref);enable(ref)}
        drawer.querySelectorAll('.mount59 button').forEach(button=>button.addEventListener('click',()=>{
@@ -117,7 +127,12 @@
      const unlisted=links.filter(x=>x.issue?.includes('表内未找到'))
      if(unlisted.length)list.append(el('p','仅 PCB 出现 '+unlisted.length+' 个位号。先核对选装和测试点，不自动加购。'))
      actions(['补充工程或 BOM',supply],[pos===3?'选配与采购明细':'打开焊接教练',pos===3?details:connect])
-     if(parts.length){
+     if(parts.length&&globalThis.commands110){
+       const refs=el('div','');refs.style.display='contents';list.append(refs)
+       commands110.find(refs,{parts,unlisted,title:titles[pos],ask,
+         known:name=>geo&&Object.hasOwn(geo.pads,name)&&geo.pads[name].length,
+         locate:name=>{display(true);if(hasPlan)$('lesson45')?.locate59?.(name);else{drawer.locate(name);focus(drawer)}}})
+     }else if(parts.length){
        const input=el('input',''),out=el('div','','refs63')
        input.placeholder='搜索位号、封装或型号';input.setAttribute('aria-label',input.placeholder)
        let gaps=false

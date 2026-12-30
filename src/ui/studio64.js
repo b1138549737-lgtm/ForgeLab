@@ -27,12 +27,21 @@
  const views101={home:'__HOME64__',guide:'__GUIDE64__'}
  const pages101=new Map()
  let request101=0
- async function unpack101(encoded){
+ const classicSource110='__CLASSIC110__'
+ let classic110
+ function classicControls110(){
+   return classic110??=decode110(classicSource110)
+ }
+ async function decode110(encoded){
    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-   const text=await new Response(stream).text()
+   return new Response(stream).text()
+ }
+ async function unpack101(encoded){
+   const text=await decode110(encoded)
    if(!text.includes('host.loaded(window,'))throw Error('Missing studio view')
-   return text
+   const source=window.shell108?'':await classicControls110()
+   return text.replace('/*CLASSIC110*/',()=>source)
  }
  async function show(which){
    if(screen===which)return
@@ -107,10 +116,19 @@
      const doc=w.document,script=doc.createElement('script'),style=doc.createElement('style')
      script.textContent=bundle.js
      doc.head.append(script)
-     if(!w.views107)return
+     if(!w.views107)throw Error('Missing workspace views')
      style.textContent=bundle.css
      doc.head.append(style)
-   }catch{assets107=null}
+   }catch{
+     assets107=null
+     if(child===w&&token===request101&&!w.views107&&!w.customElements.get('wa-button')){
+       const content=await classicControls110()
+       if(child!==w||token!==request101)return
+       const script=w.document.createElement('script')
+       script.textContent=content
+       w.document.head.append(script)
+     }
+   }
  }
  function loaded(w,kind){if(kind===screen){child=w;child.applyLook66?.(look);child.document.body.classList.toggle('integrated65',integrated);mount107(w,request101).then(()=>{if(w===child)refresh()})}}
  async function navigate(){
@@ -242,7 +260,17 @@
  const refs=el('div','','prompts')
  const boardName=e=>e?.board66||e?.head?.split(' · ').at(-1)||'当前 PCB'
  function replyPins(turn,live=false){
+   globalThis.assistant110?.clear(refs)
    refs.replaceChildren()
+   const pins=[]
+   function publish(){
+     if(globalThis.assistant110)return assistant110.pins(refs,pins)
+     for(const item of pins){
+       const node=el('button',item.label);node.disabled=!!item.disabled;node.onclick=item.run
+       if(item.title)node.title=item.title
+       refs.append(node)
+     }
+   }
    if(!turn||screen!=='guide'||!child||!$('qa').open||!data.groups)return
    const vm=status(),reply=turn.reply,desc=[reply.answer,reply.action,reply.follow].filter(x=>typeof x==='string').join(' ')
    if(reply.plan83){
@@ -252,26 +280,26 @@
      const focus=plan.focus100
      if(focus&&turn.step===pos&&child.display100){
        const screen100=child, stamp=cart.serial84
-       const view=el('button',focus.label)
+       const view={label:focus.label}
        const show=()=>{
          if(screen100!==child||vm.id!==liveId||pos!==turn.step||stamp!==cart.serial84||
            vm.plan83!==cart.plan83||turn.rev!==revision80(cart)||plan.done!==verified||
            !$('qa').open||chatBusy||switching||boardBusy66)return
-         if(!child.display100(focus))view.textContent='页面已变化，请重新核对'
-         else view.textContent='再次查看 · '+focus.label
+         const label=child.display100(focus)?'再次查看 · '+focus.label:'页面已变化，请重新核对'
+         if(refs.firstElementChild)refs.firstElementChild.textContent=label
        }
-       view.onclick=show
-       refs.append(view)
+       view.run=show
+       pins.push(view)
        if(live&&!look.staychat)requestAnimationFrame(show)
-       if(plan.step===pos)return
+       if(plan.step===pos)return publish()
      }
-     const jump=el('button','查看第 '+(plan.step+1)+' 步 · '+plan.title)
-     jump.onclick=()=>{
+     const jump={label:'查看第 '+(plan.step+1)+' 步 · '+plan.title}
+     jump.run=()=>{
        if(vm.id!==liveId||turn.rev!==revision80(cart)||plan.done!==verified||chatBusy||vm.plan83!==cart.plan83)return
        $('qa').close();goStep(plan.step)
      }
-     refs.append(jump)
-     return
+     pins.push(jump)
+     return publish()
    }
    if(!vm.board||!desc)return
    if(reply.agent82){
@@ -285,11 +313,10 @@
        if(child.agentPin82(a))$('qa').close()
        else child.toast('板图已变化，请重新核对位号')
      }
-     const show=el('button','定位 '+a.ref+' · 1 号焊盘')
-     show.onclick=locate
-     const jump=el('button',a.action==='purchase'?'查看采购清单':'查看装配步骤')
-     jump.onclick=()=>{if(valid()){$('qa').close();goStep(a.action==='purchase'?3:4)}}
-     refs.append(show,jump)
+     const show={label:'定位 '+a.ref+' · 1 号焊盘',run:locate}
+     const jump={label:a.action==='purchase'?'查看采购清单':'查看装配步骤'}
+     jump.run=()=>{if(valid()){$('qa').close();goStep(a.action==='purchase'?3:4)}}
+     pins.push(show,jump);publish()
      if(live&&!look.staychat&&a.action==='locate'&&/定位|高亮|带我看|放大/.test(turn.q)&&
           !/不|别|只回答/.test(turn.q))requestAnimationFrame(locate)
      return
@@ -305,24 +332,24 @@
    if(child.diagnosis74?.(turn.q)&&vm.ev&&!/不要定位|只回答/.test(turn.q)){
      for(const row of vm.board?.routes72?.rails74||[]){
        if(requested.length&&!requested.some(x=>x.ref===row.ic))continue
-       const btn=el('button',row.ic+' · '+row.kind+(row.points.length?' · 模拟排查':' · 缺少成对焊盘'))
+       const btn={label:row.ic+' · '+row.kind+(row.points.length?' · 模拟排查':' · 缺少成对焊盘')}
        btn.disabled=!row.points.length
-       btn.onclick=()=>{
+       btn.run=()=>{
          if(!child||vm.id!==liveId||vm.pos!==pos||now!==cart.material46?.evidence)return
          const pt=child.lookup64(row.ic)
          if(pt){remember69(pt.ref);flow66.close();child.teach68(pt,note,turn.q)}
        }
-       refs.append(btn)
+       pins.push(btn)
      }
    }
    if(meter&&!requested.length&&vm.ev?.origin66==='live'&&!/显示板|子板|副板|不要定位|只回答/.test(turn.q)){
      for(const point of vm.points.filter(p=>child.plan73(vm.board?.routes72,p.ref)).slice(0,6)){
-       const btn=el('button','模拟排查 · '+point.ref)
-       btn.onclick=()=>{
+       const btn={label:'模拟排查 · '+point.ref}
+       btn.run=()=>{
          if(!child||vm.id!==liveId||vm.pos!==pos||now!==cart.material46?.evidence)return
          remember69(point.ref);flow66.close();child.teach68(child.lookup64(point.ref),note,turn.q)
        }
-       refs.append(btn)
+       pins.push(btn)
      }
    }
    const chosen=candidates.filter(p=>matches(turn.q,p.ref))
@@ -330,15 +357,16 @@
    const conflict=vm.materials.slice(1).some(x=>[desc,turn.q].some(s=>s.toLowerCase().includes(x.name.toLowerCase())))
    const unique=p=>candidates.filter(x=>x.ref===p.ref).length===1
    for(const p of targets.filter(unique)){
-     const btn=el('button',(conflict?'仅查看当前板 ':'定位 ')+p.ref+' · '+p.side+' ↗')
+     const btn={label:(conflict?'仅查看当前板 ':'定位 ')+p.ref+' · '+p.side+' ↗'}
      btn.title=name+' · '+p.ref
-     btn.onclick=()=>{
+     btn.run=()=>{
        if(!child||vm.id!==liveId||vm.pos!==pos||vm.tag!==publicTag||now!==cart.material46?.evidence)return
        const current=child.lookup64(p.ref)
        if(current)child.teach68(current,note,turn.q)
      }
-     refs.append(btn)
+     pins.push(btn)
    }
+   publish()
    // Only an explicit request to show one known part may replace the chat with the board.
    if(live&&!look.staychat&&!conflict&&!turn.localOnly&&(reply.kind!=='local'||inspect)&&chosen.length===1&&requested.length===1&&unique(chosen[0])&&
         !/不要定位|不用定位|别定位|不打开|只回答|只说/.test(turn.q)&&/屏幕不亮|黑屏|不显示|万用表|测点|定位|高亮|带我看|指出位置|在板上找|显示位置|在哪|哪里|哪边|怎么焊|如何焊|方向|朝向|装配|怎么装|极性|怎么判断|哪个面|哪一面|\d+\s*脚|引脚|焊盘|排线|线序|试放|焊接|放大|手册|跨板|两端|另一端|信号|供电|电源|电压|走线|路径|到哪|去哪|升压|反馈|MOSI|SCLK|VCC/i.test(turn.q)){
@@ -472,7 +500,7 @@
    $('peek').addEventListener('close',()=>{if(!active&&!data.groups)child?.toast('已关闭资料预览')})
    refs.id='assistPins64'
    $('qaout').after(refs)
-   $('qa').addEventListener('close',()=>refs.replaceChildren())
+   $('qa').addEventListener('close',()=>{globalThis.assistant110?.clear(refs);refs.replaceChildren()})
    const oldBusy=busy
    let workId
    busy=function(v){

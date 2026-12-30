@@ -22,9 +22,11 @@
   const scope=()=>JSON.stringify([liveId,key(),here(),revision(),guided,cart.serial84||0])
   const active44=()=>dialog.dataset.channel==='official'
   let shown='',pending=null,notice='',opening=null
-  const control=(title,fn,cls='')=>{
+  const control=globalThis.commands110?((label,run,cls)=>commands110.action(label,run,cls,'button')):((title,fn,cls='')=>{
     const b=el('button',title,cls);b.type='button';b.onclick=fn;return b
-  }
+  })
+  const assistant=globalThis.assistant110
+  const inline=()=>{const host=el('span','');host.style.display='contents';return host}
   const pageTitle=(step)=>'第 '+(step+1)+' 步 · '+route[step][0]
   const history=()=>entry()?.turns||[]
   const openIssues=()=>names44.map((_,n)=>n).filter(issue)
@@ -72,24 +74,24 @@
       const map=el('div','','map44')
       map.setAttribute('role','img')
       const pick=(caption,options,current)=>{
-        const sel=el('select')
+        const sel=el('select','')
         sel.setAttribute('aria-label',caption)
         options.forEach(name=>sel.add(new Option(name,name)))
         sel.value=current
         sel.disabled=!!pending
         return sel
       }
-      const axis=pick('按行或列',['行','列'],span[3])
-      const numbers=Array.from({length:8},(_,i)=>String(i+1))
-      const first=pick('从第几行或列',numbers,span[1]),last=pick('到第几行或列',numbers,span[2])
       const fields=el('div','','bounds44'), hint=el('small')
+      const numbers=Array.from({length:8},(_,i)=>String(i+1))
+      if(assistant)assistant.bounds(fields,span,!!pending)
+      else fields.append(pick('按行或列',['行','列'],span[3]),pick('从第几行或列',numbers,span[1]),el('span','至'),pick('到第几行或列',numbers,span[2]))
+      const [axis,first,last]=fields.querySelectorAll('select')
       const write=control('更正并填入提问框',()=>{
         const draft=(trace.simulated?'模拟预习。':'')+'更正：第'+first.value+'至第'+last.value+axis.value+'异常。请按这个范围继续核对。'
         if(input.value.trim()&&!confirm('用更正问题替换尚未发送的草稿？'))return
         question(draft)
       })
-      write.disabled=!!pending
-      fields.append(axis,first,el('span','至'),last)
+      liveButton110(write).disabled=!!pending
       const info=el('div','','mapcopy44')
       info.append(el('b','正面视角 · 左上为起点'),hint,fields,write)
       const area=el('div','','rangebody44')
@@ -123,7 +125,7 @@
     if(trace.boundary)box.append(el('small','只按照片位置对照，不能由行列推断电路接法。'))
     if(trace.target!==here()&&[1,4,6].includes(trace.target)){
       const target=control(['','去第 2 步找灯板图','','','去第 5 步核对方向','','回第 7 步记录现象'][trace.target],()=>followStep(trace.target))
-      target.disabled=!!pending;box.append(target)
+      liveButton110(target).disabled=!!pending;box.append(target)
     }
     if(here()!==6){
       const back=control('回第 7 步排查',()=>followStep(6))
@@ -134,7 +136,7 @@
     if(range)box.append(range)
     if(current40()?.tags?.[1]&&data.hasBoard){
       const locate=control('在灯板图中对照',()=>window.lamp44.show(trace))
-      locate.disabled=!!pending
+      liveButton110(locate).disabled=!!pending
       box.append(locate)
     }
     if(trace.mode==='drawing'||/问.{0,4}作者|发给作者|怎么问|帮我写/.test(t.q)){
@@ -222,8 +224,8 @@
     const name=version()?'AT32'+version()+' 版本':'此项目'
     const text=el('p',custom||(trace?'作者您好，我正在'+(trace.simulated?'预习':'核对')+name+'的复刻。'+(trace.simulated?'假设出现':'我记录到')+'「'+trace.observed+'」，尚不能确定原因。能否提供'+trace.need+'，并说明如何对照成品正面？谢谢！':questionForAuthor(step)))
     const copy=control('复制问题',async()=>{
-      try{await navigator.clipboard.writeText(text.textContent);copy.textContent='已复制，尚未发送'}
-      catch{const r=document.createRange();r.selectNodeContents(text);getSelection().removeAllRanges();getSelection().addRange(r);copy.textContent='已选中，请按 Ctrl+C'}
+      try{await navigator.clipboard.writeText(text.textContent);liveButton110(copy).textContent='已复制，尚未发送'}
+      catch{const r=document.createRange();r.selectNodeContents(text);getSelection().removeAllRanges();getSelection().addRange(r);liveButton110(copy).textContent='已选中，请按 Ctrl+C'}
     })
     wrap.append(text,copy)
     return wrap
@@ -272,11 +274,11 @@
     if(found?.['源码线索数']>0&&history().at(-1)===t&&t.rev===revision()&&t.step===here()&&!t.closed&&!cart.files84?.source?.length&&!cart.files84?.programs101?.length&&window.studio64?.acquire84){
       const stamp=scope()
       const adopt=control('采用公开源码线索',async()=>{
-        if(stamp!==scope()){adopt.disabled=true;adopt.textContent='资料已更新，请重新核对';return}
-        adopt.disabled=true;adopt.textContent='正在核对公开附件…'
+        if(stamp!==scope()){liveButton110(adopt).disabled=true;liveButton110(adopt).textContent='资料已更新，请重新核对';return}
+        liveButton110(adopt).disabled=true;liveButton110(adopt).textContent='正在核对公开附件…'
         let ok=false
         try{ok=await window.studio64.acquire84('public')}
-        finally{adopt.disabled=!!ok;adopt.textContent=ok?'已补充到程序资料':'采用公开源码线索'}
+        finally{liveButton110(adopt).disabled=!!ok;liveButton110(adopt).textContent=ok?'已补充到程序资料':'采用公开源码线索'}
       },'usePublic101')
       bubble.append(adopt)
     }
@@ -340,7 +342,7 @@
         if(input.value.trim()&&!confirm('跳转会清除尚未发送的草稿，继续吗？'))return
         choose(step)
       })
-      jump.disabled=!!pending||step===here()
+      liveButton110(jump).disabled=!!pending||step===here()
       panel.append(jump)
     }
     panel.append(el('small','这里只列出本批资料下未结束的用户描述。模拟和提问均不算实物验收。'))
@@ -366,7 +368,7 @@
     if(other!==undefined)status.append(control('回到第 '+(other+1)+' 步排查',()=>choose(other)))
     if(issue(step)){
       const b=control('问题已解决 · 返回本步',()=>resolve(step))
-      b.disabled=!!pending;status.append(b)
+      liveButton110(b).disabled=!!pending;status.append(b)
     }
     messages.replaceChildren()
     if(history().length){
@@ -419,10 +421,11 @@
     $('sendq').disabled=$('clearChat').disabled=!!pending
     $('sendq').textContent='预览发送'
     $('clearChat').textContent='清空本步'
-    prompts.replaceChildren()
     const samples=examples44(step)
+    if(assistant)return assistant.prompts(prompts,samples,!!pending,draft44)
+    prompts.replaceChildren()
     for(const [name,text] of samples){
-      const b=control(name,()=>draft44(text));b.title='只填入草稿，请核对后再预览';b.disabled=!!pending;prompts.append(b)
+      const b=control(name,()=>draft44(text));liveButton110(b).title='只填入草稿，请核对后再预览';liveButton110(b).disabled=!!pending;prompts.append(b)
     }
   }
   function reset(){
@@ -433,7 +436,7 @@
     input.maxLength=240;input.value='';input.disabled=false
     $('sendq').textContent='发送 ↗';$('sendq').disabled=false
     $('clearChat').disabled=false
-    prompts.replaceChildren(...oldPrompts)
+    assistant?.clear(prompts);prompts.replaceChildren(...oldPrompts)
     $('qaEvidence').replaceChildren();messages.replaceChildren()
   }
   dialog.addEventListener('close',()=>{if(!dialog.open)reset()})
@@ -455,15 +458,15 @@
   }
   function preview(prompt, count){
     const d=el('dialog','','confirm44');d.id='confirm44'
-    const area=el('textarea','');area.readOnly=true;area.value=prompt
+    const area=window.shell108?null:el('textarea','');if(area){area.readOnly=true;area.value=prompt}
     if(prompt.startsWith('你是复刻规划器'))d.append(el('p','初始提示约 '+prompt.length.toLocaleString()+' 字符。最多 8 次请求，每次最多输出 400 tokens，合计输出上限 3,200 tokens。输入随工具结果增加，金额以服务商账单为准。'))
-    area.setAttribute('aria-label','将发送至 '+aiName()+' 的完整文字')
+    const previewLabel='将发送至 '+aiName()+' 的完整文字';area?.setAttribute('aria-label',previewLabel)
     if(prompt.startsWith('你是复刻规划器'))d.append(el('p','查询预览内的资料摘要和用户勾选进度，不发送本地备注，最多 8 次模型请求。可定位本页内容。若预览含公开补查，可读当前公开页与最多两个源码附件，新增内容只反馈状态和计数。不会勾选进度、下单或写入设备。'))
     if(prompt.startsWith('你是只读复刻助手'))d.append(el('p','工程助手仅查询当前位号。最多 7 次模型请求，包含纠错。明确请求定位时会打开板图，不写入 EDA。'))
     const description108='发往 '+aiName()+' · 按量计费。包含本次问题、当前进度、'+count+' 轮同版本历史和公开摘录。排查时还会带上已描述的现象与资料缺口。包含已保存的补充和识图文字，不附原文件或照片。'+coverage45(prompt)
     if(window.shell108){
       const notices=[...d.childNodes]
-      shell108.preview(d,description108,area)
+      shell108.preview(d,description108,prompt,previewLabel)
       d.querySelector('h2').after(...notices)
     }else d.append(el('h2','确认本轮对话'),el('p',description108),area,
       control('返回修改',()=>d.close('cancel')),control('确认发送',()=>d.close('send'),'primary'))
@@ -646,34 +649,43 @@
     for(const [id,name] of [['deepseek','DeepSeek 官方 Flash'],['qianfan','百度千帆'],['tencent','腾讯云 TokenHub'],['spark','讯飞星火'],['minimax','MiniMax 中国'],['silicon','硅基流动'],['openai','OpenAI'],['gemini','Google Gemini'], ['qwen','阿里云百炼 · Qwen Plus（北京）'],['glm','智谱 · GLM-4.7-Flash']])s.add(new Option(name,id))
     s.onchange=()=>{model.hidden=!['qianfan','tencent','spark','openai','gemini','silicon','minimax'].includes(s.value);model.value=({minimax:'MiniMax-M4',qianfan:'deepseek-v4.1-flash',spark:'generalv3.5'})[s.value]||'';input.value='';input.hidden=s.value==='deepseek';hint.textContent=input.hidden?'使用本机 Windows 凭据。':'独立账户计费。仅作接口适配，未验证你的账户。'}
     d.addEventListener('close',()=>{input.value='';s.value=vendor46;s.onchange()})
-    const apply=control('应用到通用教程和问答',async()=>{
+    const saveSettings=async()=>{
       if(pending||loading45){hint.textContent='请等本次生成结束。';return}
       const choice=s.value
       if(choice!=='deepseek'&&!await api.key46(choice,input.value.trim(),model.value.trim())){hint.textContent='请检查密钥格式及模型 ID，请填写已开通的模型名。';return}
       vendor46=choice;input.value='';$('config').textContent=s.selectedOptions[0].text.split(' · ')[0]+' · 设置'
       d.close();if(ready())wizard()
-    },'primary')
-    apply.id='apply46'
-    if(window.shell108)$('apply46').onclick=apply.onclick
-    else d.replaceChildren(el('h2','选择文字助手'),el('p','通用七步教程和追问使用所选服务。配图识别和点阵专用指导始终使用 DeepSeek，发送前请核对接收方。更换后早先的对话和识图文字可能随预览发送。'),s,model,input,hint,control('取消',()=>d.close()),apply)
+    }
+    if(window.shell108)$('apply46').onclick=saveSettings
+    else{
+      const apply=control('应用到通用教程和问答',saveSettings,'primary')
+      apply.id='apply46'
+      d.replaceChildren(el('h2','选择文字助手'),el('p','通用七步教程和追问使用所选服务。配图识别和点阵专用指导始终使用 DeepSeek，发送前请核对接收方。更换后早先的对话和识图文字可能随预览发送。'),s,model,input,hint,control('取消',()=>d.close()),apply)
+    }
     s.onchange()
   })
   if(window.fl48)window.addEventListener('DOMContentLoaded',()=>{
-    const link=control('视频学习',()=>{
-      const d=el('dialog','','watch48'),note=el('textarea','')
+    const openVideoWindow=()=>{
+      const noteSlot=inline()
+      assistant?.videoNotes(noteSlot)
+      const d=el('dialog','','watch48'),note=noteSlot.querySelector('textarea')||el('textarea','')
       d.id='watch48';note.placeholder='提取的字幕与画面说明仅留在这里。关闭前可复制到对应的复刻项目。'
       note.readOnly=true
       d.append(control('关闭',()=>d.close()),el('h2','独立视频学习'))
       document.body.append(d)
       lessonVideo48(d,note,-1,null)
-      d.append(note);d.onclose=()=>d.remove();d.showModal()
-    })
-    link.id='videoEntry48';$('config').before(link)
+      d.append(assistant?noteSlot:note);d.onclose=()=>d.remove();d.showModal()
+    }
+    if(assistant)$('videoEntry48').onclick=openVideoWindow
+    else{const link=control('视频学习',openVideoWindow);link.id='videoEntry48';$('config').before(link)}
   })
   function lessonVideo48(d,note,id,owner){
     const block=el('section','','board47 media48'),title=el('b','视频教程  /  时间索引')
     const info=el('p','优先读取同选的 SRT、VTT 或内嵌字幕，没有字幕时用本机 Whisper。支持 60 分钟以内的单集。')
-    const url=el('input',''),text=el('input',''),hits=el('select',''),at=el('input',''),pic=el('img',''),mark=el('p','')
+    const linkSlot=inline(),textSlot=inline(),hitsSlot=inline(),atSlot=inline()
+    assistant?.videoIndex(linkSlot,textSlot,hitsSlot,atSlot)
+    const url=linkSlot.querySelector('input')||el('input',''),text=textSlot.querySelector('input')||el('input','')
+    const hits=hitsSlot.querySelector('select')||el('select',''),at=atSlot.querySelector('input')||el('input',''),pic=el('img',''),mark=el('p','')
     url.id='bv48';url.placeholder='粘贴 B 站完整链接或 BV 号，可指定 ?p=2'
     let clip,selected,busy=false
     const valid=()=>block.isConnected&&(id===-1||owner===cart&&id===liveId)
@@ -702,8 +714,11 @@
       const frag=document.createDocumentFragment()
       clip.rows.forEach((r,i)=>{if(!query||r.text.toLowerCase().replace(/烧路|燒錄|烧陆/g,'烧录').includes(query.toLowerCase()))frag.append(new Option(stamp(r.start)+' – '+stamp(r.end)+'  '+r.text,i))})
       hits.append(frag)
-      if(hits.options.length)select(Number(hits.value))
-      else info.textContent='无文字匹配。可换关键词，或按时间取帧。'
+      if(hits.options.length)select(Number(hits.options[0].value))
+      else{
+        selected=null;pic.hidden=true;mark.textContent=''
+        info.textContent='无文字匹配。可换关键词，或按时间取帧。'
+      }
     }
     function select(i){
       const row=clip.rows[i]
@@ -732,14 +747,18 @@
       if(note.value.length+t.length+1>3000)throw Error('补充内容已满，请先精简。')
       note.value=(note.value+'\n'+t).trim();info.textContent=id===-1?'已放入下方摘录。关闭前请复制。':'已放入补充草稿。核对后点「保存并预览更新后的教程」。'
     }
-    const picker=button('导入本地视频和字幕',()=>openVideo('open'));picker.id='local48'
-    const download=button('下载并建立索引',()=>openVideo('bili'));download.id='download48'
+    const picker=button('导入本地视频和字幕',()=>openVideo('open'));liveButton110(picker).id='local48'
+    const download=button('下载并建立索引',()=>openVideo('bili'));liveButton110(download).id='download48'
     const ai=button('让 AI 定位画面',async()=>{
       const arg={tag:clip.tag,question:text.value,preview:''}
       const p=await invoke('choose',arg)
       if(!p)return
-      const dialog=el('dialog',''),view=el('textarea','');view.readOnly=true;view.value=p.preview
+      const dialog=el('dialog','')
+      if(assistant)assistant.confirmation(dialog,{title:'DeepSeek Flash · 只申请取帧位置',description:'将发送下方 '+p.count+' 个片段的文字，按量计费。画面留在本机。',text:p.preview,button:'发送文字',result:'yes'})
+      else{
+      const view=el('textarea','');view.readOnly=true;view.value=p.preview
       dialog.append(el('h3','DeepSeek Flash · 只申请取帧位置'),el('p','将发送下方 '+p.count+' 个片段的文字，按量计费。画面留在本机。'),view,control('取消',()=>dialog.close()),control('发送文字',()=>dialog.close('yes')))
+      }
       document.body.append(dialog);dialog.showModal()
       const yes=await new Promise(resolve=>dialog.onclose=()=>resolve(dialog.returnValue==='yes'))
       dialog.remove();if(!yes||!valid())return
@@ -751,7 +770,7 @@
       const prior=selected,r=await invoke('review',{tag:clip.tag,ticket:prior.ticket})
       if(r&&prior===selected)append('视频 '+stamp(prior.when)+' 画面推测：'+r.observation)
     })
-    timeline.append(text,button('筛选',()=>find(text.value.trim())),button('显示全部',()=>find()),ai,hits,mark,at,button('按秒预览',frame),pic,button('加入选中字幕',()=>{
+    timeline.append(assistant?textSlot:text,button('筛选',()=>find(text.value.trim())),button('显示全部',()=>find()),ai,assistant?hitsSlot:hits,mark,assistant?atSlot:at,button('按秒预览',frame),pic,button('加入选中字幕',()=>{
       if(!hits.value||clip.source.includes('仅画面'))throw Error('没有可加入的字幕。')
       append('视频字幕 '+mark.textContent)
     }),check)
@@ -760,6 +779,7 @@
       const r=await invoke('links',null)
       if(r?.links?.length){
         url.value=r.links[0]
+        if(assistant)return assistant.videoLinks(linkSlot.querySelector('[data-video-links]'),r.links,v=>url.value=v)
         const links=el('select','')
         r.links.forEach(s=>links.add(new Option(s,s)))
         links.onchange=()=>url.value=links.value
@@ -767,20 +787,27 @@
       }
     },{once:true})
     if(window.fl49&&id!==-1&&!matrix()){
-      const title49=el('input','')
+      const titleSlot=inline()
+      assistant?.videoTitle(titleSlot)
+      const title49=titleSlot.querySelector('input')||el('input','')
       title49.placeholder='视频标题（缓存缺失时请补充，方便识别改版）'
       title49.maxLength=100
-      timeline.append(title49,button('关联到七步向导 · DeepSeek 官方',async()=>{
+      timeline.append(assistant?titleSlot:title49,button('关联到七步向导 · DeepSeek 官方',async()=>{
         const rev=revision(),url=data.url,tag=clip.tag,title=title49.value.trim()||clip.title||'本地教程'
         const ok=()=>valid()&&tag===clip.tag&&rev===revision()&&url===data.url
         const run=preview=>api.story49(id,tag,'build',{title,preview})
         const a=await run('')
         if(!ok())return
         if(!a.preview)throw Error(a.error)
-        const dlg=el('dialog',''),text=el('textarea','')
+        const dlg=el('dialog','')
+        dlg.style.width='min(700px,85vw)'
+        if(assistant)assistant.confirmation(dlg,{title:'发送以下正文和转写到 DeepSeek 官方？',description:'生成和字幕复核共两次请求，按量计费。不会上传视频或截图。确认后替换当前视频章节。',text:a.preview,button:'确认生成',result:'yes',height:'42vh'})
+        else{
+        const text=el('textarea','')
         text.readOnly=true;text.value=a.preview;text.style.cssText='width:100%;height:42vh'
         dlg.style.width='min(700px,85vw)'
         dlg.append(el('h3','发送以下正文和转写到 DeepSeek 官方？'),el('p','生成和字幕复核共两次请求，按量计费。不会上传视频或截图。确认后替换当前视频章节。'),text,control('取消',()=>dlg.close()),control('确认生成',()=>dlg.close('yes'),'primary'))
+        }
         document.body.append(dlg)
         const yes=await new Promise(done=>{dlg.onclose=()=>done(dlg.returnValue==='yes');dlg.showModal()})
         dlg.remove()
@@ -800,16 +827,18 @@
       if(!parts.length)throw Error('没有直接匹配，请用筛选或 AI 定位。')
       append(parts.map(r=>'视频字幕 '+stamp(r.start)+' – '+stamp(r.end)+' '+r.text).join('\n'))
     }))
-    block.append(title,info,picker,url,download,el('small','仅下载有权获取的公开教程，不读取登录凭据。保存至 Studio-48 / tutorials。视频与工程请核对后关联。'),timeline)
+    block.append(title,info,picker,assistant?linkSlot:url,download,el('small','仅下载有权获取的公开教程，不读取登录凭据。保存至 Studio-48 / tutorials。视频与工程请核对后关联。'),timeline)
     d.append(block)
   }
   function materials46(card,id,owner){
     const d=el('details','','kit46'),old=cart.material46||{},items=Object.entries(pictures)
     d.append(el('summary',(window.fl48?'工程、BOM、视频与识图  ·  ':window.fl47?'工程、BOM 与识图  ·  ':'补充资料与识图  ·  ')+items.length+' 张可用配图'+(old.vision?'  ·  已有观察':'')+(old.note?'  ·  已补充':'')))
-    const note=el('textarea',''),vision=el('textarea',''),hint=el('p','补充说明只用于当前板。修改会清除本板旧教程、选配与焊接标记。可写“请核对 FPC1”指定本板位号。')
+    const noteSlot=inline(),visionSlot=inline(),gallery=el('div','','photos')
+    assistant?.materialFields(noteSlot,visionSlot,gallery,items.map(([id])=>id))
+    const note=noteSlot.querySelector('textarea')||el('textarea',''),vision=visionSlot.querySelector('textarea')||el('textarea',''),hint=el('p','补充说明只用于当前板。修改会清除本板旧教程、选配与焊接标记。可写“请核对 FPC1”指定本板位号。')
     note.id='note46';note.placeholder='粘贴作者补充说明、BOM 行或你的试装反馈，勿填个人信息';note.maxLength=3000;note.value=old.note||''
     vision.id='vision46';vision.readOnly=true;vision.value=old.vision||'';vision.placeholder='识图是待核对线索，不能代替原理图或 BOM。'
-    const file=el('input','');file.type='file';file.accept='.txt,.md,.csv,.tsv'
+    const file=noteSlot.querySelector('input')||el('input','');file.type='file';file.accept='.txt,.md,.csv,.tsv'
     file.onchange=async()=>{
       const f=file.files[0];if(!f)return
       if(f.size>64000){hint.textContent='请仅粘贴需要的行，文件过长。';return}
@@ -817,24 +846,24 @@
       if(/[\u0000\ufffd]/.test(s)||note.value.length+s.length+1>3000){hint.textContent='请改用 UTF-8 短文本，或直接粘贴需要的行。';return}
       note.value=(note.value+'\n'+s).trim()
     }
-    const gallery=el('div','','photos'),boxes=[]
+    const boxes=[...gallery.querySelectorAll('input')]
     d.addEventListener('toggle',()=>{if(d.open)for(const im of gallery.querySelectorAll('img[data-id]'))if(!im.hasAttribute('src'))im.src=pictures[im.dataset.id]})
-    for(const [k,src] of items){
+    if(!assistant)for(const [k,src] of items){
       const l=el('label',''),cb=el('input',''),im=el('img','')
       cb.type='checkbox';cb.value=k;im.loading='lazy';im.alt=k;im.dataset.id=k;l.append(cb,k,im);gallery.append(l);boxes.push(cb)
     }
     const read=control('确认将勾选图发给 DeepSeek Flash 识别（计费）',async()=>{
       const ids=boxes.filter(b=>b.checked).map(b=>b.value)
       if(!ids.length){hint.textContent='先勾选允许发送的作者图片。';return}
-      read.disabled=true;save.disabled=true;hint.textContent='正在识图，请稍候…'
+      liveButton110(read).disabled=true;liveButton110(save).disabled=true;hint.textContent='正在识图，请稍候…'
       try{
         const r=await api.see46(id,ids)
         if(owner!==cart||id!==liveId)return
         if(!r.rows){hint.textContent=r.error;return}
         vision.value=r.rows.join('\n');hint.textContent='返回 '+r.rows.length+' / '+ids.length+' 张观察，核对后保存。本次结果替换旧识图。'
-      }catch{hint.textContent='识图失败，保留原记录。'}finally{read.disabled=false;save.disabled=false}
+      }catch{hint.textContent='识图失败，保留原记录。'}finally{liveButton110(read).disabled=false;liveButton110(save).disabled=false}
     })
-    read.id='read46'
+    liveButton110(read).id='read46'
     let evidence=old.evidence||null
     if(window.fl47){
       const area=el('section','','board47'),output=el('div','')
@@ -850,20 +879,20 @@
         output.append(table)
       }
       const pick=control('选择 PCB 和 BOM',async()=>{
-        pick.disabled=save.disabled=true
+        liveButton110(pick).disabled=liveButton110(save).disabled=true
         try{
           const r=await api.board47(id)
           if(id!==liveId||owner!==cart||r.cancel)return
           if(r.error){hint.textContent=r.error;return}
           evidence=r;display();hint.textContent='已在本机核对。保存后将在预览中加入位号和器件摘要，确认前不会发送。'
         }catch{hint.textContent='文件读取未完成，原记录保留。'}
-        finally{pick.disabled=save.disabled=false}
+        finally{liveButton110(pick).disabled=liveButton110(save).disabled=false}
       })
       const live=el('div',''),choices=el('div','')
       const current=()=>owner===cart&&id===liveId&&area.isConnected
       async function connect(op,key='',board=null){
         if(!current()||live.dataset.busy||loading45||pending)return
-        live.dataset.busy='1';pick.disabled=save.disabled=true
+        live.dataset.busy='1';liveButton110(pick).disabled=liveButton110(save).disabled=true
         choices.replaceChildren(el('p',op==='read'?'正在本机核对原理图、PCB 与 BOM…':'正在检查专业版窗口…'))
         try{
           if(op==='read')choices.replaceChildren(el('p','正在读取工程、物料、真实焊盘与丝印，请保持 PCB 页打开…'))
@@ -887,16 +916,16 @@
             if(pending||loading45){choices.append(el('p','有其他任务进行中，请稍后重新检测。'));return}
             evidence=r;display()
             hint.textContent='已更新本机摘要。确认预览后才发给模型。'
-            save.disabled=false;save.click()
+            liveButton110(save).disabled=false;liveButton110(save).click()
           }
         }catch{choices.replaceChildren(el('p','未能读取，原摘要保留。请重新检测或手动选文件。'))}
-        finally{delete live.dataset.busy;pick.disabled=save.disabled=false}
+        finally{delete live.dataset.busy;liveButton110(pick).disabled=liveButton110(save).disabled=false}
       }
-      const scan=control('从已打开的嘉立创 EDA 读取',()=>connect('list'),'primary');scan.id='scan63'
+      const scan=control('从已打开的嘉立创 EDA 读取',()=>connect('list'),'primary');liveButton110(scan).id='scan63'
       live.append(scan,control('我不知道如何在本地打开',()=>window.showLocal85()),
         el('small','打开专业版 PCB 页 → 选择窗口 → 核对板名。原工程仅在内存中解析。'),choices)
       area.append(live)
-      pick.id='pick47'
+      liveButton110(pick).id='pick47'
       area.append(el('b','工程与物料'),output,pick,control('移除本次工程摘要',()=>{evidence=null;display()}))
       display();d.append(area)
     }
@@ -915,11 +944,11 @@
       }
       $('make45')?.click()
     },'primary')
-    save.id='save46'
+    liveButton110(save).id='save46'
     if(cart.lesson45?.scope?.正文图片数)d.append(el('small','正文 '+cart.lesson45.scope.正文图片数+' 个图片位置 · 已获取 '+items.length+' 张去重配图，重复或未加载的图不再计数。'))
-    d.append(hint,el('b','补充文字 · 最多 3000 字，支持 UTF-8 文本或表格'),file,note)
+    d.append(hint,el('b','补充文字 · 最多 3000 字，支持 UTF-8 文本或表格'),...(assistant?[noteSlot]:[file,note]))
     if(items.length)d.append(gallery,read)
-    d.append(vision,control('清除识图草稿',()=>vision.value=''),save)
+    d.append(assistant?visionSlot:vision,control('清除识图草稿',()=>vision.value=''),save)
     card.append(d)
   }
   function tutorial45(host){
@@ -936,8 +965,8 @@
       p.steps.forEach((s,i)=>{
         const kind=s.local?'线索':!s.ref?'待补':/^[VUC]/.test(s.ref)?'待核':'引用'
         const jump=control((i+1)+' '+['目标','图纸','制板','物料','装配','程序','验收'][i],()=>goStep(i))
-        jump.append(el('small',kind));jump.dataset.kind=kind
-        if(i===pos)jump.setAttribute('aria-current','step')
+        liveButton110(jump).append(el('small',kind));liveButton110(jump).dataset.kind=kind
+        if(i===pos)liveButton110(jump).setAttribute('aria-current','step')
         guide.append(jump)
       })
       card.append(guide)
@@ -960,10 +989,12 @@
       const ev=cart.material46.evidence
       card.append(el('p',ev.head))
       if(ev.links57?.length&&[1,3,4].includes(pos)){
-        const box=el('details','','board47'),list=el('div',''),find=el('input','')
+        const findSlot=inline()
+        assistant?.lookup(findSlot)
+        const box=el('details','','board47'),list=el('div',''),find=findSlot.querySelector('input')||el('input','')
         box.open=pos>=3
         find.dataset.locate='yes';find.placeholder='搜索位号、型号或封装'
-        box.append(el('summary','从物料追到焊点 · '+ev.links57.length+' 个位置'),find,list)
+        box.append(el('summary','从物料追到焊点 · '+ev.links57.length+' 个位置'),assistant?findSlot:find,list)
         const draw=()=>{
           list.replaceChildren()
           const term=find.value.trim().toUpperCase()
@@ -1061,7 +1092,7 @@
     const make=control(loading45?'生成中…':p?'重新生成教程':'预览七步教程',async()=>{
       if(loading45||pending)return
       const valid=()=>ready()&&owner===cart&&id===liveId&&rev===revision()&&url===data.url
-      loading45=true;make.disabled=true
+      loading45=true;liveButton110(make).disabled=true
       let msg='',made=false
       const flow=window.flow66, pulse=flow?.begin('准备七步教程','整理公开摘录和已选资料','本机')
       window.lessonBusy66=true
@@ -1076,14 +1107,18 @@
         if(!a.preview){msg=a.error;return}
         flow?.mark(pulse,'请检查发送范围','等待确认')
         const d=el('dialog','');d.id='deepPreview';d.style.width='min(680px,85vw)'
+        if(assistant)assistant.confirmation(d,{title:'七步预习 · '+aiName(),description:'按量计费。仅发送下方可见的公开摘录、已保存的补充和识图文字及任务说明。'+coverage45(a.preview),text:a.preview,button:'确认发送',result:'send',height:'38vh',
+          notice:material.repair82?'沿用本板已核对的器件焦点。若采购或装配建议未通过，最多追加一次纠错请求，仅使用预览内资料和校验反馈。':''})
+        else{
         const text=el('textarea','');text.readOnly=true;text.value=a.preview;text.style.height='38vh';text.style.width='100%'
         if(material.repair82)d.append(el('p','沿用本板已核对的器件焦点。若采购或装配建议未通过，最多追加一次纠错请求，仅使用预览内资料和校验反馈。'))
         d.append(el('h3','七步预习 · '+aiName()),el('p','按量计费。仅发送下方可见的公开摘录、已保存的补充和识图文字及任务说明。'+coverage45(a.preview)),text,control('取消',()=>d.close()),control('确认发送',()=>d.close('send'),'primary'))
+        }
         document.body.append(d)
         const yes=await new Promise(done=>{d.onclose=()=>done(d.returnValue==='send');d.showModal()})
         d.remove()
         if(!yes||!valid())return
-        make.textContent='正在对照原文…'
+        liveButton110(make).textContent='正在对照原文…'
         flow?.mark(pulse,'请求 '+aiName(),'等待返回')
         const r=await api.deep42(id,'general',a.preview,material)
         if(!valid())return
@@ -1111,7 +1146,7 @@
         if(ready()){wizard();window.studio64?.refresh();if(msg&&valid()&&$('lesson45'))$('lesson45').append(el('p',msg))}
       }
     },p?'':'primary')
-    make.id='make45';make.disabled=loading45;card.append(make)
+    liveButton110(make).id='make45';liveButton110(make).disabled=loading45;card.append(make)
     host.append(card)
     if([3,4].includes(pos)&&cart.material46?.evidence?.view59&&(!window.guide63||row?.mount59)){
       const ev=cart.material46.evidence,plan=row?.mount59
@@ -1169,12 +1204,12 @@
         if(pos!==6)goStep(6)
         open('模拟预习，未接实物。屏幕前两行正常，第 3 至 8 行整行不亮。我能先对照哪一项？')
       })
-      simulate.id='simulate44'
-      simulate.title='跳到第 7 步并填入一个可修改的问题。不会自动发送或勾选实物进度。'
+      liveButton110(simulate).id='simulate44'
+      liveButton110(simulate).title='跳到第 7 步并填入一个可修改的问题。不会自动发送或勾选实物进度。'
       box.append(simulate)
     }
     const enter=control(history().length?'继续对话':'问复刻助手',()=>open(),'primary')
-    enter.id='open44';box.append(enter)
+    liveButton110(enter).id='open44';box.append(enter)
     tutorial45(host);host.prepend(box)
     if(window.fl49&&!matrix())window.showStory49(host,revision(),el,control,open)
     if(window.mount52&&!matrix())window.mount52(host)

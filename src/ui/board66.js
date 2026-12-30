@@ -117,7 +117,8 @@ function dock(on,byHand=true,preserve=false){
  $('info').textContent=group87?[part.ref,part.side,group87.label,'BOM 第 '+group87.group+' 组 · 每板 '+group87.qty+' 件'].filter(Boolean).join(' · '):(part?[part.label?.startsWith(part.ref+' · ')?'':part.ref,part.label?.includes(part.side)?'':part.side,part.label||part.bom,part.issue].filter(Boolean).join(' · '):'点击焊盘或输入位号 · 滚轮缩放 · 拖动平移')+(b.warning?'　'+b.warning:'')
  if(part&&!side66(part))$('info').textContent=part.ref+' · 仅定位焊盘，安装方向待核。请对照作者装配图。'
  $('answer66').hidden=!infoAI66
- if(infoAI66)renderGuide108($('answer66'),'<b>复刻助手 · '+esc(part.ref)+'</b> '+esc(infoAI66)+btn('返回对话','host.ask()'))
+ if(infoAI66&&globalThis.pcb110)pcb110.answer($('answer66'),part.ref,infoAI66,()=>host.ask())
+ else if(infoAI66)$('answer66').innerHTML='<b>复刻助手 · '+esc(part.ref)+'</b> '+esc(infoAI66)+btn('返回对话','host.ask()')
  draw(!preserve);boardDrawn66=m.name
  if(batch104){$('info').textContent=groupText104();$('stamp66').textContent='本面 '+batch104.size+' 处'}
 }
@@ -167,12 +168,16 @@ async function open3D66(sketch=false){
    box.replaceChildren()
    const labels=['裸板','低矮器件','芯片','接口与其余器件']
    const s=$('steps66')
-   renderGuide108(s,'<div class="row66">'+labels.map((name,i)=>btn(name,'phase66('+i+')')).join('')+'</div><div class="row66">'+
-      btn('展开分层','explode66()')+btn('重置视角','scene66.reset()')+btn('返回 2D','close3D66()','blue')+'</div><small></small>')
+   if(globalThis.pcb110)pcb110.sketch(s,{labels,phase:phase66,explode:explode66,reset:()=>scene66.reset(),close:close3D66,
+     load:m.ev?.origin66==='live'?()=>real67():null,cached:hasModel95()})
+   else {
+   s.innerHTML='<div class="row66">'+labels.map((name,i)=>btn(name,'phase66('+i+')')).join('')+'</div><div class="row66">'+
+      '<button id=explode110 onclick="explode66()">展开分层</button>'+btn('重置视角','scene66.reset()')+btn('返回 2D','close3D66()','blue')+'</div><small></small>'
    if(m.ev?.origin66==='live'){
-     const load=(window.control108||document.createElement.bind(document))('button')
+     const load=document.createElement('button')
      load.id='load67';load.textContent=hasModel95()?'查看已加载模型':'从 EDA 加载器件模型';load.onclick=()=>real67()
      s.querySelector('.row66:nth-child(2)').prepend(load)
+   }
    }
    s.hidden=false
    const bounds=$('svg').querySelector('path').getBBox()
@@ -194,7 +199,7 @@ function phase66(n){
  $('steps66').querySelector('small').textContent='显示 '+state.count+' / '+state.total+' 个示意体'+(m.points.length>state.total?' · '+(m.points.length-state.total)+' 个位置未建模':'')+' · 拖动旋转'
 }
 function explode66(){
- if(scene66)$('steps66').querySelector('.row66:nth-child(2) button').textContent=scene66.explode()?'合拢图层':'展开分层'
+ if(scene66)$('explode110').textContent=scene66.explode()?'合拢图层':'展开分层'
 }
 window.addEventListener('pagehide',clear66)
 

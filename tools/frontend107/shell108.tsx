@@ -3,7 +3,7 @@ import {flushSync} from 'react-dom'
 import {Sparkles,ArrowUpRight,BookOpen,ShieldCheck} from 'lucide-react'
 import {Button} from './button'
 import {Input,Textarea,NativeSelect} from './controls108'
-import {fragment108} from './fragment108'
+import {desktop110} from './desktop110'
 
 const roots=new WeakMap<Element,Root>()
 function mount(el:Element,content:React.ReactNode){
@@ -12,23 +12,6 @@ function mount(el:Element,content:React.ReactNode){
   flushSync(()=>root.render(content))
 }
 
-// The legacy actions create individual controls and attach native listeners.
-// Use detached copies of the same rendered primitives, never move live React nodes.
-const templates=new Map<string,HTMLElement>()
-function control108(tag:string){
-  if(!['input','textarea','button','select'].includes(tag))return document.createElement(tag)
-  if(!templates.size){
-    const holder=document.createElement('div')
-    mount(holder,<><Input/><Textarea/><Button variant="ghost"/><NativeSelect/></>)
-    for(const item of Array.from(holder.children)){
-      const copy=item.cloneNode(false) as HTMLElement
-      copy.removeAttribute('class')
-      templates.set(item.localName,copy)
-    }
-    roots.get(holder)!.unmount()
-  }
-  return templates.get(tag)!.cloneNode(false)
-}
 function Conversation(){
   return <>
     <div className="row qaHead108"><span className="qaMark108"><Sparkles size={18} aria-hidden/></span><h2 className="grow" id="qatitle">AI 陪伴</h2>
@@ -48,10 +31,10 @@ function answer(target:HTMLElement,label:string,reply:Answer){
     <p className="next108"><ArrowUpRight aria-hidden size={16}/>先做一件事 · {reply.action}</p>
     <p className="follow44">{reply.follow}</p></>)
 }
-function preview(target:HTMLDialogElement,description:string,area:HTMLTextAreaElement){
+function preview(target:HTMLDialogElement,description:string,value:string,label:string){
   mount(target,<><h2><ShieldCheck aria-hidden size={21}/>确认本轮对话</h2>
     <p>{description}</p>
-    <Textarea readOnly defaultValue={area.value} aria-label={area.getAttribute('aria-label')!}/>
+    <Textarea readOnly defaultValue={value} aria-label={label}/>
     <Button variant="ghost" onClick={()=>target.close('cancel')}>返回修改</Button>
     <Button className="primary" onClick={()=>target.close('send')}>确认发送</Button></>)
 }
@@ -82,12 +65,10 @@ function desktop(){
   document.body.classList.add("shell108")
   // Scripts have been collected before this mount. The controller attaches once
   // afterwards, so it always holds the final form fields, canvas and dialog nodes.
-  const targets=document.querySelectorAll<HTMLElement>('body > main,body > header,body > dialog')
-  for(const el of targets){
-    if(el.id==='settings')continue // Replaced by vendor selection after startup.
-    const view=el.id==='qa'?<Conversation/>:el.id==='extra'?<Documents dialog={el as HTMLDialogElement}/>:fragment108(el.innerHTML)
-    mount(el,view)
-  }
+  desktop110()
+  mount(document.getElementById('qa')!,<Conversation/>)
+  const extra=document.getElementById('extra') as HTMLDialogElement
+  mount(extra,<Documents dialog={extra}/>)
 }
 function settings(dialog:HTMLDialogElement){
   mount(dialog,<Settings dialog={dialog}/>)
@@ -130,5 +111,5 @@ function toolbar(target:Element,palette:()=>void,present:()=>void){
   </Button></>)
 }
 export function installShell108(){
-  Object.assign(window,{control108,shell108:{desktop,settings,appearance,toolbar,answer,preview}})
+  Object.assign(window,{shell108:{desktop,settings,appearance,toolbar,answer,preview}})
 }

@@ -2,6 +2,7 @@
 function configure60(card,rows,ev,cart,changed,extras,intent){
   if(!rows.length&&!ev?.groups61&&!extras?.length&&!intent?.rows.length&&!intent?.notes.length&&!intent?.warnings.length)return
   const box=el('section','','config60'),body=el('div',''),title=el('b',rows.length?'按作者说明选配':'作者资料与装配核对')
+  const command=globalThis.commands110?.action||((name,run)=>{const n=el('button',name);n.type='button';n.onclick=run;return n})
   const parts=new Map((ev?.links57||[]).map(p=>[p.ref,p]))
   box.append(title,el('small',intent?.warnings.length?'以下位置全部待核，零计入不等于不装。':parts.size?'仅调整明确关联的选装位号。未核对的物料仍按原表复查。':'先记录偏好。补充当前 PCB 后，再核对位号、数量和板面。'),body)
   box.insertBefore(el('div','','author62'),body)
@@ -17,11 +18,13 @@ function configure60(card,rows,ev,cart,changed,extras,intent){
       const key=JSON.stringify([row.quote,opts])
       const picked=cart.decisions60?.[key]||''
       const choice=opts.indexOf(picked)
-      for(const v of [...opts,'']){
+      const decide=v=>{if(cart.decisions60?.[key]===v)return;cart.decisions60??={};cart.decisions60[key]=v;changed();render()}
+      if(globalThis.commands110)commands110.decisions(tools,opts,picked,decide)
+      else for(const v of [...opts,'']){
         const btn=el('button',v||'未决定')
         btn.type='button';btn.dataset.pick60=v
         btn.setAttribute('aria-pressed',String(picked===v))
-        btn.onclick=()=>{if(cart.decisions60?.[key]===v)return;cart.decisions60??={};cart.decisions60[key]=v;changed();render()}
+        btn.onclick=()=>decide(v)
         tools.append(btn)
       }
       if(row.proof)item.append(el('small',row.proof))
@@ -43,9 +46,8 @@ function configure60(card,rows,ev,cart,changed,extras,intent){
           }
           item.append(panel)
         }
-        const confirm=el('button',cart.confirm61?.[key]?'已核对两行丝印 · 撤销':'我已对照 PCB 确认上述两行对应关系')
-        confirm.type='button'
-        confirm.onclick=()=>{cart.confirm61??={};cart.confirm61[key]=!cart.confirm61[key];changed();render()}
+        const confirm=command(cart.confirm61?.[key]?'已核对两行丝印 · 撤销':'我已对照 PCB 确认上述两行对应关系',
+          ()=>{cart.confirm61??={};cart.confirm61[key]=!cart.confirm61[key];changed();render()})
         item.append(confirm)
       }
       const valid=(row.countable||row.defaults61?.includes(row.refs[choice]))&&choice>=0&&row.refs.every(r=>parts.has(r))&&(!row.confirm61||cart.confirm61?.[key])
@@ -70,9 +72,7 @@ function configure60(card,rows,ev,cart,changed,extras,intent){
         if(part.issue&&!row.refs.includes(ref))detail.append(el('p',part.issue,'gap46'))
         if(part.peers60?.length)detail.append(el('p','同网器件线索 · '+part.peers60.join('、')+'，仅表示同网。'))
         if(card.locate59){
-          const locate=el('button','查看 '+ref+' 在板上的位置')
-          locate.type='button'
-          locate.onclick=()=>{card.locate59(ref);card.querySelector('.mount59 svg')?.scrollIntoView({block:'center'})}
+          const locate=command('查看 '+ref+' 在板上的位置',()=>{card.locate59(ref);card.querySelector('.mount59 svg')?.scrollIntoView({block:'center'})})
           detail.append(locate)
         }
         item.append(detail)

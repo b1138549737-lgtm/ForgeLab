@@ -71,7 +71,7 @@ function mountLook66(){
 function hero66(art){
  const hero=art.closest('.hero')
  if(!hero)return
- const control=window.control108?.('button')||document.createElement('button')
+ const control=document.createElement('button')
  control.className='heroControl66';control.textContent='分层示意  ↗';control.setAttribute('aria-pressed','false')
  control.onclick=()=>{
    const open=hero.classList.toggle('open66')

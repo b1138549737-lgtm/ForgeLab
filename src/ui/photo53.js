@@ -1,10 +1,11 @@
 window.photo53=function(root,examples,ctx={}){
- const node=(tag,s='',cls='')=>{const x=(globalThis.control108?.(tag)||document.createElement(tag));x.textContent=s;x.className=cls;return x}
- const btn=(s,f)=>{const b=node('button',s);b.type='button';b.onclick=f;return b}
- const bar=node('div','','bar53'),chips=node('div','','bar53'),panel=node('div','','panel53'),info=node('div','','info53'),view=node('div','','view53'),msg=node('p','','msg53'),photo=node('img'),box=node('div','','picture53'),source=node('select'),stamp=node('small')
  root.classList.add('photo53')
  const names={SW6:'FEL',SW1:'PWR',USB1:'USB-C',U4:'主控',U6:'存储',FPC1:'屏座 1',FPC2:'屏座 2'}
  const notes={SW6:'找侧边五颗相邻按键中靠近 USB 端的那颗。先在同版 PCB 对照 SW6 与 FEL 丝印，不凭照片按键。',SW1:'看靠近 USB 端、与其他键间隔较大的轻触开关。它对应 PWR，不是旧教程里的拨杆。',USB1:'在底边中间找 Type-C 数据口。先检查数据线是否支持传输，别把其他开孔当接口。',U4:'F1C200S 位于屏幕后方。此处只显示 PCB 投影位置，不能用来判断芯片是否已焊好。',U6:'W25N01 存储芯片在内部，需裸板照片才能核对焊接和方向。',FPC1:'装配层提示老五屏下接。核对排线触点和屏背型号后再选。',FPC2:'装配层提示通用屏上接。不能只看外形判定屏厂。'}
+ if(window.maps110)return maps110.photo(root,examples,ctx,names,notes,key=>api.sample53(key))
+ const node=(tag,s='',cls='')=>{const x=document.createElement(tag);x.textContent=s;x.className=cls;return x}
+ const btn=(s,f)=>{const b=node('button',s);b.type='button';b.onclick=f;return b}
+ const bar=node('div','','bar53'),chips=node('div','','bar53'),panel=node('div','','panel53'),info=node('div','','info53'),view=node('div','','view53'),msg=node('p','','msg53'),photo=node('img'),box=node('div','','picture53'),source=node('select'),stamp=node('small')
  const tools=node('div','','bar53'),status=node('small'),feedback=node('div','','bar53')
  let depth=1
  if(ctx.new54){
@@ -16,7 +17,7 @@ window.photo53=function(root,examples,ctx={}){
    jump('sI3','斜视对照 · 作者照','SW1')
    jump('s250','找接口 · 旧参考帧','USB1')
    const candidates=Object.keys(examples).filter(k=>examples[k].detail)
-   const panel=candidates.find(k=>examples[k].detail.panel&&examples[k].result.anchors)||candidates.find(k=>examples[k].detail.panel)
+   const panel=candidates.find(k=>examples[k].detail.panel&&examples[k].result?.anchors)||candidates.find(k=>examples[k].detail.panel)
    if(panel)jump(panel,'看屏幕 · 整片筛选','FPC1')
    if(candidates.length)tools.append(node('small','本机示例 · 整片采样 917 帧 · 只圈有画面依据的位置，未确认的键号请回到作者照。'))
  }
@@ -52,11 +53,13 @@ window.photo53=function(root,examples,ctx={}){
  let current,ref=ctx.prefer||'SW6',manual=false,points=[],ticket='',serial=0
  photo.alt='通行证实物定位'
  for(const [k,o] of Object.entries(examples))source.add(new Option(o.label,k))
- function circle(p,label,cls=''){
-   const mark=node('span',label,cls+' pin53');mark.style.left=p[0]*100+'%';mark.style.top=p[1]*100+'%';box.append(mark)
+ const marks=[]
+ function circle(p,label,cls='',host=box){
+   if(host===box)marks.push([p,label,cls])
+   const mark=node('span',label,cls+' pin53');mark.style.left=p[0]*100+'%';mark.style.top=p[1]*100+'%';host.append(mark)
  }
  function draw(){
-   box.replaceChildren(photo);guide()
+   marks.length=0;box.replaceChildren(photo);guide()
    for(const b of chips.children)b.classList.toggle('on',b.dataset.ref===ref)
    const result=current?.result
    info.replaceChildren(node('small',ctx.stage||'定位练习 · 先确认挂绳端和 USB 端'),node('h3',ref+'　'+names[ref]),node('p',notes[ref]))
@@ -112,7 +115,7 @@ window.photo53=function(root,examples,ctx={}){
    const v=++serial,key=source.value,o=examples[key]
    if(!o)return
    if(o.image){show(o);return}
-   current=null;ticket='';manual=false;feedback.replaceChildren();info.replaceChildren();stamp.textContent='';photo.removeAttribute('src');box.replaceChildren();msg.textContent='正在读取本机示例…'
+   current=null;ticket='';manual=false;feedback.replaceChildren();info.replaceChildren();stamp.textContent='';photo.removeAttribute('src');marks.length=0;box.replaceChildren();msg.textContent='正在读取本机示例…'
    try{
      const image=o.live?(await ctx.call('video',{tag:ctx.tag,at:o.at})).image:await api.sample53(key)
      if(v!==serial||!root.isConnected)return
@@ -123,7 +126,10 @@ window.photo53=function(root,examples,ctx={}){
  bar.append(source,stamp)
  box.onclick=async ev=>{
    if(!manual){
-     const d=node('dialog','','zoom53'),copy=box.cloneNode(true)
+     const d=node('dialog','','zoom53'),copy=node('div','','picture53'),image=node('img')
+     if(photo.hasAttribute('src'))image.src=photo.src
+     image.alt=photo.alt;copy.append(image)
+     for(const m of marks)circle(...m,copy)
      d.append(copy,btn('关闭',()=>d.close()));d.onclose=()=>d.remove();document.body.append(d);d.showModal();return
    }
    if(points.length>=4)return
@@ -178,7 +184,7 @@ window.attach53=function(root,pack,ctx){
  const stage=['','获取工程 · 找到接口方向','','采购 · 对照屏座型号','装配 · 核对排线方向','烧录准备 · 先辨认 FEL 和 PWR','验收 · 核对接口和启动现象'][pos]
  const choose=ref=>{
    const s=root.querySelector('.side52 select')
-   s.value=ref;s.onchange()
+   s.value=ref;s.dispatchEvent(new Event('change',{bubbles:true}))
    root.querySelector('.main52').scrollIntoView({block:'center'})
  }
  const examples=window.samples53?.digest===pack.digest?{...window.samples53.examples}:{}

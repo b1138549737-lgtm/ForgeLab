@@ -1,3 +1,4 @@
+import { BoardArt } from "./boardArt110"
 import { useState, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { flushSync } from "react-dom"
@@ -12,7 +13,7 @@ type Exercise = {
 }
 type Dashboard = {
   page:Page, projects:Project[], location103:string, paths:Record<string,string>,
-  filter:string, art:()=>string, still66:()=>boolean,
+  filter:string, still66:()=>boolean,
   nav:(to:Page)=>void, toggleRail:()=>void, theme:()=>void, searchBox:()=>void,
   start:()=>void, guide:()=>void, example:(rev?:"A"|"B")=>void, eda:()=>void,
   analyze:(id:string)=>void, filterBy:(query:string)=>void, closeD:()=>void,
@@ -61,8 +62,6 @@ function LinkField({h,id}:{h:Dashboard,id:"url"|"newurl"}) {
 }
 function Hero({h}:{h:Dashboard}) {
   const [open,setOpen]=useState(false)
-  // art() emits only the application's constant vector drawing, never project data.
-  const [drawing]=useState(()=>({__html:h.art()}))
   return <Card className={open?"hero open66":"hero"} onPointerMove={event=>{
     const rect=event.currentTarget.getBoundingClientRect()
     event.currentTarget.style.setProperty('--light-x',((event.clientX-rect.left)/rect.width*100)+'%')
@@ -70,7 +69,7 @@ function Hero({h}:{h:Dashboard}) {
     const art=event.currentTarget.querySelector<SVGElement>(".art")
     if(art&&!h.still66()) art.style.transform="translate("+((event.clientX/innerWidth-.55)*14)+"px,"+((event.clientY/innerHeight-.25)*12)+"px)"
   }}>
-    <div style={{display:"contents"}} dangerouslySetInnerHTML={drawing}/>
+    <BoardArt/>
     <div className="heroText">
       <div className="row tick" style={{color:"#c7fcf2",marginBottom:10}}><Icon h={h} icon="spark"/> AI 复刻向导</div>
       <h2>从一个链接，开始复刻</h2><p>把项目资料、图纸和物料表，整理成一步步的操作指南。</p>

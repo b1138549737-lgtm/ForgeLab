@@ -14,10 +14,10 @@ function manualPanel(host,btn){
  const local=btn('仅查本机',()=>search('offline'))
  const lookup=btn('补齐缺失手册',()=>search('search'))
  const refresh=btn('刷新本板',()=>search('refresh'))
- box.ontoggle=()=>{if(box.open){info();if(!results.childNodes.length&&!lookup.disabled)search('offline')}}
+ box.ontoggle=()=>{if(box.open){info();if(!results.childNodes.length&&!liveButton110(lookup).disabled)search('offline')}}
  async function search(mode){
-  local.disabled=refresh.disabled=remove.disabled=true
-  lookup.disabled=true
+  liveButton110(local).disabled=liveButton110(refresh).disabled=liveButton110(remove).disabled=true
+  liveButton110(lookup).disabled=true
   try{
    const models=await api.manual_models(id,tag)
    if(!valid())return
@@ -54,7 +54,7 @@ function manualPanel(host,btn){
    const answer=el('section',''),ask=btn('请 AI 讲解工作过程',async()=>{
     if(!secret){answer.textContent='请先启用 Go。';return}
     if(!confirm('向 Go 发送以下器件、网络、程序与厂商摘录。仅确认可分享资料后继续。\n'+JSON.stringify(report)))return
-    ask.disabled=true;answer.textContent='正在整理…'
+    liveButton110(ask).disabled=true;answer.textContent='正在整理…'
     try{
      const items=await api.manual_explain(id,tag,secret,report)
      if(!valid()||!answer.isConnected)return
@@ -91,7 +91,7 @@ function manualPanel(host,btn){
       part.append(t)
       }
      }
-    }catch{answer.textContent='讲解请求失败，原始检索结果已保留。'}finally{ask.disabled=false}
+    }catch{answer.textContent='讲解请求失败，原始检索结果已保留。'}finally{liveButton110(ask).disabled=false}
    })
    results.append(ask,answer,el('p','分级只决定查资料的顺序，不代表必装或选装。'),...groups)
    for(const d of docs){
@@ -101,7 +101,7 @@ function manualPanel(host,btn){
     if(d.url)row.append(btn('复制 PDF 地址',async()=>{try{await navigator.clipboard.writeText(d.url)}catch{row.append(el('p',d.url))}}))
     row.append(el('small',d.reason));groups[d.priority].append(row)
    }
-  }catch{results.textContent='检索未完成，请重新核对当前板和网络。'}finally{local.disabled=refresh.disabled=lookup.disabled=remove.disabled=false;info()}
+  }catch{results.textContent='检索未完成，请重新核对当前板和网络。'}finally{liveButton110(local).disabled=liveButton110(refresh).disabled=liveButton110(lookup).disabled=liveButton110(remove).disabled=false;info()}
  }
  box.append(el('p','首次可先看下方内置手册卡。联网只补缺项，已查资料可离线复用。'),badge,el('div',''),lookup,local,refresh,remove,results);host.append(box)
 }
@@ -123,7 +123,7 @@ function sheetPanel(host,btn){
   root.append(el('p','匹配 '+cards.length+' 个位号 · 只覆盖已核对的型号。手册说明器件能力，实际功能还要核对固件。'))
   for(const [i,c] of cards.entries()){
    const box=el('section','','sheet23')
-   const link=btn('复制来源链接',async()=>{try{await navigator.clipboard.writeText(c.url);link.textContent='已复制'}catch{link.textContent=c.url}})
+   const link=btn('复制来源链接',async()=>{try{await navigator.clipboard.writeText(c.url);liveButton110(link).textContent='已复制'}catch{liveButton110(link).textContent=c.url}})
    box.append(el('strong',c.ref+'　'+c.model),el('p',c.description),el('small',c.title),link)
    for(const f of c.facts)box.append(el('p',f))
    if(!c.facts.length)box.append(el('p','无可核对的引脚路径。请补原理图网表和 PCB。'))
@@ -132,14 +132,14 @@ function sheetPanel(host,btn){
    const ask=btn('用新手能懂的话解释',async()=>{
     if(!secret){result.textContent='请先启用 Go。';return}
     if(!confirm('向 Go 发送本板以下手册和公开证据摘要，不含文件或照片。\n'+JSON.stringify(cards.map(({url,...x})=>x))))return
-    ask.disabled=true;result.textContent='正在核对…'
+    liveButton110(ask).disabled=true;result.textContent='正在核对…'
     let a='',timer
     try{a=await Promise.race([api.sheet_tutor(id,tag,secret,cards,i),new Promise(resolve=>{timer=setTimeout(()=>resolve(''),45000)})])}catch{}finally{clearTimeout(timer)}
     if(!valid())return
-    ask.disabled=false
+    liveButton110(ask).disabled=false
     result.textContent=a?'AI 解释 · '+a:'未获得能核对的解释，请保留上面的手册与图纸依据。'
    })
-   ask.disabled=c.conflict
+   liveButton110(ask).disabled=c.conflict
    box.append(ask,result)
    root.append(box)
   }
@@ -162,27 +162,31 @@ function topologyPanel(host,btn){
   if(!valid())return
   if(!report?.preview){panel.append(el('p','未取得唯一对应的板卡和型号清单，请先补同版资料。'));return}
   const {local,preview}=report
-  const select=el('select',''),graph=el('div',''),feedback=el('div','','feedback22'),reply=el('p','')
+  const network110=el('span','');network110.style.display='contents'
+  if(globalThis.commands110)commands110.network(network110,local)
+  const select=network110.querySelector('select')||el('select',''),graph=el('div',''),feedback=el('div','','feedback22'),reply=el('p','')
+  if(!globalThis.commands110){
   select.setAttribute('aria-label','选择网络')
   select.append(new Option('整板概览 · '+local.length+' 条可对照网络','-1'))
   local.forEach((r,i)=>select.append(new Option(r.net+' · '+(r.hints.join(' / ')||r.ends.length+' 个端点'),i)))
+  }
   const explain=btn('请 AI 讲解',async()=>{
    if(!secret){reply.textContent='请先启用 Go。';return}
    if(!confirm('发送以下公开型号、网络端点摘要和选中反馈给 Go，不含坐标或工程文件。\n'+state+'\n'+JSON.stringify(preview)))return
    const turn=++seq
-   explain.disabled=true;reply.textContent='正在对照证据…'
+   liveButton110(explain).disabled=true;reply.textContent='正在对照证据…'
    let answer=''
    let timeout
    try{
     answer=await Promise.race([api.topology_help(id,tag,secret,preview,Number(select.value),state),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),45000)})])
    }catch{}finally{clearTimeout(timeout)}
    if(!valid()||turn!==seq)return
-   explain.disabled=false
+   liveButton110(explain).disabled=false
    reply.textContent=answer===null?'等待超过 45 秒，已停止等待。先按本地证据核对。':answer?'AI 推测 · '+answer:'本次讲解未通过核对或请求未完成，请先看本地端点。'
   })
-  panel.append(select,graph,feedback,explain,reply)
+  panel.append(globalThis.commands110?network110:select,graph,feedback,explain,reply)
   let seq=0,state='讲解本板'
-  function clear(){seq++;explain.disabled=false;reply.textContent=''}
+  function clear(){seq++;liveButton110(explain).disabled=false;reply.textContent=''}
   function draw(){
    clear();state='讲解本板';graph.replaceChildren();feedback.replaceChildren()
    const row=local[Number(select.value)]
@@ -230,7 +234,7 @@ function functionPanel(host,btn,board){
  host.append(panel)
  const valid=()=>panel.isConnected&&owner===data&&id===liveId&&tag===publicTag
  const run=btn('分析本板功能',async()=>{
-  run.disabled=true
+  liveButton110(run).disabled=true
   try{
    const input=await api.function_input(id,tag)
    if(!valid())return
@@ -244,11 +248,11 @@ function functionPanel(host,btn,board){
    if(!functionCache.has(owner))functionCache.set(owner,new Map())
    const record={groups,input}
    functionCache.get(owner).set(tag,record);show(record)
-  }catch{body.textContent='分析未完成，原清单已保留。'}finally{run.disabled=false}
+  }catch{body.textContent='分析未完成，原清单已保留。'}finally{liveButton110(run).disabled=false}
  })
  controls.append(run);manualPanel(panel,btn);sheetPanel(panel,btn);topologyPanel(panel,btn)
  function show({groups,input}){
-  run.textContent='重新分析'
+  liveButton110(run).textContent='重新分析'
   const tabs=el('div','','wActions'),view=el('div','')
   const locate=board&&input.source==='工程'
   body.replaceChildren(el('small',locate?'选择功能打开 PCB · 青色为同组，黄色为当前器件':'只有物料线索。请先从原页设计图另存可编辑 PCB，再在第 2 步关联。'),tabs,view)
@@ -276,13 +280,17 @@ function functionPanel(host,btn,board){
    trace.append(btn('这个功能异常，开始排查',()=>check(0)))
    if(open&&refs.length&&valid())window.focusFunction(g.name,refs,g.lesson)
   }
-  const symptom=el('select','')
-  symptom.setAttribute('aria-label','按现象查找功能')
-  symptom.append(new Option('遇到问题？选择现象',''))
   const cases={'屏幕无画面':['显示','接口','主控'],'读数异常':['传感','主控'],'按键没反应':['按键','开关','主控'],'没有声音':['声音','接口'],'灯光异常':['灯光','主控'],'无法启动':['电源','主控','时钟'],'无线异常':['无线','主控']}
-  for(const name in cases)symptom.append(new Option(name,name))
+  const symptoms110=el('span','');symptoms110.style.display='contents'
+  if(globalThis.commands110)commands110.symptom(symptoms110,Object.keys(cases))
+  const symptom=symptoms110.querySelector('select')||el('select','')
+  if(!globalThis.commands110){
+    symptom.setAttribute('aria-label','按现象查找功能')
+    symptom.append(new Option('遇到问题？选择现象',''))
+    for(const name in cases)symptom.append(new Option(name,name))
+  }
   const tip=el('p','')
-  body.insertBefore(symptom,tabs);body.insertBefore(tip,tabs)
+  body.insertBefore(globalThis.commands110?symptoms110:symptom,tabs);body.insertBefore(tip,tabs)
   symptom.onchange=()=>{
    const names=cases[symptom.value]||[],matched=names.map(n=>groups.find(g=>g.name===n)).filter(Boolean)
    tip.textContent=matched.length?'排查顺序建议 · '+matched.map(g=>g.name).join(' → ')+'。仅供定位，不能据此认定损坏。':'未找到对应功能，先补同版资料。'
@@ -350,10 +358,12 @@ function attachNavigator(card,step,board,missing,btn){
   try{items=await api.circuit_map(id,tag)}catch{}
   if(!panel.isConnected||id!==data.id||publicTag!==tag)return
   if(!items?.length){panel.append(el('p','未找到同版器件。请补对应 BOM、原理图网表和 PCB。'));return}
-  const select=el('select',''),view=el('div','')
+  const parts110=el('span','');parts110.style.display='contents'
+  if(globalThis.commands110)commands110.part(parts110,items)
+  const select=parts110.querySelector('select')||el('select',''),view=el('div','')
   select.setAttribute('aria-label','选择器件位号')
-  for(const x of items)select.append(new Option(x.tag+' · '+x.ref+'　'+x.model,x.ref))
-  panel.append(select,view)
+  if(!globalThis.commands110)for(const x of items)select.append(new Option(x.tag+' · '+x.ref+'　'+x.model,x.ref))
+  panel.append(globalThis.commands110?parts110:select,view)
   select.onchange=()=>{
    const x=items[select.selectedIndex]
    view.replaceChildren(el('p','本地判断 · '+x.role))

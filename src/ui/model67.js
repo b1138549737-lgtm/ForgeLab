@@ -59,12 +59,13 @@ async function real67(){
   scene66=window.ForgeScene66.real(box,result.meshes,layer,()=>{if(ticket===sceneTicket66)close3D66()},still66,b,$('svg').querySelector('path')?.getBBox())
   old.dispose();previous?.remove()
   busy.textContent='专业版 STEP · '+result.meshes.length+' 个网格 · '+result.faces.toLocaleString()+' 个三角面'
-  renderGuide108($('steps66'),'<div class="row66">'+btn('重置视角','scene66.reset()')+btn('装配示意','open3D66(true)')+btn('返回 2D','close3D66()','blue')+'</div><small>库模型可能缺件 · 没有验证每个器件的实物尺寸和装配间隙</small>')
   const layers=scene66.snapshot().skins
+  if(!globalThis.pcb110){
+  $('steps66').innerHTML='<div class="row66">'+btn('重置视角','scene66.reset()')+btn('装配示意','open3D66(true)')+btn('返回 2D','close3D66()','blue')+'</div><small>库模型可能缺件 · 没有验证每个器件的实物尺寸和装配间隙</small>'
   if(layers){
     const tools=document.createElement('div');tools.id='skin71'
     for(const [mode,label] of ['原模型','线路与丝印','透视器件'].entries()){
-      const button=(window.control108||document.createElement.bind(document))('button')
+      const button=document.createElement('button')
       button.textContent=label
       button.setAttribute('aria-pressed',String(mode===1))
       button.onclick=()=>{
@@ -75,6 +76,7 @@ async function real67(){
     }
     $('steps66').append(tools)
   }
+  }
   const names=new Map()
   for(const [key,indices] of result.nodes){
     if(!lookup64(key))continue
@@ -82,10 +84,15 @@ async function real67(){
     names.set(id,names.has(id)?null:indices)
   }
   const refs=[...names.keys()].filter(key=>names.get(key)?.length).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
-  const picker=(window.control108||document.createElement.bind(document))('select')
+  const zoomIn=()=>{if(coach68?.meter){show73();return}if(picker.value)select(true);else toast('先选择位号')}
+  if(globalThis.pcb110)pcb110.model($('steps66'),{refs,layers:!!layers,zoom:zoomIn,reset:()=>scene66.reset(),
+    sketch:()=>open3D66(true),close:close3D66,display:i=>scene66.display71(i)})
+  const picker=globalThis.pcb110?$('stepRefs67'):document.createElement('select')
+  if(!globalThis.pcb110){
   picker.id='stepRefs67';picker.setAttribute('aria-label','定位真实 STEP 器件')
   picker.add(new Option('全部 · '+refs.length+' 个位号',''))
   for(const key of refs)picker.add(new Option(key,key))
+  }
   const select=(closeUp=false)=>{
     const key=picker.value,indices=names.get(key)||[]
     if(coach68?.meter){coach68.meter=null;coachPage68(coach68.i)}
@@ -115,11 +122,13 @@ async function real67(){
   scene66.focus73=(ref,side)=>scene66.focus(names.get(ref)||[],side||layer)
   scene66.net72=(row,refs,play,side=layer)=>scene66.trace72(row,refs.flatMap(ref=>names.get(ref)||[]),side,play)
   picker.onchange=select
-  const zoom=(window.control108||document.createElement.bind(document))('button')
-  zoom.textContent='局部放大';zoom.onclick=()=>{if(coach68?.meter){show73();return}if(picker.value)select(true);else toast('先选择位号')}
+  if(!globalThis.pcb110){
+  const zoom=document.createElement('button')
+  zoom.textContent='局部放大';zoom.onclick=zoomIn
   $('steps66').querySelector('.row66').prepend(zoom)
   $('steps66').querySelector('small').textContent='已加载工程模型'+' · '+refs.length+' 个位号可定位 · '+(layers?'工程图层增强色':'未匹配板面，查看 2D 线路')
   $('steps66').querySelector('.row66').prepend(picker)
+  }
   if(batch104)locateGroup104()
   else if(part&&refs.includes(part.ref.toUpperCase())){picker.value=part.ref.toUpperCase();select()}
   else if(part)busy.textContent=part.ref+' 无唯一模型，请返回 2D 核对焊盘'

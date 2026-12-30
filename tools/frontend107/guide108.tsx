@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { Button } from './button'
 import { Input, NativeSelect } from './controls108'
-import { fragment108 } from './fragment108'
+import { StepBody,type StepProps } from './steps110'
 
 type Action = () => void
 type GuideHost = {
@@ -22,7 +22,7 @@ type Toolbar = {
   center: Action
   open3D66: Action
 }
-type Page = {
+type Page = StepProps & {
   k: number
   verified: number
   headline: string
@@ -30,7 +30,6 @@ type Page = {
   condition: string
   lock: string
   hint: string
-  step: string
   host: GuideHost
   guard: Action
 }
@@ -140,8 +139,7 @@ function Step(page: Page) {
       <span className="progress101">已确认 {page.verified} / 7</span>
     </div>
     <h1 id="headline101" tabIndex={-1}>{page.headline}</h1>
-    {fragment108(page.hint)}
-    {fragment108(page.step)}
+    <StepBody {...page}/>
     <Footer {...page}/>
   </>
 }
@@ -155,7 +153,8 @@ function mount(target: Element, content: React.ReactNode) {
 // native handlers. A fresh boundary prevents reconciliation with moved nodes.
 function replace(id: string, content: React.ReactNode) {
   const old = document.getElementById(id)!
-  const fresh = old.cloneNode(false) as HTMLElement
+  const fresh = document.createElement('div')
+  for(const attr of old.attributes)fresh.setAttribute(attr.name,attr.value)
   mount(fresh,content)
   old.replaceWith(fresh)
   if(id==='content'){
@@ -183,11 +182,5 @@ export function installGuide108() {
     },
     paint:(page:Page) => replace('content',<Step {...page}/>),
     faces:(options:Layers) => replace('faces',<LayerTools {...options}/>),
-    // These templates keep their native, already-bound event attributes.
-    renderHtml:(target:Element,html:string) => {
-      const holder = document.createElement('div')
-      mount(holder,fragment108(html))
-      target.replaceChildren(...holder.childNodes)
-    }
   }})
 }

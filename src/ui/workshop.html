@@ -140,7 +140,10 @@ button.primary,#go{background:#08786b;color:white}button.primary:hover,#go:hover
 <script>
 const $=id=>document.getElementById(id),names=['准备材料','下载与加工','焊接与装配','烧录准备','运行验收'],hints=['核对板版和选配件，确认型号、封装与数量。','检查制板文件、结构件和说明是否属于同一版。','对照原图核对方向、尺寸和顺序。','先确认芯片、固件版本和工具，禁止盲刷。','用作者给出的预期现象逐项核验。']
 let secret='',data={},checked=new Set(),stage=0,active=false,api,previous='',pendingDocs=null
-function el(t,text,cls){const x=window.control108?.(t)||document.createElement(t);x.textContent=text;if(cls)x.className=cls;return x}
+function el(t,text,cls){const x=document.createElement(t);x.textContent=text;if(cls)x.className=cls;return x}
+const checklistUI=globalThis.checklist110
+const liveButton110=node=>node.tagName==='BUTTON'?node:node.querySelector('button')
+function zoom110(src){$('bigpic').src=src;$('photozoom').showModal()}
 let pictures={},pendingPics={},ticket='',liveId=null
 function photo(src){
  const img=el('img','');img.src=src;img.className='eimg';img.alt='点击放大原页配图'
@@ -297,7 +300,7 @@ function wizard(){
  const desc=stdStep?'从原页设计图进入标准版，选中主板 PCB。导出物料表或 PCB 源文件，留意文件对应的板版。':description
  const help=stdStep?'打开有铜线和焊盘的页面。若只有原理图，向作者索取 PCB 与对应的制板包。':tip
  const rail=el('aside','','rail'),body=el('section','','lessonCard')
- const btn=(label,fn,style='')=>{const b=el('button',label,style);b.onclick=fn;return b}
+ const btn=globalThis.commands110?.action||((label,fn,style='')=>{const b=el('button',label,style);b.onclick=fn;return b})
  const save=async(k)=>{
   const feedback=el('div','请选择新的保存位置…');feedback.setAttribute('role','status');box.append(feedback)
   try{feedback.textContent=await window.saveArtifact(k)}catch{feedback.textContent='保存未完成，请重新检查关联工程。'}
@@ -307,9 +310,9 @@ function wizard(){
  const open=async()=>{if($('url').value.trim()!==data.url){$('msg').textContent='链接已变化，请重新读取';return}
  if(liveId){const m=await api.locate_design(liveId);if(!m.includes('重新打开')){$('msg').textContent=m;return}}
  $('portal').click()}
- rail.append(el('strong','复刻向导'),el('small','已确认 '+verified+' / 7'))
- const meter=el('progress','');meter.max=7;meter.value=verified;meter.setAttribute('aria-label','已确认步骤');rail.append(meter)
- route.forEach((item,i)=>{let b=btn('',()=>goStep(i),i===pos?'here':'')
+ if(!globalThis.commands110)rail.append(el('strong','复刻向导'),el('small','已确认 '+verified+' / 7'))
+ const meter=el('progress','');meter.max=7;meter.value=verified;meter.setAttribute('aria-label','已确认步骤');if(!globalThis.commands110)rail.append(meter)
+ if(!globalThis.commands110)route.forEach((item,i)=>{let b=btn('',()=>goStep(i),i===pos?'here':'')
  b.append(el('span',i<verified?'✓':String(i+1).padStart(2,'0')),el('b',item[0]));if(i===pos)b.setAttribute('aria-current','step');rail.append(b)})
  root.append(rail,body)
  const focus=el('div','');focus.id='focus39'
@@ -506,14 +509,14 @@ function wizard(){
   matches.slice(0,6).forEach(fact)
   if(!matches.length&&liveId&&!fw?.entries.length&&[...(fw?.packages||[]),...(fw?.clues||[])].some(x=>/\.rar\b/i.test(x))){
    const project=data,check=btn('重读原页 RAR 目录',async()=>{
-    check.disabled=true;check.textContent='正在核实目录…'
+    liveButton110(check).disabled=true;liveButton110(check).textContent='正在核实目录…'
     try{
      const r=await api.retry_programs(project.id)
      if(project!==data)return
      if(r.error){fact(r.error);return}
      for(const [name,inventory] of Object.entries(r.items))project.groups[3].unshift({name:'核对压缩包 · '+name,source:'原页 RAR 目录',text:'只核实了文件名，未验证固件与源码同版。',hold:true,inventory})
      render()
-    }finally{check.disabled=false;check.textContent='重读原页 RAR 目录'}
+    }finally{liveButton110(check).disabled=false;liveButton110(check).textContent='重读原页 RAR 目录'}
    });actions.append(check)
   }
   if(isCore())fact('作者使用 MounRiver Studio 2 和 WCH-Link 下载器。先确认芯片后缀 F4U6 和调试接口。不要把 HEX 文件名当成板版证明。')
@@ -527,12 +530,16 @@ function wizard(){
  }
  
  
- const note=el('textarea','');note.rows=2;note.className='stepNote';note.value=notes[pos]||'';note.placeholder=pos===6?'请填写真实观察结果与差异' :pos===5?'记录程序版本和实际结果，或无需烧录的依据':'可选 · 记录疑问或核对结果，仅随进度导出'
+ const placeholder110=pos===6?'请填写真实观察结果与差异' :pos===5?'记录程序版本和实际结果，或无需烧录的依据':'可选 · 记录疑问或核对结果，仅随进度导出'
+ const block110=el('div','');block110.style.display='contents'
+ if(checklistUI)checklistUI.note(block110,notes[pos]||'',placeholder110)
+ const note=checklistUI?block110.querySelector('textarea'):el('textarea','')
+ if(!checklistUI){note.rows=2;note.className='stepNote';note.value=notes[pos]||'';note.placeholder=placeholder110}
  note.oninput=()=>{const changed=!!notes[pos]?.trim()!==!!note.value.trim();notes[pos]=note.value
   if(pos>=5&&verified>pos&&blocker()){
     verified=pos;invalidate98(cart);setTimeout(wizard,0)
   }
-  refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(note)
+  refresh();if(changed)body.dispatchEvent(new Event('scopechange'));spaceChanged()};note.maxLength=800;body.append(checklistUI?block110:note)
  const localStop44=window.coach44?.noteHelp(note,pos)
  const status=el('div','','wStatus');status.setAttribute('role','status')
  const foot=el('div','','wActions')
@@ -579,7 +586,7 @@ function wizard(){
  body.addEventListener('progress101',()=>refresh())
  body.addEventListener('flashcheck',()=>refresh())
  const advance=btn(pos===6?'确认自查完成':'确认并继续 →',()=>{if(blocker()||pos!==verified)return;verified++;goStep(Math.min(verified,6))},'primary')
- function refresh(){const msg=blocker();advance.disabled=!!msg;status.textContent=msg}
+ function refresh(){const msg=blocker();liveButton110(advance).disabled=!!msg;status.textContent=msg}
  body.append(el('b',pos<verified?'✓ '+done:'确认条件 · '+done),status,foot)
  if(pos>0)foot.append(btn('上一步',()=>goStep(pos-1)))
  foot.append(btn('查资料',details))
@@ -676,10 +683,15 @@ function drawKit(body,btn){
  const fields={}
  for(const row of k.boards){
   const label=el('label',row.tag+' '+row.name+' · '+row.action+'　')
+  if(checklistUI){
+    checklistUI.count(label,label.textContent,row.qty,!liveId)
+    fields[row.tag]=label.querySelector('input')
+  }else{
   const input=el('input','')
   input.type='number';input.min=0;input.max=50;input.step=1;input.value=row.qty;input.style.width='5em'
   input.disabled=!liveId;fields[row.tag]=input
   label.append(input,document.createTextNode(' 块'))
+  }
   panel.append(label,el('p',row.reason))
   if(row.action==='待核'&&!row.qty)panel.append(el('strong','这里的 0 表示还没确定数量。核对板名与用途后，填写实际需要的块数，再重算采购清单。'))
   if(row.quote)panel.append(el('small','依据 '+row.ref+' · '+row.quote))
@@ -767,7 +779,9 @@ function journey(){
  const board=linkedBoard?.url===data.url?linkedBoard:null
  const open=()=>{if($('url').value.trim()!==data.url){$('msg').textContent='请先恢复当前项目网址或重新生成计划。';return}
  if(liveId&&api.locate_design)api.locate_design(liveId).then(msg=>{if(msg.includes('重新打开'))$('portal').click();else $('msg').textContent=msg});else $('portal').click()}
+ const rows110=[]
  const action=(name,fn,main=false)=>{
+  if(checklistUI){rows110.push({label:name,run:fn,primary:main});return}
   const btn=el('button',name,main?'primary':'')
   btn.onclick=fn;actions.append(btn)
  }
@@ -789,15 +803,18 @@ function journey(){
   action('打开原页取工程',open,!board&&stage===0)
   action(board?'切换工程':'读取本地 PCB',()=>$('edaEntry').click(),!board&&stage!==0)
  }else action('返回焊接核对',()=>{stage=2;render()})
+ if(checklistUI)checklistUI.journey(actions,rows110)
  host.append(actions)
  if(stage===2||stage===4){
-  const refs=el('div','','photos')
+  const refs=el('div','','photos'),photos110=[]
   for(const [id,src] of Object.entries(pictures)){
    const item=data.groups.flat().find(x=>x.visual===id)
    if(!item)continue
+   if(checklistUI){photos110.push([id,src,item.name]);continue}
    const tag=el('button',id);tag.title=item.name;tag.onclick=()=>{ $('bigpic').src=src;$('photozoom').showModal() }
    const img=photo(src);img.onclick=null;tag.append(img);refs.append(tag)
   }
+  if(checklistUI)checklistUI.photos(refs,photos110,zoom110)
   if(refs.childElementCount)host.append(el('small','作者配图 · 点击放大，悬停查看 AI 观察'),refs)
  }
 }
@@ -814,11 +831,37 @@ function render(){
  const groups=data.groups||names.map(()=>[]),all=groups.flat(),done=all.filter(x=>checked.has(x.name)).length
  $('counter').textContent=done+' / '+all.length;$('progress').value=done/(all.length||1)
  $('title').textContent=data.title||'从一个项目链接开始';$('sub').textContent=data.title?'勾选亲自核实的事项。AI 摘录只供参考。':'贴入立创开源硬件项目链接，按步骤准备你的第一台设备。'
- if(guided&&data.groups){$('list').replaceChildren();return}
- $('nav').replaceChildren();names.forEach((n,i)=>{let b=el('button','',stage===i?'active':'');b.append(el('span','0'+(i+1),'num'),el('span',n,'grow'),el('small',groups[i].length||'–'));b.onclick=()=>{stage=i;render()};$('nav').append(b)})
- $('logs').textContent='';$('list').replaceChildren();$('next').hidden=stage>=4
+ if(guided&&data.groups){checklistUI?.clear($('list'));$('list').replaceChildren();return}
+ if(checklistUI){
+   const project=data
+   checklistUI.tasks($('nav'),$('list'),{groups,names,stage,pictures,checked,loaded:!!data.groups,
+     canRead:data.id===liveId,canCompare:!!secret&&data.id===liveId,zoom:zoom110,jump:jumpTo,
+     check:(name,done)=>{if(done)checked.add(name);else checked.delete(name)
+       const n=all.filter(x=>checked.has(x.name)).length
+       $('counter').textContent=n+' / '+all.length;$('progress').value=n/(all.length||1)},
+     go:(s,k)=>{stage=s;render();if(k!=null)$('list').querySelectorAll('article')[k]?.scrollIntoView({block:'center'})},
+     locate:async()=>{const result=await api.locate_design(project.id);if(project===data)$('msg').textContent=result},
+     save:async name=>{const result=await api.export_board(project.id,name);if(project===data)$('msg').textContent=result},
+     compare:async id=>{
+       const pic=await api.photo_preview()
+       if(project!==data)return
+       if(!pic){$('msg').textContent='未选择图片或格式不支持，请使用本地小型 JPG / PNG。';return}
+       compareRef=id;$('difference').textContent=''
+       $('pair').replaceChildren(photo(pictures[id]),photo(pic));$('compare').showModal()
+     },
+     locateRow:(i,j)=>{stage=0;render()
+       const tr=$('list').querySelectorAll('.bomwrap table')[i]?.rows[j+1]
+       if(tr){tr.closest('details').open=true;tr.classList.add('located');tr.scrollIntoView({block:'center'})}
+     }
+   })
+ }else{
+ $('nav').replaceChildren();names.forEach((n,i)=>{let b=el('button','', stage===i?'active':'');b.append(el('span','0'+(i+1),'num'),el('span',n,'grow'),el('small',groups[i].length||'–'));b.onclick=()=>{stage=i;render()};$('nav').append(b)})
+ $('list').replaceChildren()
+ }
+ $('logs').textContent='';$('next').hidden=stage>=4
  if(stage===5){$('step').textContent='资料读取记录';$('hint').textContent='P 正文 · A 附件 · D 工程和制板 · T 表格 · R 入口 · W 网页 · G 仓库 · F 文件';$('logs').textContent=(data.logs||[]).join('\n')||'暂无读取记录';return}
  $('step').textContent=names[stage];$('hint').textContent=hints[stage]+'  完成标志 · '+['能指出所选版本和未定物料','已核实文件归属及加工要求','能在图中定位关键部件并确认安装次序','已确认固件、芯片及官方说明相符','实际表现与作者描述一致，已记录差异'][stage]
+ if(checklistUI)return
  if(!groups[stage].length)$('list').append(el('div',data.groups?'本步骤缺少资料，请向作者确认。':'项目载入后，这里会列出具体任务和出处。','empty'))
  for(let x of groups[stage]){
  let a=el('article',''),l=el('label',''),c=el('input','');c.type='checkbox'
@@ -836,7 +879,7 @@ function render(){
    let td=el('td',''),i=groups[0].filter(t=>Array.isArray(t.bom)).indexOf(x),j=x.bom.indexOf(row)
    groups.forEach((g,s)=>g.forEach((task,k)=>{
     if(Array.isArray(task.links)&&task.links.some(p=>p?.[0]===i&&p?.[1]===j)){
-     let b=el('button',names[s]+' '+(k+1),'usage');b.title=task.name
+     let b=el('button',names[s]+' '+(k+1), 'usage');b.title=task.name
      b.onclick=()=>{stage=s;render();$('list').querySelectorAll('article')[k]?.scrollIntoView({block:'center'})}
      td.append(b)
     }
@@ -853,23 +896,23 @@ if(Array.isArray(x.inventory)){
  const ul=el('ul','');for(const row of x.inventory.slice(0,90))ul.append(el('li',String(row)));d.append(ul)
 }
 if(x.design&&data.id===liveId){
- const b=el('button','定位原页设计入口 ↗','usage')
+ const b=el('button','定位原页设计入口 ↗', 'usage')
  b.onclick=async()=>{$('msg').textContent=await api.locate_design(data.id)}
  a.append(b)
 }
 if(x.package&&data.id===liveId){
- const b=el('button','保存 '+x.package+' 原包','usage')
+ const b=el('button','保存 '+x.package+' 原包', 'usage')
  b.onclick=async()=>{$('msg').textContent=await api.export_board(data.id,x.package)}
  a.append(b)
 }
 if(x.tableName){
- const b=el('button','查看同板件物料表 ↗','usage');b.onclick=()=>jumpTo(x.tableName,0);a.append(b)
+ const b=el('button','查看同板件物料表 ↗', 'usage');b.onclick=()=>jumpTo(x.tableName,0);a.append(b)
 }
 if(Array.isArray(x.related))for(const n of x.related){
- const b=el('button',n,'usage');b.onclick=()=>jumpTo(n,1);a.append(b)
+ const b=el('button',n, 'usage');b.onclick=()=>jumpTo(n,1);a.append(b)
 }
 if(x.visual&&pictures[x.visual]&&secret&&data.id===liveId){
- const b=el('button','对照我的实物照片','usage')
+ const b=el('button','对照我的实物照片', 'usage')
  b.onclick=async()=>{
   const pic=await api.photo_preview()
   if(!pic){$('msg').textContent='未选择图片或格式不支持，请使用本地小型 JPG / PNG。';return}
@@ -927,10 +970,11 @@ async function fallback87(token,reason){
  if(token!==ticket)return
  if(!r.items?.length){$('captureState').textContent=reason+' '+(r.error||'');return}
   $('captureState').textContent='请核对上方工程名和板件。确认后会逐板读取，不会修改工程。'
+  if(checklistUI)return checklistUI.candidates(area,r.items,key=>{if(token===ticket)readProject86(key)})
   for(const item of r.items||[]){
    const card=document.createElement('section')
    card.style.cssText='background:white;color:#20344d;padding:12px;border-radius:10px;margin-top:10px'
-   const title=document.createElement('b'),desc=document.createElement('p'),confirm=(window.control108?.('button')||document.createElement('button'))
+   const title=document.createElement('b'),desc=document.createElement('p'),confirm=document.createElement('button')
    title.textContent=item.title+' · 当前 '+item.active
    desc.textContent='将读取 '+item.boards.length+' 块 PCB · '+item.boards.join('、')+'。网页版本未自动核实。'
    confirm.type='button';confirm.className='primary';confirm.textContent='确认是这个副本，读取 '+item.boards.length+' 块板'
@@ -958,7 +1002,7 @@ async function readProject86(key){
  update86()
  const clock86=setInterval(update86,1000)
  try{
-  $('localResult86').replaceChildren()
+  checklistUI?.clear($('localResult86'));$('localResult86').replaceChildren()
   const pcb=await api.acquire_public(token,key)
   if(ticket!==token)return
   $('captureState').textContent=pcb.error||pcb.label
@@ -973,9 +1017,8 @@ async function readProject86(key){
    $('excerpt').value=pcb.text
    $('edaHelp').hidden=true
    $('recap39').textContent='工程已加入本次资料。进入向导后，在「元件采购」点击有焊盘的位号可定位。'
-   const go87=el('button','进入复刻向导 →','primary')
-   go87.type='button'
-   go87.onclick=()=>$('usepage').click()
+   const go87=globalThis.commands110?.action('进入复刻向导 →',()=>$('usepage').click(),'primary')||el('button','进入复刻向导 →','primary')
+   if(!globalThis.commands110){go87.type='button';go87.onclick=()=>$('usepage').click()}
    if(!secret)status87.append(document.createElement('br'),go87)
    if(!secret)$('usepage').textContent='进入复刻向导'
   }
@@ -999,11 +1042,12 @@ async function preview(choose,ready){
  $('captureState').textContent=r.capture||'本次仅核对网页与附件，请单独检查工程。'
  $('retrySource').hidden=!ready||!!pendingDocs
  if(r.error){$('peek').close();$('msg').textContent=r.error+' 也可点「仅分析文字」生成教程，附件需另补。';return}
- $('localResult86').replaceChildren();$('captureState').className='';$('nofiles').hidden=false
+ checklistUI?.clear($('localResult86'));$('localResult86').replaceChildren();$('captureState').className='';$('nofiles').hidden=false
  $('readOpened').textContent='读取 PCB 与 BOM'; $('edaHelp').hidden=!r.token||!!pendingDocs||!!r.capture&&!r.noBoard; $('excerpt').value=r.text;pendingPics=r.images||{};ticket=r.token
- $('photos').replaceChildren()
+ checklistUI?.clear($('photos'));$('photos').replaceChildren()
  $('picinfo').textContent=Object.keys(pendingPics).length?(secret?'可点图放大。只发送勾选的公开配图，最多 4 张，勾选烧录截图时最多两次 Go 请求。':'仅本机预览，未开启识图。'):'未提取可用正文配图，按文字分析。'
- for(let [id,src] of Object.entries(pendingPics)){
+ if(checklistUI)checklistUI.choose($('photos'),pendingPics,r.flash||[],!secret,zoom110)
+ else for(let [id,src] of Object.entries(pendingPics)){
   let label=el('label',''),c=el('input','');c.type='checkbox';c.value=id;c.disabled=!secret
   label.append(photo(src),c,document.createTextNode(id+((r.flash||[]).includes(id)?' · 烧录截图候选':'')));$('photos').append(label)
  }
@@ -1062,9 +1106,10 @@ $('stored').onclick=useStored
 $('config').onclick=()=>$('settings').showModal();$('enable').onclick=()=>{secret=$('key').value.trim();$('mode').textContent=secret?'AI 已启用':'基础模式';$('settings').close()}
 function showCoverage(){
  const box=$('sourceReport'),c=data.coverage
- box.hidden=!data.groups;box.replaceChildren()
+ box.hidden=!data.groups;checklistUI?.clear(box);box.replaceChildren()
  if(!data.groups)return
  const headline=c?'已提取 '+c.total+' 段 · 成功的 AI 调查涉及 '+c.sent+' 段'+(c.partial?' · 有截断或达到上限':''):'旧进度缺少读取记录'
+ if(checklistUI)return checklistUI.sources(box,headline,c,()=>$('plus').click())
  box.append(el('summary',headline+'　查看资料缺口'))
  box.append(el('p','段数只统计成功提取的摘录。模型收到文字并不代表已采纳，视频、工程和外链要另行核对。'))
  if(c){

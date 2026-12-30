@@ -19,7 +19,7 @@ function mount59(card,ev,plan,store,save,step){
  if(board.warning)root.append(el('p',board.warning,'gap46'))
  card.prepend(root)
  if(plan){
-   for(const name of ['左','右','']){
+   if(!globalThis.commands110)for(const name of ['左','右','']){
      const btn=button(actions,name?'主控在'+name+'侧':'待确认',()=>save(name))
      btn.dataset.side=name;btn.setAttribute('aria-pressed',String(side===name))
    }
@@ -84,9 +84,13 @@ function mount59(card,ev,plan,store,save,step){
    if(!board.pads[ref])return
    focus=ref;face=ev.links57.find(p=>p.ref===ref)?.side==='顶面'?1:2;draw()
  }
+ if(globalThis.commands110)commands110.board(plan?actions:null,keys,{side,save,refs:choice?[...choice.refs,...plan.leds]:[],locate,
+   reset:()=>{focus='';face=2;draw()},flip:()=>{focus='';face=3-face;draw()}})
+ else{
  button(keys,'全板',()=>{focus='';face=2;draw()})
  button(keys,'翻面',()=>{focus='';face=3-face;draw()})
  if(choice)for(const ref of [...choice.refs,...plan.leds])button(keys,ref,()=>locate(ref))
+ }
  svg.setAttribute('aria-label','真实 PCB 焊盘定位')
  draw()
  return locate

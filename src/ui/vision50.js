@@ -1,5 +1,5 @@
 window.visual50=function(wrap,book,id,el,button,stamp){
-  const usable=()=>liveId===id&&cart.story49===book&&wrap.isConnected
+  const step=pos,usable=()=>liveId===id&&cart.story49===book&&wrap.isConnected&&pos===step
   const request=async(op,arg)=>{
     if(!usable())throw Error('项目已切换')
     const r=await api.vision50(id,book.tag,op,arg)
@@ -7,10 +7,16 @@ window.visual50=function(wrap,book,id,el,button,stamp){
     if(!usable())throw Error('请返回原项目重试')
     return r
   }
+  function save(r){
+    cart.story49={...book,tag:r.tag,cards:r.cards,steps50:r.steps,visionCount:r.count,visionTokens:r.tokens}
+    spaceChanged();wizard()
+  }
+  const g=book.steps50?.[pos]
+  if(window.frames110)return {request,save,task:g}
   const note=el('small',book.visionCount?'已分析 '+book.visionCount+' 个关键画面 · 识图结果需对照原视频':'让 AI 从整段转写挑选画面，核对工具、器件和操作。')
   const start=button(book.visionCount?'重新分析画面':'分析关键画面',async()=>{
     if(window.busy50)return
-    window.busy50=true;start.disabled=true
+    window.busy50=true;liveButton110(start).disabled=true
     try{
       const a=await request('preview',{title:book.title})
       const dialog=async(title,content,label)=>{
@@ -35,12 +41,10 @@ window.visual50=function(wrap,book,id,el,button,stamp){
       if(!yes||!ids.length){await request('cancel',{ticket});note.textContent='没有发送画面。';return}
       note.textContent='正在读图并对照字幕，请保留本页…'
       const r=await request('read',{ticket,ids})
-      cart.story49={...book,tag:r.tag,cards:r.cards,steps50:r.steps,visionCount:r.count,visionTokens:r.tokens}
-      spaceChanged();wizard()
+      save(r)
     }catch(e){note.textContent=e.message||'分析未完成，原教程已保留'}
-    finally{window.busy50=false;start.disabled=false}
+    finally{window.busy50=false;liveButton110(start).disabled=false}
   })
-  const g=book.steps50?.[pos]
   if(g){
     const a=el('div','','evidence50 task50')
     a.append(el('b','本步任务 · '+g.action),el('p','完成条件 · '+g.done),el('small','先停下 · '+g.gap))

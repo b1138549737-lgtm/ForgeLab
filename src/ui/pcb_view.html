@@ -45,7 +45,7 @@
 </section>
 <script>
 (()=>{
-const $=id=>document.getElementById('f'+id),el=(tag,s)=>{let e=(globalThis.control108?.(tag)||document.createElement(tag));e.textContent=s;return e}
+const $=id=>document.getElementById('f'+id),el=(tag,s)=>{let e=document.createElement(tag);e.textContent=s;return e}
 const svg=(tag,obj,parent)=>{let e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(let [k,v] of Object.entries(obj))e.setAttribute(k,v);parent.append(e);return e}
 const names=['选配与测试点','低矮阻容','芯片','接口','机械件']
 let boards=[],b,idx=0,part,layer=1,mirror=false,silk=true,copper=true,marked=new Set(),qty=[],machines=1,scope,fit,panning=null,skips=new Set()
@@ -116,7 +116,9 @@ function draw(reset=true){
 }
 function buttons(){
  let term=$('find').value.trim().toLowerCase(),a=order().filter(p=>(p.ref+' '+p.bom).toLowerCase().includes(term))
- $('list').replaceChildren();$('match').textContent=a.length+' 个'
+ $('match').textContent=a.length+' 个'
+ if(window.maps110)return maps110.index($('list'),a,part,p=>marked.has(key(p)),pick)
+ $('list').replaceChildren()
  for(const p of a){let btn=el('button',(marked.has(key(p))?'✓ ':'')+p.ref)
  btn.title=p.bom;btn.className=p===part?'sel':'';btn.onclick=()=>pick(p);$('list').append(btn)}
 }
@@ -225,7 +227,8 @@ function pick(p,auto=true){
  $('ask').hidden=!window.edaAsk||p.bom.startsWith('物料行无法')
  $('check').textContent=marked.has(key(p))?'撤销复核':'本项已复核'
  $('count').textContent=b.points.filter(p=>marked.has(key(p))).length+' / '+b.points.length+' 单板复核'
- for(let row of $('rows').children)row.classList.toggle('active',row.dataset.id===String(idx)&&row.refs.includes(p.ref))
+ if(window.maps110)maps110.bill($('qty'),$('rows'),$('total'),boards,qty,skips,idx,p.ref,jump,billId)
+ else for(let row of $('rows').children)row.classList.toggle('active',row.dataset.id===String(idx)&&row.refs.includes(p.ref))
 }
 function board(i,ref){
  clearFunction();idx=i;b=boards[i];$('board').value=i;mirror=false;$('find').value=''
@@ -240,7 +243,14 @@ function calc(){
  }
  $('total').textContent='按物料行计算 '+total+' 个 · 另有 '+hold+' 个待确认。未含损耗、外壳、线材和表外配件。各板独立列出，不能据此直接下单。'
 }
+let billId=0
+function jump(i,ref){board(i,ref);center();$('svg').scrollIntoView({block:'center'})}
 function bom(){
+ billId++
+ boards.forEach((bb,i)=>bb.lines.forEach((line,j)=>{
+  if(line.refs.some(r=>/^TP\d/.test(r))||!line.model||line.refs.length!==line.qty)skips.add(i+'-'+j)
+ }))
+ if(window.maps110)return
  $('qty').replaceChildren();$('rows').replaceChildren()
  function counter(label,value,min,change){
   let v=el('input','');v.type='number';v.min=min;v.max=99;v.value=value;v.style.width='78px'
@@ -255,10 +265,9 @@ function bom(){
    tr.dataset.id=i;tr.refs=line.refs;tr.num=line.qty;tr.rowKey=i+'-'+j
    cell.append(el('small',bb.name+' '))
    for(let ref of line.refs){let btn=el('button',ref);btn.disabled=!bb.points.some(p=>p.ref===ref)
-    btn.onclick=()=>{board(i,ref);center();$('svg').scrollIntoView({block:'center'})};cell.append(btn)}
+    btn.onclick=()=>jump(i,ref);cell.append(btn)}
    let check=el('input','');check.type='checkbox';check.style.width='auto'
-   check.checked=line.refs.some(r=>/^TP\d/.test(r))||!line.model||line.refs.length!==line.qty
-   if(check.checked)skips.add(tr.rowKey)
+   check.checked=skips.has(tr.rowKey)
    check.onchange=()=>{if(check.checked)skips.add(tr.rowKey);else skips.delete(tr.rowKey);calc()}
    let end=el('td','');end.append(check)
    tr.append(cell,el('td',[line.spec,line.model,line.code].filter(Boolean).join(' · ')),el('td',line.pkg||'—'),el('td',line.qty),el('td',''),end)
@@ -291,7 +300,9 @@ document.getElementById('edaDlg').addEventListener('close',()=>{
  if(functionRefs.size&&!document.getElementById('edaDlg').open){clearFunction();draw(false)}
 })
 function clearFunction(){
- pathEnds=[];$('pathStatus').textContent='';functionRefs.clear();$('group21').replaceChildren()
+ pathEnds=[];$('pathStatus').textContent='';functionRefs.clear()
+ if(window.maps110)maps110.clear($('group21'))
+ else $('group21').replaceChildren()
 }
 window.focusFunction=(name,refs,lesson,ends=[])=>{
  const pts=b?.points.filter(p=>refs.includes(p.ref)&&p.pads?.length)||[]
@@ -301,16 +312,19 @@ window.focusFunction=(name,refs,lesson,ends=[])=>{
  clearFunction()
  pathEnds=ends;functionRefs=new Set(pts.map(p=>p.ref))
  const bar=$('group21')
- bar.append(el('strong','AI 推测 · '+name+'　点击位号切换板面　'))
- for(const p of pts){
-  const button=el('button',p.ref+' · '+(p.side==='T'?'正':'背'))
-  button.onclick=()=>pick(p,true);bar.append(button)
+ const clear=()=>{clearFunction();draw(true)},back=()=>dialog.close()
+ const note=lesson+(ends.length?'':' 青色轮廓为本组，黄色为当前器件。')
+ if(window.maps110)maps110.group(bar,name,pts,note,pick,clear,back)
+ else{
+  bar.append(el('strong','AI 推测 · '+name+'　点击位号切换板面　'))
+  for(const p of pts){
+   const button=el('button',p.ref+' · '+(p.side==='T'?'正':'背'))
+   button.onclick=()=>pick(p,true);bar.append(button)
+  }
+  const close=el('button','清除分组'),again=el('button','返回功能讲解')
+  close.onclick=clear;again.onclick=back
+  bar.append(close,again,el('p',note))
  }
- const close=el('button','清除分组')
- close.onclick=()=>{clearFunction();draw(true)}
- const back=el('button','返回功能讲解')
- back.onclick=()=>dialog.close()
- bar.append(close,back,el('p',lesson+(ends.length?'':' 青色轮廓为本组，黄色为当前器件。')))
  pick(pts[0],true);viewport(fit)
  $('svg').scrollIntoView({block:'center'})
 }

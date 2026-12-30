@@ -28,8 +28,35 @@ function pcbAdvice(root,board,core){
  p('④ 看结算明细。板费抵到 0 元才按免费算，运费另计。优惠变化以账户和审核结果为准。')
  if(core)p('这块板有 0402 和 0.4 mm 间距的 QFN。先确认能借到放大、回流及检查工具。只用普通烙铁无法目视确认底部焊点。')
 }
+function budgetQuote110(state){
+  const invalid=!state.valid,cash=v=>'¥'+v.toFixed(2)
+  let total=0,missing=0,used=0,parts=0
+  const estimates=state.rows.map(r=>{
+   const q=priceRow(r,state.build)
+   total+=q.cost;missing+=Number(q.missing);used+=Number(r.unit)*r.line.qty;parts+=q.order
+   return [q.need,invalid?'—':q.order,invalid||q.missing?'待核':cash(q.cost),r.source,invalid?'—':r.stock+q.order-q.need-r.extra]
+  })
+  const gross=total+state.pcb+state.ship+state.tools+state.consumables
+  const summary=invalid?'请修正空白或超范围数量。':missing?'还有 '+missing+' 组缺价，已知购料小计 '+cash(total)+'，暂不计算总额。':'需买 '+parts+' 件 · 购料 '+cash(total)+' · 本次预算 '+cash(gross)+' · 每片分摊 '+cash(gross/state.build)+(state.rows.some(r=>r.unit==='')?'':' · 单板净用料 '+cash(used))
+  return {estimates,summary}
+}
+function saveBudget110(state,summary){
+  const clean=v=>String(v??'').replace(/[\r\n\t]/g,' ').replace(/^\s*[=+@-]/,m=>"'"+m)
+  const rows=[['位号','型号','立创编号','封装','单板','需用','库存','备损','起购','倍数','单价','应买','余料','小计','依据']]
+  for(const r of state.rows){
+   const l=r.line,q=priceRow(r,state.build)
+   rows.push([l.refs.join('、'),l.model||l.spec,l.code,l.pkg,l.qty,q.need,r.stock,r.extra,r.min,r.pack,r.unit,q.order,r.stock+q.order-q.need-r.extra,q.missing?'待核':q.cost.toFixed(2),r.source])
+  }
+  rows.push([],['装配片数','板费','运费','工具','耗材'],[state.build,state.pcb,state.ship,state.tools,state.consumables],[summary],['预算示例，非订单。核对小批量价格、库存和运费。'])
+  const a=el('a',''),url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(clean).join('\t')).join('\r\n')],{type:'text/tab-separated-values;charset=utf-8'}))
+  a.href=url;a.download='ForgeLab-budget.tsv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
 function shopping(root,state,core){
- const cash=v=>'¥'+v.toFixed(2)
+ if(globalThis.supply110){
+  const host=el('div','');root.append(host)
+  supply110.budget(host,{state,core,quote:budgetQuote110,save:saveBudget110})
+  return market(root,state,core)
+ }
  const row=el('div','','costGrid'),summary=el('div','','costSummary'),wrap=el('div','','bomwrap budgetWrap')
  const table=el('table',''),head=el('tr','')
  const fields=[]
@@ -63,29 +90,15 @@ function shopping(root,state,core){
  function paint(){
   const invalid=fields.some(([f,o,k])=>!f.checkValidity()||(f.value===''&&k!=='unit'))
   state.valid=!invalid;state.repaint?.()
-  let total=0,missing=0,used=0,parts=0
-  state.rows.forEach((r,i)=>{
-   const q=priceRow(r,state.build),[a,b,c,s,balance]=cells[i]
-   balance.textContent=invalid?'—':r.stock+q.order-q.need-r.extra
-   a.textContent=q.need;b.textContent=invalid?'—':q.order;c.textContent=q.missing||invalid?'待核':cash(q.cost);s.textContent=r.source
-   total+=q.cost;missing+=Number(q.missing);used+=Number(r.unit)*r.line.qty;parts+=q.order
-  })
-  const gross=total+state.pcb+state.ship+state.tools+state.consumables
-  summary.textContent=invalid?'请修正空白或超范围数量。':missing?'还有 '+missing+' 组缺价，已知购料小计 '+cash(total)+'，暂不计算总额。':'需买 '+parts+' 件 · 购料 '+cash(total)+' · 本次预算 '+cash(gross)+' · 每片分摊 '+cash(gross/state.build)+(state.rows.some(r=>r.unit==='')?'':' · 单板净用料 '+cash(used))
+  const result=budgetQuote110(state)
+  result.estimates.forEach((row,i)=>row.forEach((value,j)=>cells[i][j].textContent=value))
+  summary.textContent=result.summary
  }
  wrap.append(table);root.append(wrap);paint()
  const download=el('button','导出备料试算表（TSV）','primary')
  download.onclick=()=>{
   if(fields.some(([f])=>!f.checkValidity())){summary.textContent='请先修正输入。';return}
-  const clean=v=>String(v??'').replace(/[\r\n\t]/g,' ').replace(/^\s*[=+@-]/,m=>"'"+m)
-  const rows=[['位号','型号','立创编号','封装','单板','需用','库存','备损','起购','倍数','单价','应买','余料','小计','依据']]
-  for(const r of state.rows){
-   const l=r.line,q=priceRow(r,state.build)
-   rows.push([l.refs.join('、'),l.model||l.spec,l.code,l.pkg,l.qty,q.need,r.stock,r.extra,r.min,r.pack,r.unit,q.order,r.stock+q.order-q.need-r.extra,q.missing?'待核':q.cost.toFixed(2),r.source])
-  }
-  rows.push([],['装配片数','板费','运费','工具','耗材'],[state.build,state.pcb,state.ship,state.tools,state.consumables],[summary.textContent],['预算示例，非订单。核对小批量价格、库存和运费。'])
-  const a=el('a',''),url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(clean).join('\t')).join('\r\n')],{type:'text/tab-separated-values;charset=utf-8'}))
-  a.href=url;a.download='ForgeLab-budget.tsv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+  saveBudget110(state,summary.textContent)
  }
  root.append(download)
  root.append(el('p','应买量先扣库存并加备损，再按起购量与包装倍数上取整。买够一板的剩余物料可继续使用。改装配数量后要复查对应价格档。余料已扣除备损。预算未随进度保留，请单独导出。'))

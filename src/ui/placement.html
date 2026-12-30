@@ -33,14 +33,21 @@ const svg=(type,attributes,node)=>{let v=document.createElementNS(ns,type);for(l
 function list(){return pts.map((p,i)=>i).filter(i=>pts[i].side===q('sidesel').value&&[pts[i].ref,pts[i].bom].join(' ').toLowerCase().includes(q('findeda').value.trim().toLowerCase()))}
 function show(){
  let ids=list();if(!ids.includes(active))active=ids[0]
- const map=q('pcbmap');map.replaceChildren();q('edaRefs').replaceChildren()
- if(!pts.length)return
+ const map=q('pcbmap'),refs=q('edaRefs'),key=i=>selectedBoard+'-'+i
+ map.replaceChildren()
+ if(window.maps110)maps110.placements(refs,ids,pts,active,i=>done.has(key(i)),i=>{active=i;show()})
+ else refs.replaceChildren()
+ if(!pts.length){
+  q('doneeda').textContent='0 / 0 已核对';q('pinref').textContent='无匹配项'
+  for(const id of ['coordeda','bomeda','hinteda'])q(id).textContent=''
+  q('markeda').disabled=q('goeda').hidden=true;q('nexteda').onclick=null
+  return
+ }
  let xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2
  let scale=Math.min(705/Math.max(1,Math.max(...xs)-Math.min(...xs)),396/Math.max(1,Math.max(...ys)-Math.min(...ys)))
- const key=i=>selectedBoard+'-'+i
  let labels=[]
- for(const i of ids){
-  let p=pts[i],b=(window.control108?.('button')||document.createElement('button'));b.textContent=(done.has(key(i))?'✓ ':'')+p.ref;b.className=i===active?'on':'';b.onclick=()=>{active=i;show()};q('edaRefs').append(b)
+ if(!window.maps110)for(const i of ids){
+  let p=pts[i],b=document.createElement('button');b.textContent=(done.has(key(i))?'✓ ':'')+p.ref;b.className=i===active?'on':'';b.onclick=()=>{active=i;show()};refs.append(b)
  }
  for(const i of [...ids].sort((a,b)=>Number(b===active)-Number(a===active))){
   let p=pts[i],x=405+(p.x-cx)*scale*(mirror?-1:1),y=245-(p.y-cy)*scale

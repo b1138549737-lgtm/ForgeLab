@@ -396,7 +396,8 @@ function pager90(){
  let index=active>=0?active:Math.max(0,items.findIndex(d=>d.open))
  const page=document.createElement('div')
  page.className='pager90'
- renderGuide108(page,'<button aria-label="上一组">← 上一组</button><select aria-label="按物料组跳转"></select><button aria-label="下一组">下一组 →</button>')
+ if(window.walk110)walk110.pager(page)
+ else page.innerHTML='<button aria-label="上一组">← 上一组</button><select aria-label="按物料组跳转"></select><button aria-label="下一组">下一组 →</button>'
  const select=page.querySelector('select')
  items.forEach((item,i)=>{
    const option=document.createElement('option')
@@ -453,8 +454,9 @@ function tabs90(){
   const bar=document.createElement('div')
   bar.id='boards90'
   select.after(bar)
-  Array.from(select.options).forEach((o,i)=>{
-   const button=(window.control108||document.createElement.bind(document))('button')
+  if(window.walk110)walk110.boards(bar,Array.from(select.options,(o,i)=>({name:role92(m.materials[i]),title:o.textContent})),i=>host.pickBank66(i))
+  else Array.from(select.options).forEach((o,i)=>{
+   const button=document.createElement('button')
    button.textContent=role92(m.materials[i])
    button.title=o.textContent
    button.setAttribute('aria-pressed',String(i===0))
@@ -468,8 +470,9 @@ function tabs90(){
  const bar=document.createElement('div')
  bar.className='tabs90'
  root.after(bar)
+ if(window.walk110)return walk110.tabs(bar,panels,m.ai&&!m.step?.local)
  panels.forEach(d=>{
-  const a=(window.control108||document.createElement.bind(document))('button')
+  const a=document.createElement('button')
   const index=bar.children.length
   d.id=d.id||'sub101-'+index
   a.id='open101-'+index
@@ -509,9 +512,10 @@ function step88(k){
  const record='<textarea id="notes" maxlength="800" placeholder="'+(k===5?'记录固件版本、实际运行现象，或无需烧录的依据':'写下预期效果和实际表现，没测过就留空')+'" oninput="note(this.value)"></textarea>'
  return '<div class="main88">'+main+learn105(k)+result+(k>=5?'<label class="note91">'+(k===5?'程序记录':'实测记录')+' · 确认前填写'+record+'</label>'+previous:'')+'</div>'+more88(k>=5?'助手建议与资料':'助手建议、资料与笔记',info)
 }
-function hint89(k){
+function hint89(k,modelOnly=false){
  const tips=['先看项目用途和版本。找到目标板名后，再核对工程。',m.ev?'已读到部分资料。还需要与该版本对应的 PCB 板图。':'先在本地 EDA 打开目标 PCB，再读取工程。','先核对工程与版本，再准备制板预览。','先找同版物料表，再按位号核对缺件。',b?'先断电。点位号放大焊盘，核对实物方向。':'先核对同版板图和焊盘，再看装配位置。','先匹配主控和固件版本，再选择写入工具。','按实测结果记录。遇到异常，先暂停并排查。']
  const tip=tips[k]
+ if(modelOnly)return tip
  return '<div id="tip90" data-base="'+esc(tip)+'"><b>本步提示</b><span aria-live="polite"></span>'+btn('询问这一步','ask89()')+'</div>'
 }
 function ask89(){
@@ -611,16 +615,18 @@ function expand93(button){
  const row=button.closest('[data-row89]'),group=m.ev.groups61[+row.dataset.row89]
  const dialog=document.createElement('dialog')
  dialog.className='zoom93'
- renderGuide108(dialog,'<button class="close93" autofocus>关闭</button><b>立创商城 · LCSC</b><div class="hero93"></div><strong>'+esc(group.label)+'</strong><p>商品图用于认外形。请按包装标签核对型号和规格。</p><div class="row66"></div>')
- dialog.querySelector('.hero93').append(img.cloneNode())
+ if(window.walk110)return walk110.zoom(dialog,img,group.label,[...row.querySelectorAll('button[data-part66]')],()=>host.link93(button.dataset.code))
+ dialog.innerHTML='<button class="close93" autofocus>关闭</button><b>立创商城 · LCSC</b><div class="hero93"></div><strong>'+esc(group.label)+'</strong><p>商品图用于认外形。请按包装标签核对型号和规格。</p><div class="row66"></div>'
+ const enlarged=new Image();enlarged.alt=img.alt;enlarged.src=img.src
+ dialog.querySelector('.hero93').append(enlarged)
  dialog.querySelector('button').onclick=()=>dialog.close()
  for(const pin of row.querySelectorAll('button[data-part66]')){
-  const btn=(window.control108||document.createElement.bind(document))('button')
+  const btn=document.createElement('button')
   btn.textContent='定位 '+pin.dataset.part66
   btn.onclick=()=>{dialog.close();if(pin.isConnected)pin.click()}
   dialog.querySelector('.row66').append(btn)
  }
- const code=button.dataset.code,link=(window.control108||document.createElement.bind(document))('button')
+ const code=button.dataset.code,link=document.createElement('button')
  link.textContent='商品页 ↗';link.onclick=()=>host.link93(code)
  dialog.querySelector('.row66').append(link)
  document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal()
@@ -678,7 +684,7 @@ function network105(){return /网络转换器|Wi-?Fi.{0,8}以太网/i.test(m.tit
 function checks105(){
  return ['。断电核对电源规格、极性和焊点。按作者说明启动，对照指示灯或日志。',network105()?'。按作者首次使用说明选模式，核对网口链路、地址分配和终端能否访问目标网络。':'。一次只试一个输入，记录它对应的输出与作者演示的差异。','。使用相同接线与设置重复一次，记录两次是否一致。异常时暂停，选「异常」后向助手描述现象。']
 }
-function learn105(k){
+function learn105(k,modelOnly=false){
  const u=m.points.find(p=>/^U\d+$/i.test(p.ref)&&p.pads?.length)
  const tips=[
   ['版本怎么比', (network105()?'probe 是探测，PHY ID 是网络收发芯片的标识，镜像指可写入的程序文件。':'')+'把原文的更新说明、工程里的板名和附件名并排看。日期相近也不能直接判为同版。'],
@@ -689,6 +695,7 @@ function learn105(k){
   ['如何选程序','固件是编译产物，源码需要配套环境。先核对板号和芯片，再查作者的烧录工具、连接图、下载模式、文件名和地址。仅找到 BIN 不代表能直接写。'+(network105()?' 在原页找“Windows 串口烧录”和“首次使用”，若作者明确提供同版成品可跳过编译。':'')],
   ['怎样算通过','先写下作者描述的预期现象，再记录实测。异常时暂停测试，记录供电条件、指示灯和报错原文，不确定就保留未测试。']
  ][k]
+ if(modelOnly)return tips
  const seen=m.reports105||[]
  const brief=seen.map(r=>esc(r.name)+' · '+r.rows+' 行物料 · '+r.programs.length+' 个程序候选 · '+r.symbols.length+' 条源码标记').join('<br>')
  return '<div class="help105"><strong>'+tips[0]+'</strong><p>'+tips[1]+'</p>'+
@@ -699,9 +706,10 @@ function learn105(k){
 function files105(kind){
  const d=document.createElement('dialog')
  d.id='files105';d.className='modal66'
+ if(window.walk110)return walk110.files(d,m,kind,host,part?.ref,hasSource101())
  const close=()=>d.close()
  d.onclose=()=>{d.remove()}
- const add=(type,text)=>{const e=window.control108?.(type)||document.createElement(type);e.textContent=text;d.append(e);return e}
+ const add=(type,text)=>{const e=document.createElement(type);e.textContent=text;d.append(e);return e}
  const action=(label,fn)=>{const e=add('button',label);e.onclick=()=>{close();fn()};return e}
  add('h2',kind==='coach'?'照片复核 · 仅本机':m.pos===3&&kind==='details'?'采购与选配':'项目资料')
  action('返回本步',()=>{}).className='back105'
