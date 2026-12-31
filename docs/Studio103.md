@@ -52,7 +52,7 @@ $env:FORGELAB_BUILD_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
 .\tools\studio64\installer.ps1
 ~~~
 
-STEP 解码器使用 occt-import-js 0.0.23，缺失时构建脚本通过 npm 获取。可选本地图示为 .forgelab-build/web64/guide85/step0.png 至 step2.png，缺失仍保留文字指引。构建环境和权限请自行核对，非字节级可复现承诺。自有代码使用 MIT，第三方依赖、字体、图示和项目素材各按原授权。公开二进制前另行审查。
+STEP 解码器使用 occt-import-js 0.0.23，缺失时构建脚本通过 npm 获取。可选本地图示为 .forgelab-build/web64/guide85/step0.png 至 step2.png，缺失仍保留文字指引。构建环境和权限请自行核对，非字节级可复现承诺。本次评审时自有代码使用 MIT，当前仓库的授权见 [LICENSE](../LICENSE)。第三方依赖、字体、图示和项目素材各按原授权。公开二进制前另行审查。
 
 安装器按版本分目录，快捷方式失败后仅允许内容相同的目录重试。隔离测试确认相同目录可识别，改动文件后拒绝，未修改系统开始菜单。安装器 --verify 只做解包和文件检查。经典帮助缺少单独 MCP 可执行文件时不复制无效配置。当前包不含该服务。
 
