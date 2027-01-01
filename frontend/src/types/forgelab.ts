@@ -136,3 +136,43 @@ export interface CopilotReply {
   actions: CopilotAction[]
 }
 export type ChatTurn = { scope: string; question: string; reply: CopilotReply }
+
+export interface FirmwareCase { id: string; label: string; desc: string }
+type CheckStatus = 'MATCH' | 'MISMATCH' | 'UNKNOWN'
+export interface FirmwareCheckReport {
+  case_id: string
+  case_label: string
+  overall: 'SCOPED_MATCH' | 'SIGNAL_CONFLICT' | 'FILE_MISMATCH' | 'UNKNOWN'
+  evidence_kind: string
+  file_status: CheckStatus
+  file_reason: string
+  expected_sha256: string | null
+  actual_sha256: string | null
+  build_status: string
+  build_reason: string
+  signal_checks: {
+    signal: string
+    status: CheckStatus | 'NOT_EVALUATED'
+    diagram_gpio: number | null
+    firmware_gpio: number | null
+    reason: string
+  }[]
+  missing: string[]
+  next_action_label: string
+  summary: string
+}
+export interface SerialPortInfo { port: string; label: string; bluetooth: boolean }
+export interface EspDevice {
+  port: string
+  chip: string
+  revision: string
+  mb: number
+  psram: string
+  version: string
+}
+export interface McpSnippet {
+  command: string
+  args: string[]
+  config_json: string
+  tools: { name: string; title: string; description: string; read_only: boolean }[]
+}

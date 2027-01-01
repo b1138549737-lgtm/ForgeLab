@@ -1,8 +1,13 @@
+import type { FirmwareCase, FirmwareCheckReport, EspDevice, SerialPortInfo, McpSnippet } from '../types/forgelab'
 import type { AiConfig, AiStatus, CopilotChatPayload, CopilotReply } from '../types/forgelab'
 import type { EdaBoards, EdaSession, AppConfig, HealthInfo, ProjectDetail, ProjectSummary } from '../types/forgelab'
 import { mock } from './demo'
 type Result<T> = Promise<({ ok: true } & T) | { ok: false; error?: string }>
 export interface Bridge {
+  run_firmware_check(caseId?: string): Result<{ cases: FirmwareCase[]; report: FirmwareCheckReport }>
+  list_serial_ports(): Result<{ items: SerialPortInfo[] }>
+  probe_esp_chip(port: string): Result<{ device?: EspDevice }>
+  get_mcp_snippet(): Result<McpSnippet>
   get_ai_status(): Result<{ status: AiStatus }>
   save_ai_config(payload: AiConfig): Result<{ status: AiStatus; notice?: string }>
   copilot_preview(payload: CopilotChatPayload): Result<{ preview: { endpoint: string; model: string; messages: unknown[] } }>

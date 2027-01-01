@@ -47,7 +47,7 @@ type State = {
   hasLocalApi: boolean
   version: string
   notice: string
-  settings: boolean
+  settings: boolean | 'mcp'
   panel: boolean
   config: AppConfig
   items: ProjectSummary[]

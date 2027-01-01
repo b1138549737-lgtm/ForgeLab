@@ -6,6 +6,7 @@ import {
   Link2,
   Search,
   Sparkles,
+  Plug,
   Star,
   FolderKanban,
   Clock3,
@@ -80,6 +81,9 @@ export function HomeView() {
             >
               <FolderOpen size={16} />
               导入本地 BOM / 工程
+            </Button>
+            <Button variant="outline" className="rounded-full text-xs" onClick={()=>update({settings:'mcp'})}>
+              <Plug size={16} className="text-active"/>MCP 工具生态
             </Button>
           </div>
         </section>

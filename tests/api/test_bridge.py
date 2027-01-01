@@ -521,6 +521,38 @@ class BridgeTests(unittest.TestCase):
             self.assertNotIn(secret, str(result))
         self.assertEqual(request.call_count, 2)
 
+    def test_firmware_and_snippet(self):
+        report = self.api.run_firmware_check()
+        self.assertEqual(report["report"]["overall"], "SIGNAL_CONFLICT")
+        self.assertEqual(len(report["cases"]), 5)
+        for case in report["cases"]:
+            self.assertTrue(self.api.run_firmware_check(case["id"])["ok"])
+        self.assertFalse(self.api.run_firmware_check("unknown")["ok"])
+        snippet = self.api.get_mcp_snippet()
+        self.assertEqual(len(snippet["tools"]), 6)
+        self.assertTrue(all(t["read_only"] for t in snippet["tools"]))
+        config = json.loads(snippet["config_json"])["mcpServers"]["forgelab"]
+        p = subprocess.run([config["command"], *config["args"], "--self-test"], cwd=self.path.parent,
+                           capture_output=True, check=True, timeout=15)
+        self.assertEqual(json.loads(p.stdout)["tool_count"], 6)
+
+    @patch("src.agent_lab.flash_coach.ports", return_value={"COM11": "USB 串口", "COM3": "蓝牙"})
+    @patch("src.agent_lab.esp_station.executable", return_value="test")
+    @patch("src.agent_lab.esp_station.detect")
+    def test_serial_read_only(self, detect, exe, ports):
+        self.assertTrue(self.api.list_serial_ports()["items"][1]["bluetooth"])
+        for bad in (None, "COM0", "COM1\n", "COM123456", "COM1 --erase"):
+            self.assertFalse(self.api.probe_esp_chip(bad)["ok"])
+        exe.assert_not_called()
+        detect.return_value = (dict(port="COM11", chip="ESP32-S3", revision="0.1", mb=8,
+                                    psram="8MB", version="5.1", mac="private"), "private")
+        result = self.api.probe_esp_chip("COM11")
+        self.assertEqual(result["device"]["mb"], 8)
+        self.assertNotIn("private", str(result))
+        detect.assert_called_once_with("test", "COM11")
+        detect.side_effect = ValueError("private")
+        self.assertFalse(self.api.probe_esp_chip("COM11")["ok"])
+
     def test_smoke_without_gui(self):
         self.save_project()
         result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-m", "src.api.launcher",

@@ -52,7 +52,13 @@ class MCPServerTests(unittest.TestCase):
             self.assertEqual(protocol.handle(request("tools/list"))["error"]["code"], -32002)
             self.assertIsNone(protocol.handle(request("notifications/initialized", id_=None)))
             tools = {x["name"]: x for x in protocol.handle(request("tools/list"))["result"]["tools"]}
-            self.assertEqual(set(tools), {"analyze_material_text", "analyze_public_project_url"})
+            self.assertEqual(set(tools), {"analyze_material_text", "analyze_public_project_url",
+                                         "eda_list_open_boards", "eda_audit_board_bom",
+                                         "list_saved_workspaces", "check_firmware_compatibility"})
+            self.assertEqual(r["serverInfo"]["version"], "0.3.0")
+            for name, tool in tools.items():
+                self.assertFalse(tool["annotations"]["destructiveHint"])
+                self.assertEqual(tool["annotations"]["openWorldHint"], name == "analyze_public_project_url")
             self.assertTrue(all(t["annotations"]["readOnlyHint"] for t in tools.values()))
             self.assertTrue(tools["analyze_public_project_url"]["annotations"]["openWorldHint"])
             self.assertFalse(tools["analyze_material_text"]["annotations"]["openWorldHint"])
@@ -199,6 +205,61 @@ class MCPServerTests(unittest.TestCase):
         server.serve(io.BytesIO(b"x"*(server.MAX_FRAME+1) + b"\n" + sequence(initial())), stream)
         self.assertEqual(len(stream.getvalue().splitlines()), 1)
         self.assertEqual(json.loads(stream.getvalue())["error"]["code"], -32700)
+
+    def tool(self, name, **kwargs):
+        return self.server.handle(call(name, **kwargs))["result"]
+
+    def test_firmware(self):
+        self.ready()
+        report = self.tool("check_firmware_compatibility", case_id="T2")["structuredContent"]
+        self.assertEqual(report["overall"], "SIGNAL_CONFLICT")
+        self.assertEqual(report["file_check"]["status"], "MATCH")
+        self.assertEqual(report["evidence_kind"], "simulated")
+        self.assertTrue(self.tool("check_firmware_compatibility", case_id="real")["isError"])
+
+    @patch.object(server, "_api")
+    def test_boards(self, api):
+        self.ready()
+        client = api.return_value
+        client.eda_scan.return_value = dict(ok=False, items=[])
+        result = self.tool("eda_list_open_boards")
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["structuredContent"]["items"], [])
+        client.eda_scan.return_value = dict(items=[dict(id="s", title="工程")])
+        client.eda_list_project_boards.return_value = dict(title="工程", items=[dict(uuid="b", name="主板")])
+        result = self.tool("eda_list_open_boards")["structuredContent"]
+        self.assertEqual(result["items"][0]["items"][0]["name"], "主板")
+        client.eda_list_project_boards.assert_called_once_with("s")
+
+    @patch.object(server, "_api")
+    def test_workspace_privacy(self, api):
+        self.ready()
+        api.return_value.list_projects.return_value = dict(db_path="PRIVATE", items=[
+            dict(key="next:" + "a"*16, title=r"C:\Users\PRIVATE\file", url="PRIVATE")]*3)
+        result = self.tool("list_saved_workspaces", limit=1)
+        self.assertEqual(len(result["structuredContent"]["items"]), 1)
+        self.assertNotIn("PRIVATE", str(result))
+        for n in (True, 0, 51, 1.5):
+            self.assertTrue(self.tool("list_saved_workspaces", limit=n)["isError"])
+
+    @patch.object(server, "_api")
+    def test_audit(self, api):
+        self.ready()
+        line = dict(refs=["FPC1"], name="A", footprint="SMD", lcsc="C1", qty=1)
+        boards = [dict(name="主板", lines=[line]), dict(name="副板", lines=[
+            dict(line, name="B", qty=2, lcsc="", optional=True)])]
+        result = self.tool("eda_audit_board_bom", boards=boards)["structuredContent"]
+        self.assertEqual(result["cross_board_conflicts"][0]["ref"], "FPC1")
+        self.assertEqual(len(result["review_items"]), 1)
+        self.assertEqual(len(result["optional_items"]), 1)
+        for bad in ([], boards * 6, [dict(name="板", lines=[line]*301)]):
+            self.assertTrue(self.tool("eda_audit_board_bom", boards=bad)["isError"])
+        key = "next:" + "1"*16
+        api.return_value._open.return_value = dict(project=dict(boards=[dict(id="a", name="主板")],
+            bom_preview=[dict(line, id="a:1", status="aligned")]))
+        result = self.tool("eda_audit_board_bom", project_key=key)["structuredContent"]
+        self.assertEqual(result["total_groups"], 1)
+        api.return_value._open.assert_called_once_with(key, full=True)
 
     def test_module_real_process_stdout_jsonrpc_only(self):
         data = sequence(initial(), request("notifications/initialized", id_=None),

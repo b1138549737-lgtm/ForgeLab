@@ -217,7 +217,79 @@ let ai: AiStatus = {
   provider: presets[0].id, model: presets[0].default_model, base_url: presets[0].default_base,
   has_key: false, key_source: 'none', vault_saved: {}, presets,
 }
+const cases = [
+  ['T1', '正确配套', 'A 版图纸与 A 版整包'],
+  ['T2', '整包错版', 'B 版图纸与 A 版整包'],
+  ['T2-recheck', '换包复查', 'B 版图纸与 B 版整包'],
+  ['T3', '同名替换', '保留 B 版清单，替换同名 BIN'],
+  ['T4', '缺少证据', '缺少判定引脚所需的构建证据'],
+].map(([id, label, desc]) => ({ id, label, desc }))
+
 export const mock: Bridge = {
+  async run_firmware_check(id = 'T2') {
+    const item = cases.find(c => c.id === id)
+    if (!item) return { ok: false, error: '未知核对场景' }
+    const conflict = id === 'T2', replaced = id === 'T3', missing = id === 'T4'
+    // 取自 4A 离线模拟样例，仅用于浏览器演示。
+    const a = '811fa6d9fe2e09b94c9ea7ac47d52ddcf9561ba677f1508e4008bdc87f11ec23'
+    const b = 'cf17a88ef7487bddc319b3e3b44bbcb607623bec7c0bcd8570454747aa7e2c5d'
+    const expected = id === 'T1' || conflict ? a : b
+    const blocked = replaced || missing
+    return {
+      ok: true, cases, report: {
+        case_id: id, case_label: item.label, evidence_kind: missing ? 'mixed' : 'simulated',
+        overall: conflict ? 'SIGNAL_CONFLICT' : replaced ? 'FILE_MISMATCH' : missing ? 'UNKNOWN' : 'SCOPED_MATCH',
+        expected_sha256: expected, actual_sha256: replaced ? a : expected,
+        file_status: replaced ? 'MISMATCH' : 'MATCH',
+        file_reason: replaced ? '文件名相同，实际字节与清单不符。' : '应用文件与随包清单的指纹一致。',
+        build_status: missing ? 'UNKNOWN' : 'PORTABLE_CONSISTENT',
+        build_reason: missing ? '缺少构建记录。' : '随包构建证据内部一致。',
+        signal_checks: ['SDA', 'SCL'].map((signal, i) => ({
+          signal, diagram_gpio: i ? 9 : id === 'T1' ? 8 : 10,
+          firmware_gpio: blocked ? null : i ? 9 : id === 'T1' || conflict ? 8 : 10,
+          status: missing ? 'UNKNOWN' : replaced ? 'NOT_EVALUATED' : conflict && !i ? 'MISMATCH' : 'MATCH',
+          reason: blocked ? '当前文件无法关联到构建配置。' : conflict && !i ? '数据线使用了不同的引脚。' : '已查引脚一致。'
+        })),
+        missing: missing ? ['便携构建证据 portable-evidence.json'] : [],
+        summary: conflict ? '指纹只能确认文件与清单一致。图纸的 SDA 接 GPIO10，整包却按 GPIO8 构建。' :
+          replaced ? '文件已变化，无法沿用原清单推断引脚。' : missing ? '文件指纹通过，但缺少生效构建配置，无法判断引脚。' : '应用文件与两条已查信号一致，仍需确认其他连接。',
+        next_action_label: conflict ? '向作者确认 B 版配套整包，再重新核对。' : replaced ? '重新获取完整发布包，保留原文件。' :
+          missing ? '补齐同次构建的便携证据。' : '继续核对供电与其他外设连接。'
+      }
+    }
+  },
+  async list_serial_ports() {
+    return {
+      ok: true, items: [
+        { port: 'COM3', label: 'USB Serial · S3', bluetooth: false },
+        { port: 'COM5', label: 'USB Serial · C3', bluetooth: false },
+        { port: 'COM8', label: 'Bluetooth', bluetooth: true }
+      ]
+    }
+  },
+  async probe_esp_chip(port) {
+    if (!['COM3', 'COM5'].includes(port)) return { ok: false, error: '请选择模拟 USB 串口' }
+    await new Promise(resolve => setTimeout(resolve, 380))
+    const s3 = port === 'COM3'
+    return {
+      ok: true, device: {
+        port, chip: s3 ? 'ESP32-S3' : 'ESP32-C3', revision: s3 ? 'v0.2' : 'v0.4',
+        mb: s3 ? 16 : 4, psram: s3 ? '8 MB' : '未检测到', version: '5.1.0'
+      }
+    }
+  },
+  async get_mcp_snippet() {
+    const command = 'python', args = ['-m', 'src.mcp_server']
+    const tools = [
+      ['analyze_public_project_url', '读取公开项目', '联网读取指定的公开工程页面。'],
+      ['analyze_material_text', '整理资料', '离线整理项目说明和文件线索。'],
+      ['check_firmware_compatibility', '核对固件配套', '离线核对文件指纹、SDA 与 SCL。'],
+      ['eda_list_open_boards', '列出打开的 PCB', '查询嘉立创 EDA 会话与板件。'],
+      ['eda_audit_board_bom', '审计多板 BOM', '检查同名异料、数量、料号与选装项。'],
+      ['list_saved_workspaces', '列出本地项目', '查看本地项目标识和脱敏摘要。'],
+    ].map(([name, title, description]) => ({ name, title, description, read_only: true }))
+    return { ok: true, command, args, tools, config_json: JSON.stringify({ mcpServers: { forgelab: { command, args } } }, null, 2) }
+  },
   async get_ai_status() { return { ok: true, status: ai } },
   async save_ai_config(p) {
     const preset = presets.find(item => item.id === p.provider)

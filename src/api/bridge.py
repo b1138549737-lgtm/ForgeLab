@@ -377,6 +377,60 @@ class ForgeLabApi:
         self._set_window(None)
         self._copilot = Copilot(self, _LOCK)
 
+    def run_firmware_check(self, case_id: str = "T2") -> dict:
+        import judge
+        from src.mcp_server.server import CASES, firmware
+        if case_id not in CASES:
+            return dict(ok=False, error="请选择有效的离线核对用例。")
+        descriptions = ("图纸与整包均为 A 版。", "B 版图纸误配 A 版整包。",
+                        "换回 B 版整包并重新核对。", "同名应用文件字节发生变化。", "缺少判定引脚所需的证据。")
+        cases = [dict(id=k, label=judge.LABELS[k], desc=d) for k, d in zip(CASES, descriptions)]
+        try:
+            r = firmware(case_id)
+            file, build = r["file_check"], r["build_evidence_check"]
+            report = dict(case_id=case_id, case_label=judge.LABELS[case_id], overall=r["overall"],
+                          evidence_kind=r["evidence_kind"], file_status=file["status"], file_reason=file["reason"],
+                          expected_sha256=file.get("expected_sha256"), actual_sha256=file.get("actual_sha256"),
+                          build_status=build["status"], build_reason=build["reason"], signal_checks=r["signal_checks"],
+                          missing=r["missing"], next_action_label=r["next_action"], summary=r["headline"])
+            return dict(ok=True, cases=cases, report=report)
+        except Exception:
+            return dict(ok=False, error="离线样例核对失败，请检查工程文件和临时目录权限。")
+
+    def list_serial_ports(self) -> dict:
+        try:
+            from src.agent_lab.flash_coach import ports
+            return dict(ok=True, items=[dict(port=p, label=label, bluetooth=label == "蓝牙")
+                                        for p, label in ports().items() if re.fullmatch("COM[1-9][0-9]{0,4}", p)])
+        except Exception:
+            return dict(ok=True, items=[], notice="无法枚举串口，请检查系统和设备连接。")
+
+    def probe_esp_chip(self, port: str) -> dict:
+        if not isinstance(port, str) or not re.fullmatch("COM[1-9][0-9]{0,4}", port):
+            return dict(ok=False, error="串口名称无效。")
+        try:
+            from src.agent_lab import esp_station
+            exe = esp_station.executable()
+        except Exception:
+            return dict(ok=False, error="未找到用户安装的官方 esptool 5.x。")
+        try:
+            device, _ = esp_station.detect(exe, port)
+            return dict(ok=True, device={k: device[k] for k in ("port", "chip", "revision", "mb", "psram", "version")})
+        except Exception:
+            return dict(ok=False, error="未能识别芯片，请检查连接、串口占用和设备型号。")
+
+    def get_mcp_snippet(self) -> dict:
+        import sys
+        from src.mcp_server.server import _tools
+        # 客户端可能从任意目录启动，显式指定模块查找根目录。
+        code = f"import sys,runpy;sys.path.insert(0,{str(ROOT)!r});runpy.run_module('src.mcp_server',run_name='__main__')"
+        config = dict(command=sys.executable, args=["-I", "-B", "-X", "utf8", "-c", code])
+        tools = [dict(name=t["name"], title=t["annotations"]["title"], description=t["description"],
+                      read_only=t["annotations"]["readOnlyHint"]) for t in _tools()]
+        return dict(ok=True, **config, tools=tools,
+                    config_json=json.dumps({"mcpServers": {"forgelab": config}}, ensure_ascii=False, indent=2))
+
+
     def get_ai_status(self) -> dict:
         return self._copilot.status()
 
