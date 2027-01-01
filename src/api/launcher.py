@@ -1,10 +1,79 @@
 """独立桌面入口，冒烟检查无需导入图形库。"""
 import argparse
 import json
+import multiprocessing
+import os
+import sys
+import tempfile
+import threading
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .bridge import ForgeLabApi, ROOT
+
+
+def _report(path, result):
+    line = json.dumps(result, ensure_ascii=False)
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+        tmp = Path(stream.name)
+        try:
+            with stream:
+                stream.write((line + "\n").encode("utf-8"))
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+    if sys.stdout is not None:
+        print(line, flush=True)
+
+
+def _verify_webview(api, index, path):
+    result = dict(ok=False, title="", root_children=0, error="WebView2 未完成加载")
+
+    def timeout():
+        # A blocked native start/evaluate/destroy cannot be cancelled from Python.
+        try:
+            _report(path, dict(result, ok=False, error="WebView2 超时"))
+        finally:
+            os._exit(1)
+
+    def probe():
+        try:
+            if webview.renderer != "edgechromium":
+                raise RuntimeError(f"未启用 WebView2，实际渲染器为 {webview.renderer}")
+            deadline = time.monotonic() + 18
+            while time.monotonic() < deadline:
+                state = win.evaluate_js(
+                    "({title:document.title, root_children:document.getElementById('root')?.childElementCount || 0})")
+                if state:
+                    result.update(state)
+                    if state["root_children"] > 0 and state["title"]:
+                        result.update(ok=True, error="")
+                        break
+                time.sleep(0.15)
+        except Exception as exc:
+            result.update(ok=False, error=str(exc))
+        finally:
+            win.destroy()
+
+    timer = threading.Timer(20, timeout)
+    timer.daemon = True
+    timer.start()
+    try:
+        import webview
+        if not index.is_file():
+            raise FileNotFoundError(index)
+        win = webview.create_window("ForgeLab", url=str(index), js_api=api, hidden=True)
+        api._set_window(win, frameless=False)
+        webview.start(probe, gui="edgechromium", http_server=True, private_mode=True)
+    except Exception as exc:
+        result.update(ok=False, error=str(exc))
+    finally:
+        timer.cancel()
+    _report(path, result)
+    return int(not result["ok"])
 
 
 def main(argv=None):
@@ -12,17 +81,24 @@ def main(argv=None):
     parser.add_argument("--db", type=Path)
     parser.add_argument("--dev-url")
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--smoke-file", type=Path)
+    parser.add_argument("--verify-webview", action="store_true")
     parser.add_argument("--native-frame", action="store_true")
     args = parser.parse_args(argv)
     api = ForgeLabApi(args.db)
-    if args.smoke:
+    index_html = ROOT / "frontend/dist/index.html"
+    if args.verify_webview:
+        return _verify_webview(api, index_html, args.smoke_file)
+    if args.smoke or args.smoke_file:
         health = api.health()
         listing = api.list_projects()
-        print(json.dumps(dict(health=health, project_count=len(listing.get("items", []))),
-                         ensure_ascii=False))
+        result = dict(health=health, project_count=len(listing.get("items", [])))
+        if args.smoke_file:
+            result.update(frontend_ready=index_html.is_file(),
+                          mcp_exe_ready=Path(sys.executable).resolve().with_name("ForgeLab-MCP.exe").is_file())
+        _report(args.smoke_file, result)
         return int(not (health["ok"] and listing["ok"]))
 
-    index_html = ROOT / "frontend/dist/index.html"
     if args.dev_url:
         target = urlsplit(args.dev_url)
         if target.scheme not in ("http", "https") or target.hostname not in (
@@ -50,4 +126,5 @@ npm run build</pre><p>生成 frontend/dist/index.html 后，重新启动 ForgeLa
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     raise SystemExit(main())

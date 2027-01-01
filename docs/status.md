@@ -1,5 +1,12 @@
 # 开发状态
 
+## 2027-01-01 · Stage 6 Windows x64 便携包与图形安装器（ForgeLab Next）
+
+- 新增独立打包与验收模块 [tools/next_pkg/build.ps1](../tools/next_pkg/build.ps1)、[forgelab_next.spec](../tools/next_pkg/forgelab_next.spec)、[SetupNext.cs](../tools/next_pkg/SetupNext.cs)、[verify_bundle.py](../tools/next_pkg/verify_bundle.py) 及单元测试 [test_packaging_next.py](../tests/api/test_packaging_next.py)；在 [src/api/bridge.py](../src/api/bridge.py) 与 [src/api/launcher.py](../src/api/launcher.py) 补齐 PyInstaller 冻结态 `ROOT` / `ForgeLab-MCP.exe` 配置、原子 `--smoke-file` 与 `--verify-webview`。未修改旧版 `src/ui/`、`tools/studio64/`、`VERSION` 或 `PREVIEW`。
+- 双入口共享 `_internal` 运行时，产出 `dist/NextRelease-v0.4.0-next/` 下三份本地交付物：`ForgeLab-Next-v0.4.0-next-Windows-x64.zip`（63,077,217 字节，SHA-256 `6fcf0015…be0bc`）、`ForgeLab-Next-v0.4.0-next-Setup.exe`（63,144,960 字节，SHA-256 `5c6f96e8…0d186`）与 `SHA256SUMS.txt`；连续两轮干净构建哈希逐字节一致。
+- 独立复验命令：`unittest tests.api.test_packaging_next -v`（4/4 通过）、`verify_all.py --json`（5/5 全绿、85/85 单测通过）、`tools/next_pkg/verify_bundle.py --release-dir dist/NextRelease-v0.4.0-next --release-tag v0.4.0-next`（6/6 通过：SHA-256 核对、ZIP 无隐私违禁文件、仓库外隔离目录 `ForgeLab-Next.exe --smoke-file`、`ForgeLab-MCP.exe --self-test` 6 工具、`ForgeLab-Next.exe --verify-webview` 真实 WebView2 渲染 React `#root` 2 子节点，以及 `Setup.exe --verify` / `--verify-lifecycle` 安装/修复/占用拒绝/卸载全流程）。
+- 未验证边界：尚未在另一台无 Python/Node 环境的干净 Windows 电脑上实装复测，安装包尚未做代码签名；尚未上传至 GitHub Release 或推送。
+
 ## 2027-01-01 · ForgeLab Next（Stage 1–5D 现代工作台重构与工具生态收官）
 
 - 入口为 `ForgeLab-Next.cmd`。已接入三栏工作台、公开资料项目、旧库只读查看、新项目多板追加、几何与焊接辅助、立创商品资料和按套导出、体检与可撤销核销、虚拟万用表、图片脱敏与可选视觉请求、五格式固件检查、工具环境、ESP32 烧录站和串口监视。六工具 MCP 使用 stdio。5D 新增反向定位 RPC、[伴生扩展源码](../eda-extension/README.md)、[验收表](../ACCEPTANCE.md)及交付检查。未修改前端、旧 UI、旧库或 LICENSE。

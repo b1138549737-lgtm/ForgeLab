@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -26,7 +27,7 @@ from src.ui.project_space import (
     Projects, decode, hydrate, local_path, validate, validate_pair110, validate_record110,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])).resolve()
 _DEFAULTS = dict(theme="light", dev_prompt_preview=False, ai_privacy_mode="summary_only", onboarding_done=False)
 _LOCK = threading.RLock()
 _EDA_LOCK = threading.Lock()
@@ -635,11 +636,14 @@ class ForgeLabApi:
             return dict(ok=False, error="未能识别芯片，请检查连接、串口占用和设备型号。")
 
     def get_mcp_snippet(self) -> dict:
-        import sys
         from src.mcp_server.server import _tools
         # 客户端可能从任意目录启动，显式指定模块查找根目录。
         code = f"import sys,runpy;sys.path.insert(0,{str(ROOT)!r});runpy.run_module('src.mcp_server',run_name='__main__')"
         config = dict(command=sys.executable, args=["-I", "-B", "-X", "utf8", "-c", code])
+        if getattr(sys, "frozen", False):
+            mcp_exe = Path(sys.executable).resolve().parent / "ForgeLab-MCP.exe"
+            if mcp_exe.is_file():
+                config = dict(command=str(mcp_exe), args=[])
         tools = [dict(name=t["name"], title=t["annotations"]["title"], description=t["description"],
                       read_only=t["annotations"]["readOnlyHint"]) for t in _tools()]
         return dict(ok=True, **config, tools=tools,
