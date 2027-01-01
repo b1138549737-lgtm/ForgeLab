@@ -77,11 +77,22 @@
 
 ## 快速开始
 
-### 运行环境
+### 方式一：直接下载 Windows 成品包（推荐，免装 Python / Node）
+
+前往 [**v0.4.0-next Releases 页面**](https://github.com/b1138549737-lgtm/ForgeLab/releases/tag/v0.4.0-next) 下载任一版本（均需 Windows 10/11 x64 + Edge WebView2）：
+
+- **免安装便携版**（`ForgeLab-Next-v0.4.0-next-Windows-x64.zip`）：解压到任意目录，双击 `ForgeLab-Next.exe` 即用；同目录附带 `ForgeLab-MCP.exe`，免 Python 接入 MCP 客户端。
+- **一键安装版**（`ForgeLab-Next-v0.4.0-next-Setup.exe`）：自动安装到当前用户目录并创建开始菜单快捷方式，支持后续修复与干净卸载，不触碰旧版或用户工作区。
+
+> 完整文件哈希见发行版附带的 `SHA256SUMS.txt`；当前未做代码签名，若 Windows Defender 弹出未知发布者提示，核对 SHA-256 一致后点击「仍要运行」即可。
+
+### 方式二：从源码运行
+
+#### 运行环境
 - **Windows 10 / 11**（需 Microsoft Edge WebView2，系统通常已自带）
 - **Python 3.14** + **Node.js & npm**
 
-### 安装与启动
+#### 安装与启动
 
 ```powershell
 # 1. 创建虚拟环境并安装桌面依赖
