@@ -1,103 +1,114 @@
-<h1 align="center">ForgeLab · 开源硬件复刻 AI 工作台</h1>
+<div align="center">
 
-<p align="center">
-  <img alt="v0.4.0-next" src="https://img.shields.io/badge/ForgeLab-v0.4.0--next-4f46e5">
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT-License-157f69"></a>
-  <a href="ACCEPTANCE.md"><img alt="85/85 Tests" src="https://img.shields.io/badge/85%2F85-Tests-15803d"></a>
-  <a href="#mcp"><img alt="6-Tool MCP" src="https://img.shields.io/badge/6--Tool-MCP-2563eb"></a>
-  <a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem"><img alt="嘉立创 EDA 工具生态赛道" src="https://img.shields.io/badge/嘉立创_EDA-工具生态赛道-d97706"></a>
+<h1>ForgeLab</h1>
+
+<p><strong>开源硬件复刻 AI 工作台 · Open-Source Hardware Replication AI Workbench</strong></p>
+
+<p>
+  <a href="https://github.com/b1138549737-lgtm/ForgeLab/releases/tag/v0.4.0-next"><img alt="Release v0.4.0-next" src="https://img.shields.io/badge/Release-v0.4.0--next-4f46e5?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-157f69?style=flat-square"></a>
+  <a href="ACCEPTANCE.md"><img alt="Tests 85/85" src="https://img.shields.io/badge/Tests-85%2F85%20passing-15803d?style=flat-square"></a>
+  <a href="#mcp"><img alt="MCP 6 Tools" src="https://img.shields.io/badge/MCP-6%20Tools-2563eb?style=flat-square"></a>
+  <a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem"><img alt="嘉立创 EDA 工具生态赛道" src="https://img.shields.io/badge/嘉立创_EDA-工具生态赛道-d97706?style=flat-square"></a>
 </p>
 
-<p align="center">把项目资料、PCB、采购清单和固件放在一起核对，从一条异常追到具体焊盘，知道下一步该查什么。</p>
-
-<p align="center">
-  <a href="#demo">功能演示</a> · <a href="#features">核心亮点</a> · <a href="#verify">30 秒离线验收</a> · <a href="#start">快速启动</a> · <a href="#mcp">MCP 接入</a> · <a href="ACCEPTANCE.md">目标验收表</a>
+<p>
+  复刻一块开源硬件，不该在立创 EDA、BOM 表、万用表、烧录工具和串口助手之间来回切屏猜谜。<br>
+  <strong>ForgeLab</strong> 把项目资料、2D/3D 板图、按套采购、供电排查、固件体检与 AI 副驾驶收进同一个桌面工作台——<br>
+  让你从一句报错、一颗焊盘，直接追到真正的原因与下一步。
 </p>
+
+<p>
+  <a href="#demo">功能演示</a> ·
+  <a href="#features">核心特性</a> ·
+  <a href="#start">快速开始</a> ·
+  <a href="#mcp">MCP 与 EDA 扩展</a> ·
+  <a href="#verify">一键验收</a> ·
+  <a href="ACCEPTANCE.md">验收表</a>
+</p>
+
+</div>
+
+---
 
 <a id="demo"></a>
 
-![ForgeLab Next 亮色工作台，选中 U2 的 CP2102N 焊盘，右侧助手给出焊接建议与定位操作](docs/assets/next/workbench-2d.png)
+![ForgeLab Next 工作台：左侧项目导航，中间 2D PCB 高亮 U2 焊盘，右侧 AI 副驾驶给出焊接要点与立创 EDA 反向定位](docs/assets/next/workbench-2d.png)
 
-**功能演示 · 12.8 秒走完教程板**　从欢迎页进入九步互动引导，选中 U2、旋转查看 3D 布局，再看板件体检、供电排查、三套采购和串口诊断。
+### 12 秒上手演示
 
-![ESP32-WROOM 教程板八帧循环演示，含体检 100 分时仍需注意的 U2 细间距提示](docs/assets/next/demo-walkthrough.gif)
+内置基于 MIT 开源工程（ESP32-WROOM 开发板）的真实教程板，无需导入个人工程、无需配置 API Key，打开就能完整体验 **2D/3D 定位 → 板件体检 → 供电排查 → 多套采购 → 串口 AI 诊断** 全流程：
 
-> 画面由 Edge 离线运行 ForgeLab Next 前端实拍，使用内置 MIT 开源 ESP32-WROOM 教程板。助手使用本机演示回复，商品插图、电压读数与串口日志均为模拟数据。
+![ForgeLab Next 内置 ESP32-WROOM 教程板 8 帧实机交互演示](docs/assets/next/demo-walkthrough.gif)
+
+<sub>注：以上画面取自 ForgeLab Next 桌面前端离线实拍；演示中的 AI 回复、立创插图、电压读数与串口日志为本地演示数据。</sub>
+
+---
 
 <a id="features"></a>
 
-## v0.4.0-next 核心亮点
+## 核心特性
 
-### 从位号找到焊盘
+### 1. 2D / 3D 交互板图 × 嘉立创 EDA 双向联动
+- **直读多板真实工程**：一键读取嘉立创 EDA 专业版多块 PCB 的焊盘、走线、网络与 BOM，跨板独立存档，再也不怕多板同名位号（比如两块板都有 `FPC1`）混在一起。
+- **`Ctrl+K` 全盘瞬搜 & 反向定位**：任意界面按 `Ctrl+K` 搜位号、型号、封装或立创编号，直达 2D 高亮与 3D 视角；点击 **在立创 EDA 中定位**，核对板名一致后直接在专业版中选中并居中对应器件（绝不私自切页）。
+- **按料号分组的焊接辅助**：同料号元件成组高亮、记录已焊进度，切到 3D 随时旋转核对封装朝向与周围空间。
 
-在 36 px 自定义标题栏按 **Ctrl+K** 搜索 `U2`，查看 CP2102N 的封装和焊盘。切到 3D 后可旋转板件，对照相邻器件的位置。按料号分组焊接时，底部进度条记录已手动标记的位号。
+![ForgeLab Next 深色模式 3D 板图与 U2 焊接辅助问答](docs/assets/next/workbench-3d-dark.png)
 
-![深色 3D 模型与右侧 U2 焊接问答](docs/assets/next/workbench-3d-dark.png)
+### 2. 更顺手的 BOM 采购与可追溯板件体检
+- **看得清的采购卡片**：接入立创商城实物图（点击弹出 50%–400% 可缩放灯箱看清丝印与脚位）、厂商型号、官方数据手册 PDF 与立创中文站直达链接；输入制作套数（`1–1000` 套）自动重算总量，一键导出采购 CSV。
+- **自动排雷的板件体检**：自动筛查跨板同名位号冲突、细间距芯片（如 `QFN` / `CP2102N`）连锡风险与缺料项，点击警告直接跳回焊盘。
+- **带出处的 AI 资料核销**：把作者文档、博客链接或本地 `.md/.txt` 笔记放进「项目资料」后，AI 可引用原文提出核销警告或补充位号备注的建议——**必须由你点确认才会生效**，保留原始发现与来源，随时可撤销。
 
-| 复刻时的问题 | 工作台里的操作 | 可复核的结果 |
-| --- | --- | --- |
-| 两块板都有 FPC1，选中的是哪一个？ | 从嘉立创 EDA 读取多板数据，按板名和位号反向定位 | 板名不符时停止定位，保留当前页面 |
-| 体检满分就能放心焊吗？ | 展开体检的提示项，回到板图高亮 U2 | 教程板得分 100/100，仍提示细间距焊盘有连锡风险 |
-| 作者注明某器件选装，怎么留证？ | 把作者说明加入项目资料，审阅 AI 的核销建议 | 用户确认后保留原发现、来源与理由，可撤销 |
-| 电源输出偏低，先看哪里？ | 按电源轨核对红黑表笔位置，录入电压。缺网络时自由选点 | 对照每级预期范围，定位需复核的器件 |
-| 同名固件能直接用吗？ | 只读解析 BIN、HEX、ELF、UF2 或 `flasher_args.json` | 分开看主控线索、配套关系与应用文件字节 |
+![三套制作量的 BOM 采购清单与元器件详情弹窗](docs/assets/next/bom-and-audit.png)
 
-### 从单板用量算到采购总量
+### 3. 虚拟万用表 × 多芯片固件体检 × 串口 AI 秒诊
+- **供电排查不再盲测**：自动从板图网络提取电源轨（如 `+5V → +3V3`），在板图上直接标出红黑表笔测点并对照预期电压；没有网表也能切到自由选点模式。
+- **五格式离线固件体检**：纯离线只读解析 `.bin`、`.hex`、`.elf`、`.uf2` 和 `flasher_args.json`，交叉核对当前板主控型号，防错烧、防同名替换文件混入。
+- **ESP32 安全烧录站 & 实时串口诊断**：支持芯片只读识别、`.flapp` 备份恢复与系统二次确认写入；实时串口监视器自动高亮 `Brownout`、`Guru Meditation`、`HardFault` 等典型报错，一键发给 AI 联动电源轨与焊盘继续追查。
 
-在 **总览与采购 BOM** 把制作套数改为 **3**。首张卡片的 C1 和 C2 共用料号 `C315248`，详情保留单板用量 **2 件**，采购卡片重算为 **6 件**。点开详情可复制料号、跳转立创中文商城或补充工艺备注，采购清单可按套数导出 CSV。
+![实时串口监视器高亮 Brownout 报错，右侧 AI 副驾驶解释欠压原因并提供供电测点直达入口](docs/assets/next/flash-serial-ai.png)
 
-![三套采购清单与首张电容卡片的元器件详情，包含立创中文商城入口](docs/assets/next/bom-and-audit.png)
-
-### 从串口异常回到供电测点
-
-打开 **烧录与调试 → 串口日志 & AI 秒诊**，开始监视。看到 `Brownout detector was triggered` 后，核对日志再发给助手。点击回复里的 **查看供电测点**，沿 `+5V → +3V3` 排查。演示中输入 5.02 V、输出 0.85 V，工作台提示输出偏低。仅凭这次读数无法判定稳压芯片损坏。
-
-![模拟串口高亮 Brownout，右侧助手解释欠压复位并提供供电测点入口](docs/assets/next/flash-serial-ai.png)
-
-<a id="verify"></a>
-
-## 30 秒一键离线验收
-
-在已完成[环境准备](#运行条件)的仓库根目录运行。计时不含依赖安装和前端构建，实际用时随机器而异。无需云端密钥、EDA 会话或开发板。
-
-```powershell
-python -B -X utf8 verify_all.py --json
-```
-
-**通过标准**为退出码 `0`、顶层 `"ok": true`，且下列五项全部通过。分项命令与人工复验步骤见 [ACCEPTANCE.md](ACCEPTANCE.md)。
-
-| JSON 检查项 | 应看到的结果 |
-| --- | --- |
-| `firmware_judge` | T1 限定范围一致，T2 整包错版导致信号冲突，换包复查恢复一致，T3 同名文件字节不同，T4 缺证据返回 `UNKNOWN` |
-| `mcp_stdio` | 枚举 6 个工具，实际调用文本分析、固件核对与 BOM 体检 3 个工具 |
-| `unit_tests` | 85 项单测，结果 `OK` |
-| `frontend_bundle` | 前端入口引用的 3 个本地资源可用 |
-| `ecosystem_deliverables` | 伴生扩展清单、3 个菜单和 4 份文档通过检查 |
-
-只看固件判定可运行 `python -B -X utf8 judge.py`。T1、T2、换包复查和 T3 使用模拟证据，T4 使用混合证据。缺少证据时保留未知状态。
+---
 
 <a id="start"></a>
+<a id="运行条件"></a>
 
-## 快速启动 · Windows 桌面端
+## 快速开始
 
-### 运行条件
+### 运行环境
+- **Windows 10 / 11**（需 Microsoft Edge WebView2，系统通常已自带）
+- **Python 3.14** + **Node.js & npm**
 
-准备 Python 3.14、Node.js 与 npm、Microsoft Edge WebView2。首次从源码运行时，在仓库根目录打开 PowerShell，联网安装依赖并构建前端。
+### 安装与启动
 
 ```powershell
+# 1. 创建虚拟环境并安装桌面依赖
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install Pillow==13.0.0 pywebview==6.2.1
+
+# 2. 构建现代前端工作台
 npm --prefix frontend ci
 npm --prefix frontend run build
+
+# 3. 启动 ForgeLab Next
+.\ForgeLab-Next.cmd
 ```
 
-双击 [ForgeLab-Next.cmd](ForgeLab-Next.cmd) 或运行 `.\ForgeLab-Next.cmd`。首次选择 **开始互动教程**，无需导入个人工程。已有环境和同版本前端构建时可直接启动。若终端未激活虚拟环境，验收命令中的 `python` 请换成 `.\.venv\Scripts\python.exe`。
+首次打开后点击 **开始互动教程**，即可在内置的 ESP32-WROOM 教程板上完成 9 步上手引导；后续可在首页粘贴开源项目链接、导入本地资料，或直接连接正在运行的嘉立创 EDA 专业版。
+
+> 如需使用在线 AI 诊断或拍照识图，可在右上角设置中配置 DeepSeek、OpenCode Go、通义千问、智谱 GLM 或任意 OpenAI 兼容接口（API Key 通过 Windows DPAPI 仅加密保存在本机，上传图片会自动剥离 EXIF 信息）。
+
+---
 
 <a id="mcp"></a>
 
 ## MCP 接入与嘉立创 EDA 伴生扩展
 
-ForgeLab 通过标准输入输出（stdio）提供 6 个 MCP 工具。在仓库根目录运行 `python -B -X utf8 -m src.mcp_server --self-test`，确认 `tool_count` 为 6。以下配置适用于支持 `cwd` 的客户端，仓库位于 `E:\ForgeLab`，其他位置需同时调整两处绝对路径。
+### 作为 MCP Server 接入外部 AI 客户端
+
+ForgeLab 内置标准 **stdio MCP Server**，暴露 6 个只读硬件工程工具。把下方配置加入支持 MCP 的客户端（如 Claude Desktop、Cursor、Antigravity 等，按实际目录修改路径即可）：
 
 ```json
 {
@@ -111,30 +122,60 @@ ForgeLab 通过标准输入输出（stdio）提供 6 个 MCP 工具。在仓库�
 }
 ```
 
-| 工具 | 用途 |
+| MCP 工具 | 做什么 |
 | --- | --- |
-| `analyze_material_text` | 整理粘贴的项目说明与材料线索 |
-| `analyze_public_project_url` | 读取用户确认的公开项目链接，需联网 |
-| `eda_list_open_boards` | 列出嘉立创 EDA 当前打开的板件 |
-| `list_saved_workspaces` | 列出本机保存的工作区 |
-| `eda_audit_board_bom` | 检查板件与 BOM 风险，返回相关位号 |
-| `check_firmware_compatibility` | 根据提供的配套证据核对固件 |
+| `analyze_material_text` | 整理粘贴的项目说明、BOM 文本与材料线索 |
+| `analyze_public_project_url` | 读取公开项目页并提取复刻材料线索（需联网） |
+| `eda_list_open_boards` | 列出嘉立创 EDA 当前打开的工程与板件 |
+| `list_saved_workspaces` | 列出本机已保存的复刻项目工作区 |
+| `eda_audit_board_bom` | 体检板件与 BOM 风险，返回具体问题位号 |
+| `check_firmware_compatibility` | 核对固件包、图纸信号与应用文件是否匹配 |
 
-[eda-extension/ 伴生扩展](eda-extension/README.md) 提供三个只读菜单，可检查当前板、复制选区信息或查看接入说明。反向定位由工作台发起，点击 **在立创 EDA 中定位** 后，仅在板名匹配的当前 PCB 中选中并居中目标器件。遇到同名位号请先核对板名，工作台不会自动切页。
+快速自检：`.\.venv\Scripts\python.exe -B -X utf8 -m src.mcp_server --self-test`
 
-## 工程边界与开源协议
+### 嘉立创 EDA 专业版伴生扩展
 
-- **证据范围**　核对图纸信号、构建清单与实际文件时，结论仅覆盖已检查的内容。哈希一致无法证明发布者身份、整板兼容、上电或烧录安全。
-- **离线与实板**　自动验收不启动真实 EDA、云模型或串口。专业版联动、WebView2 桌面交互及实板烧录和恢复需分别验证。在线诊断前请检查发送的图片、资料和日志，AI 建议不会改变确定性核对结果。
-- **许可**　ForgeLab 自有代码采用 [MIT License](LICENSE)。教程板快照、依赖与第三方资料的来源和再分发条件见 [第三方许可声明](THIRD_PARTY_NOTICES.md)。
+仓库附带符合嘉立创 EDA 专业版 v2 规范的只读伴生扩展源码（[eda-extension/README.md](eda-extension/README.md)），在 PCB 顶栏提供 **检查当前板状态**、**复制选中器件给 ForgeLab** 和 **工作台与 MCP 指引** 三个菜单；搭配桌面端的 **在立创 EDA 中定位**，形成轻量、安全、不改原工程的双向协同。
 
-### GitHub Star 趋势
+---
+
+<a id="verify"></a>
+
+## 30 秒一键离线验收
+
+无需 API Key、无需打开 EDA 或连接开发板，在仓库根目录运行一条命令即可复验全部核心离线能力：
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 verify_all.py --json
+```
+
+退出码为 `0` 且顶层 `"ok": true` 即通过，涵盖 5 大检查项（完整分项命令与实机签收清单见 [ACCEPTANCE.md](ACCEPTANCE.md)）：
+
+| 检查项 | 验证内容 |
+| --- | --- |
+| `firmware_judge` | 5 组固件匹配与防错回放（正配、整包错版、换包复查、同名文件替换、证据不足） |
+| `mcp_stdio` | MCP stdio 握手、枚举全部 6 个工具并实调 3 个代表工具 |
+| `unit_tests` | 85 项自动化单元测试全量通过 |
+| `frontend_bundle` | 现代前端构建产物与本地静态资源完整性检查 |
+| `ecosystem_deliverables` | 伴生扩展清单、3 个 PCB 菜单导出及核心文档齐全性检查 |
+
+---
+
+## 设计原则与开源协议
+
+- **确定性优先，AI 不越权**：板件体检、固件核对与电源轨判断均以可核实的工程数据为底座；AI 只负责解释、检索与提出带出处的建议，任何核销、备注写入与设备烧录都必须经用户确认。
+- **如实标注验证边界**：离线验收与 README 演示基于内置开源教程板与本地模拟环境，不替代真实 EDA 会话与实板上电/烧录测试；实机验证状态见 [ACCEPTANCE.md](ACCEPTANCE.md) 与 [docs/status.md](docs/status.md)。
+- **开源协议**：ForgeLab 自有代码采用 [MIT License](LICENSE)。内置 ESP32-WROOM 教程板快照与第三方依赖署名见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+### Star History
 
 <a href="https://www.star-history.com/#b1138549737-lgtm/ForgeLab&amp;Date">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=b1138549737-lgtm/ForgeLab&amp;type=Date&amp;theme=dark">
-    <img src="https://api.star-history.com/svg?repos=b1138549737-lgtm/ForgeLab&amp;type=Date&amp;theme=light" alt="ForgeLab 的 GitHub Star 数量随时间变化" width="100%">
+    <img src="https://api.star-history.com/svg?repos=b1138549737-lgtm/ForgeLab&amp;type=Date&amp;theme=light" alt="ForgeLab Star History" width="100%">
   </picture>
 </a>
 
-历史演进与早期归档见 [docs/README-history.md](docs/README-history.md) 与 [docs/status.md](docs/status.md)
+---
+
+<sub>更新日志：[CHANGELOG.md](CHANGELOG.md) · 开发演进记录：[docs/status.md](docs/status.md) · 早期版本归档：[docs/README-history.md](docs/README-history.md)</sub>
