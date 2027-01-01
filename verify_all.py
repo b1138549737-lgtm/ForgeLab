@@ -32,7 +32,8 @@ def mcp_stdio():
 
 
 def unit_tests():
-    run = run_module("unittest", "tests.api.test_bridge", "tests.mcp_server.test_stdio", timeout=180)
+    run = run_module("unittest", "tests.api.test_bridge", "tests.api.test_flash_tools",
+                     "tests.mcp_server.test_stdio", timeout=180)
     match = re.search(rb"Ran (\d+) tests?", run.stderr)
     if not match or not int(match[1]):
         raise ValueError
@@ -66,12 +67,30 @@ def frontend_bundle():
     return dict(assets=len(parser.assets))
 
 
+def ecosystem_deliverables():
+    extension = ROOT / "eda-extension"
+    manifest = json.loads((extension / "extension.json").read_text(encoding="utf8"))
+    if manifest["name"] != "forgelab-companion" or manifest["version"] != "0.3.0":
+        raise ValueError("扩展标识或版本不符")
+    menu = manifest["headerMenus"]["pcb"][0]
+    handlers = [item["registerFn"] for item in menu["menuItems"]]
+    source = (extension / "src/index.ts").read_text(encoding="utf8")
+    exports = re.findall(r"export (?:async )?function (\w+)\(", source)
+    if menu["title"] != "ForgeLab" or len(set(handlers)) != 3 or not set(handlers) <= set(exports):
+        raise ValueError("PCB 菜单与导出方法不一致")
+    docs = ["THIRD_PARTY_NOTICES.md", "ACCEPTANCE.md", "README.md", "docs/status.md"]
+    for name in docs:
+        if not (ROOT / name).read_text(encoding="utf8").strip():
+            raise ValueError(name)
+    return dict(extension=manifest["name"], version=manifest["version"], menus=len(handlers), documents=docs)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     checks = {}
-    for check in (firmware_judge, mcp_stdio, unit_tests, frontend_bundle):
+    for check in (firmware_judge, mcp_stdio, unit_tests, frontend_bundle, ecosystem_deliverables):
         try:
             result = dict(ok=True, details=check())
         except Exception as exc:

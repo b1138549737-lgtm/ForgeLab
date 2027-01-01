@@ -1,0 +1,14 @@
+{
+  "name": "forgelab-companion",
+  "version": "0.3.0",
+  "private": true,
+  "description": "ForgeLab PCB 只读伴生菜单，正式 eext 使用官方 SDK 打包",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "node --experimental-strip-types --input-type=module -e \"import './src/index.ts'\"",
+    "build": "npm run check && node --input-type=module -e \"import {stripTypeScriptTypes} from 'node:module'; import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'; mkdirSync('dist',{recursive:true}); writeFileSync('dist/index.js',stripTypeScriptTypes(readFileSync('src/index.ts','utf8')))\""
+  }
+}

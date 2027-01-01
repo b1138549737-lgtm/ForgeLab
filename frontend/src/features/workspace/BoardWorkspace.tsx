@@ -1,3 +1,4 @@
+import { EdaLocateButton } from './EdaLocateButton'
 import { Select } from '../../components/ui/Select'
 import { MultimeterPanel } from './MultimeterPanel'
 import { BoardAuditModal } from './BoardAuditModal'
@@ -13,7 +14,7 @@ import PcbCanvas2D from './PcbCanvas2D'
 const PcbCanvas3D = lazy(() => import('./PcbCanvas3D'))
 
 export function BoardWorkspace() {
-  const { auditOpen: audit, solderAssist: assist, railId, probeStep, tracedNet, applyCopilotAction, board, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
+  const { auditOpen: audit, solderAssist: assist, railId, probeStep, tracedNet, applyCopilotAction, board, boardName, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
   const geometry = project.board_geometries?.[board]
   const inspect = (auditOpen: boolean) => update({ auditOpen })
   const rails = geometry?.rails ?? []
@@ -120,6 +121,7 @@ export function BoardWorkspace() {
             {geometry && !located && <p className="text-xs text-warning">板图中未找到该位号</p>}
             {part?.note && <p className="text-xs text-warning">{part.note}{part.noteSource && <span className="ml-2 text-muted">来源：{part.noteSource}</span>}</p>}
           </div>
+          <EdaLocateButton designator={ref} boardName={boardName} />
           {part && <Button variant="outline" aria-pressed={done.includes(ref)} onClick={() => mark(ref)}>
             <Check size={15} />{done.includes(ref) ? '撤销已焊' : '标记已焊'}</Button>}
           {(assist || grouped) && part && <Button variant="primary" disabled={!pendingSet.has(part)}

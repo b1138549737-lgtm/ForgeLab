@@ -1,0 +1,44 @@
+{
+  "name": "forgelab-companion",
+  "uuid": "83abc64cc2da49b998baf7590f63a201",
+  "displayName": "ForgeLab 伴生扩展",
+  "description": "检查当前 PCB，整理选中位号供手动复制。",
+  "version": "0.3.0",
+  "publisher": "ForgeLab",
+  "engines": {
+    "eda": ">=2.2.0"
+  },
+  "categories": "PCB",
+  "keywords": [
+    "ForgeLab",
+    "PCB"
+  ],
+  "activationEvents": {},
+  "entry": "./dist/index",
+  "dependentExtensions": {},
+  "headerMenus": {
+    "pcb": [
+      {
+        "id": "forgeLabMenu",
+        "title": "ForgeLab",
+        "menuItems": [
+          {
+            "id": "checkBoard",
+            "title": "检查当前板状态",
+            "registerFn": "checkBoard"
+          },
+          {
+            "id": "copySelection",
+            "title": "复制选中器件给 ForgeLab",
+            "registerFn": "copySelection"
+          },
+          {
+            "id": "showHelp",
+            "title": "查看 MCP 与工作台说明",
+            "registerFn": "showHelp"
+          }
+        ]
+      }
+    ]
+  }
+}

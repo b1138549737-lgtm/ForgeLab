@@ -1,3 +1,4 @@
+import { EdaLocateButton } from './EdaLocateButton'
 import { useState } from 'react'
 import { ready, request } from '../../api/bridge'
 import { Modal } from '../../components/ui/Modal'
@@ -45,6 +46,7 @@ export function PartDetailModal({ part, close }: { part: Part; close: () => void
       <div className="flex gap-1 flex-wrap items-center">
         {refs.map(ref => <Button disabled={!board} key={ref} className="h-7 px-2 text-xs font-mono" variant="active" onClick={() => locate([ref])}>{ref}</Button>)}
         <Button className="ml-auto text-xs" disabled={!board || !refs.length} onClick={() => locate(refs)}>在板图高亮全部</Button>
+        <EdaLocateButton designator={refs[0]} boardName={boardName} report={report} />
       </div>
       <div className="flex gap-2 flex-wrap"><Shop code={lcsc} full />
         {media?.datasheetUrl && <Button variant="outline" className="text-xs" onClick={() => openLink(media.datasheetUrl)}>查看数据手册 PDF ↗</Button>}

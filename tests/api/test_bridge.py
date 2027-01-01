@@ -113,6 +113,48 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(geo["components"][0]["label"], "排线座")
 
     @patch.object(live, "sessions")
+    def test_highlight_invalid(self, sessions):
+        for ref in ("", " FPC1", "U1\n", "a" * 41, "R1;alert(1)", None, "-U"):
+            self.assertEqual(self.api.eda_highlight_ref(ref), dict(ok=False, error="位号格式无效。"))
+        sessions.assert_not_called()
+        sessions.return_value = []
+        self.assertIn("未检测到", self.api.eda_highlight_ref("U1")["error"])
+
+    @patch.object(live, "sessions", return_value=[dict(id="1"), dict(id="2")])
+    @patch.object(live, "identify")
+    @patch.object(live, "invoke")
+    def test_highlight_match(self, invoke, identify, sessions):
+        identify.side_effect = [dict(board="副板"), dict(board="主板", tab="T", project="P", uuid="B")]
+        invoke.return_value = dict(found=True, matched=2)
+        result = self.api.eda_highlight_ref("fpc1", "主板")
+        self.assertEqual(result, dict(ok=True, board="主板", matched=2, ref="fpc1",
+                                      message="已在嘉立创 EDA「主板」中定位 fpc1"))
+        invoke.assert_called_once()
+        sid, script = invoke.call_args.args
+        self.assertEqual(sid, "2")
+        for expected in ("getState_Designator", "doSelectPrimitives", "zoomToSelectedPrimitives", "PCB_CHANGED"):
+            self.assertIn(expected, script)
+        self.assertNotIn("openDocument", script)
+
+    @patch.object(live, "sessions", return_value=[dict(id="1")])
+    @patch.object(live, "identify", return_value=dict(board="副板"))
+    @patch.object(live, "invoke")
+    def test_highlight_board_mismatch(self, invoke, identify, sessions):
+        result = self.api.eda_highlight_ref("U1", "主板")
+        self.assertFalse(result["ok"])
+        self.assertIn("请切到「主板」", result["error"])
+        invoke.assert_not_called()
+
+    @patch.object(live, "sessions", return_value=[dict(id="1")])
+    @patch.object(live, "identify", return_value=dict(board="主板"))
+    @patch.object(live, "invoke", return_value=dict(found=False))
+    def test_highlight_missing(self, invoke, identify, sessions):
+        result = self.api.eda_highlight_ref("R9")
+        self.assertEqual(result, dict(ok=False, error="当前 PCB「主板」中未找到位号 R9。"))
+        invoke.side_effect = ValueError("PCB_CHANGED")
+        self.assertFalse(self.api.eda_highlight_ref("R9")["ok"])
+
+    @patch.object(live, "sessions")
     def test_eda_scan(self, sessions):
         sessions.side_effect = [[dict(id=3, title="专业版", project=None)], [], OSError()]
         self.assertEqual(self.api.eda_scan(), dict(ok=True, items=[

@@ -366,6 +366,9 @@ export const mock: Bridge = {
     if (p.board_id && refs.length && !sourcing) actions.push({ type: 'mark_soldered', refs, label: '标记已焊' })
     return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '本机 · 演示数据', answer, actions, trace }
   },
+  async eda_highlight_ref() {
+    return { ok: false, error: '浏览器演示模式未连接桌面嘉立创 EDA，请在桌面端导入真实板件后使用。' }
+  },
   async eda_scan() {
     return { ok: true, items: tutorialProject.boards.map(b => ({ id: b.id, title: b.name, project: tutorialProject.title, board: b.id })) }
   },

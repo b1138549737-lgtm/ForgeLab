@@ -945,6 +945,70 @@ class ForgeLabApi:
         except Exception:
             return dict(ok=False, error="项目存档损坏或当前 Windows 账户无法解密。")
 
+    def eda_highlight_ref(self, ref: str, board_name: str = "") -> dict:
+        if not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,39}", ref):
+            return dict(ok=False, error="位号格式无效。")
+        if not isinstance(board_name, str) or (board_name and not board_name.strip()):
+            return dict(ok=False, error="板名无效。")
+        if not _EDA_LOCK.acquire(blocking=False):
+            return dict(ok=False, error="EDA 正在读取工程，请稍后再定位。")
+        try:
+            try:
+                sessions = live.sessions()
+            except Exception:
+                sessions = []
+            if not sessions:
+                return dict(ok=False, error="未检测到已打开的嘉立创 EDA 专业版，请先在桌面专业版打开对应 PCB。")
+            opened = []
+            for session in sessions:
+                try:
+                    sid = session["id"]
+                    target = live.identify(sid)
+                    board = target["board"]
+                except Exception:
+                    continue
+                opened.append(board)
+                if board_name and board != board_name:
+                    continue
+                expected = {k: target.get(k) for k in ("project", "tab", "uuid", "board")}
+                script = live.INFO + "const [expected,ref]=" + json.dumps([expected, ref]) + ";" + """
+                const verify = async () => {
+                    const current = await info();
+                    if (!current || Object.keys(expected).some(k => current[k] !== expected[k]))
+                        throw Error("PCB_CHANGED");
+                };
+                await verify();
+                const comps = await eda.pcb_PrimitiveComponent.getAll();
+                const ids = comps.filter(c => c.getState_Designator()?.trim().toUpperCase() === ref.toUpperCase())
+                    .map(c => c.getState_PrimitiveId()).filter(Boolean);
+                await verify();
+                if (!ids.length) return {found:false};
+                if (!eda.pcb_SelectControl?.doSelectPrimitives) throw Error("SELECT_UNSUPPORTED");
+                const selected = await eda.pcb_SelectControl?.doSelectPrimitives?.(ids);
+                if (selected === false) throw Error("SELECT_FAILED");
+                await verify();
+                if (eda.pcb_Document?.zoomToSelectedPrimitives)
+                    await eda.pcb_Document?.zoomToSelectedPrimitives?.();
+                else
+                    await eda.dmt_EditorControl?.zoomToSelectedPrimitives?.(expected.tab);
+                return {found:true, matched:ids.length};
+                """
+                result = live.invoke(sid, script)
+                if result.get("found") is False:
+                    return dict(ok=False, error=f"当前 PCB「{board}」中未找到位号 {ref}。")
+                matched = _number(result.get("matched"))
+                if not result.get("found") or not matched:
+                    raise ValueError
+                return dict(ok=True, ref=ref, board=board, matched=matched,
+                            message=f"已在嘉立创 EDA「{board}」中定位 {ref}")
+            if not opened:
+                return dict(ok=False, error="请先在嘉立创 EDA 专业版打开对应 PCB 标签页。")
+            return dict(ok=False, error=f"当前嘉立创 EDA 打开的是「{'、'.join(opened)}」，请切到「{board_name}」标签页后再定位。")
+        except Exception:
+            return dict(ok=False, error="定位未完成，请检查 PCB 标签页是否变化及专业版接口支持情况。")
+        finally:
+            _EDA_LOCK.release()
+
     def eda_scan(self) -> dict:
         try:
             items = [{field: str(row[field]).strip() if row.get(field) is not None else ""

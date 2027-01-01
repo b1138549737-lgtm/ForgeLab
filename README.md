@@ -2,33 +2,73 @@
   <img src="docs/assets/forgelab.svg" width="100%" alt="ForgeLab · 芯片到排线接口的走线示意">
 </p>
 
-<h1 align="center">ForgeLab · 开源硬件复刻助手</h1>
+# ForgeLab Next · 开源硬件复刻助手
 
-<p align="center">
-  从一个项目链接出发，把作者说明、嘉立创 EDA 工程和固件资料整理成七步向导。<br>
-  <strong>知道该买什么、焊在哪里、下一步怎么查。</strong>
-</p>
+[嘉立创EDA AI驱动硬件开发工具生态热身赛 · 工具生态赛道](https://oshwhub.com/activities/ai-hardware-tool-ecosystem) · #嘉立创EDA AI生态热身赛
 
-<p align="center">
-  <a href="#从链接到焊盘">看五个功能</a>　·　
-  <a href="#一分钟离线体验">离线体验</a>　·　
-  <a href="#启动桌面端">启动桌面端</a>　·　
-  <a href="#七步复刻清单">七步清单</a>　·　
-  <a href="#目标验收表">目标验收表</a>　·　
-  <a href="https://github.com/b1138549737-lgtm/ForgeLab/commits/main/">开发记录</a>
-</p>
+**两块板都有 FPC1，能一起买吗？同名 BIN 换了内容，怎么发现？** 打开 `ForgeLab-Next.cmd`，在三栏工作台左侧选择项目和板件，中间核对 BOM、2D/3D 板图与测点，右侧向 AI 副驾驶追问依据。先确认当前板，再做采购、装配和固件判断。
 
-<p align="center">Windows · 0.3.0 Preview 97　｜　<a href="https://oshwhub.com/activities/ai-hardware-tool-ecosystem">工具生态赛道</a> · #嘉立创EDA AI生态热身赛</p>
+[目标验收表](ACCEPTANCE.md) · [第三方许可声明](THIRD_PARTY_NOTICES.md) · [EDA 伴生扩展](eda-extension/README.md) · [开发状态](docs/status.md)
 
-## 下载 Windows x64 预览版
+## 30 秒一键离线验收
 
-[下载安装包](https://github.com/b1138549737-lgtm/ForgeLab/releases/download/v0.3.0-preview.97/ForgeLab-Setup.exe) · [免安装 ZIP](https://github.com/b1138549737-lgtm/ForgeLab/releases/download/v0.3.0-preview.97/ForgeLab-Windows-x64.zip) · [版本说明与校验值](https://github.com/b1138549737-lgtm/ForgeLab/releases/tag/v0.3.0-preview.97)
+在已准备好的仓库根目录运行，耗时随电脑而异。无需云端密钥、EDA 会话或开发板。
 
-双击安装包，确认后从开始菜单打开 ForgeLab 0.3.0 Preview 97。免安装版请完整解压，再运行 ForgeLab.exe。两种方式都需要 WebView2，无需另装 Python。此预览版未签名，请核对下载来源及 SHA-256。在线 AI 需自行配置密钥，专业版读板需要嘉立创 EDA 与 CLI。下文的源码启动说明供开发者使用。
+```powershell
+python -B -X utf8 verify_all.py --json
+```
 
-**源码进展**　[Preview 110 前五阶段、安装回退和本地验收](docs/Studio110.md) · [Preview 109 前端与问答改造、验收和回退](docs/Studio109.md) · [Preview 107 改造范围、验收和经典界面入口](docs/Studio107.md) · [当前源码版本](VERSION) · [预览构建号](PREVIEW) · [备份恢复、离线练习和回归记录](docs/Studio103.md)。[Studio 101 的三项目实测与已知限制](docs/Studio101.md) 记录了多板合购、切板续做、同名程序复核与 AI 纠错。上方公开安装包仍为 Preview 97。
+检查退出码 0 和顶层 `ok: true`。五项检查覆盖固件防错、MCP stdio、联合单测、前端静态资源和扩展与文档。只想用标准库体验整包错版、同名文件替换和缺证据，可运行 `python -B -X utf8 judge.py`。
 
-使用本地 Preview 110 时，切换项目会先保存，预习步骤与已确认进度分开。工作台的「备份与恢复」可将上一次保存的进度恢复为副本。它与当前记录共用原始资料，重要项目建议另行导出同机同账户加密备份。旧版与新版按版本分目录安装，共用工作区。卸载 110 时先退出程序，再打开同版安装器，按提示进入卸载确认。
+### 运行条件
+
+本次在 Windows、Python 3.14、Pillow 13.0.0 和 pywebview 6.2.1 环境验证。桌面端另需 WebView2。新检出源码时先准备虚拟环境与前端资源，首次下载依赖需要联网。已有环境和 `frontend/dist/index.html` 时跳过准备。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install Pillow==13.0.0 pywebview==6.2.1
+npm --prefix frontend ci
+npm --prefix frontend run build
+.\.venv\Scripts\python.exe -B -X utf8 verify_all.py --json
+.\ForgeLab-Next.cmd
+```
+
+启动脚本优先使用 `.venv`，其次使用本地开发环境 `.forgelab-build\agent020`。启动前请确认当前源码、前端构建与测试数据来自同一版本。新环境安装流程待独立机器复核。
+
+## 当前工作台
+
+- **资料与板件**　读取用户指定的公开静态说明，保留版本线索。随后可追加 EDA 板件。反向定位 RPC 只在当前 PCB 选中位号，板名不同会提示切页。配套[伴生扩展](eda-extension/)提供板况、选区复制和帮助三个菜单。
+- **采购与装配**　分板查看料号、立创图片与手册，按套数导出采购量。对照焊盘和网络定位器件，虚拟万用表按模拟或手填读数提示下一项核查。
+- **体检与 AI**　按资料核销后保留原发现、理由、来源和时间，可撤销。多模态诊断会重编码图片并移除 EXIF。在线识图需用户配置支持视觉的模型并确认发送，模型建议不自动落盘。
+- **固件与串口**　只读分析 UF2、ELF、HEX、BIN 与 ESP-IDF 清单，交叉核对主控。工具存在、芯片系列一致、串口实物识别是不同证据。ESP32-C3/S3 烧录站要求绑定票据和系统确认。未实板验收。
+
+## MCP 客户端配置示例
+
+将路径替换为自己的仓库与解释器绝对路径。支持 `cwd` 的客户端可使用以下 stdio 配置。先从根目录运行 `python -B -X utf8 -m src.mcp_server --self-test`，核对 `tool_count` 为 6。
+
+```json
+{
+  "mcpServers": {
+    "forgelab": {
+      "command": "E:\\ForgeLab\\.venv\\Scripts\\python.exe",
+      "args": ["-B", "-X", "utf8", "-m", "src.mcp_server"],
+      "cwd": "E:\\ForgeLab"
+    }
+  }
+}
+```
+
+| 用途 | 工具 |
+|---|---|
+| 公开资料与粘贴文本 | `analyze_public_project_url`、`analyze_material_text` |
+| 板件与固件核对 | `eda_audit_board_bom`、`check_firmware_compatibility` |
+| 当前 EDA 板件与本地项目 | `eda_list_open_boards`、`list_saved_workspaces` |
+
+读取公网前先确认具体 URL。自检仅调用三个离线代表工具，不读取私人工作区或访问真实设备。
+
+## 历史版本与截图
+
+[Preview 97 历史发布页](https://github.com/b1138549737-lgtm/ForgeLab/releases/tag/v0.3.0-preview.97) · [Studio 110 记录](docs/Studio110.md) · [开发历史](CHANGELOG.md)。以下截图和七步流程展示经典版本，当前 Next 源码入口见上方。
 
 ## 从链接到焊盘
 
@@ -151,7 +191,7 @@ python -B -X utf8 judge.py --report result.json
 
 这些是运行时构造的测试输入，不含可烧录固件。`result.json` 保留判定依据。检查范围仅限示例指定的两条信号，不能证明整机能点亮。 [复现说明](docs/replay55.md) · [判定代码](src/check/compatibility.py)
 
-## 启动桌面端
+## 启动桌面端（经典版本）
 
 在 Windows 上准备 Python、WebView2 和可联网安装依赖的环境。开发机使用 Python 3.14.2。在仓库根目录执行，已有专用 `.venv` 时跳过第一行。
 
@@ -182,7 +222,7 @@ npm.cmd install --prefix .forgelab-build/cad67 --ignore-scripts --no-audit --no-
 
 </details>
 
-## 目标验收表
+## 历史验收记录
 
 | 目标 | 验证方法 | 当前结果与限制 |
 | :--- | :--- | :--- |
@@ -199,7 +239,7 @@ npm.cmd install --prefix .forgelab-build/cad67 --ignore-scripts --no-audit --no-
 
 遇到问题时，请附上**公开项目链接、板版、所在步骤、预期与实际结果**，并注明使用标准版还是专业版。请先移除截图中的账号和私人路径。
 
-ForgeLab 自有代码采用 [MIT 许可证](LICENSE)。第三方组件、作者工程、商标、截图、模型及其他素材按各自授权使用。参见 [开发、打包与测试边界](docs/Studio103.md)。
+ForgeLab 自有代码的授权以 [LICENSE](LICENSE) 为准。第三方组件、作者工程、商标、截图、模型及其他素材按各自授权使用。参见 [开发、打包与测试边界](docs/Studio103.md)。
 
 仓库提供源代码与离线案例。第三方工程、作者图片、固件和本机实测数据库未随仓库分发，依赖这些资料的测试需另备输入。引用的项目资料请遵守原作者的授权条件。
 

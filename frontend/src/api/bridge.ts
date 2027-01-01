@@ -24,6 +24,7 @@ export interface Bridge {
   pick_copilot_image(): Result<{ cancelled?: boolean; image?: CopilotImage }>
   copilot_preview(payload: CopilotChatPayload): Result<{ preview: { endpoint: string; model: string; messages: unknown[] } }>
   copilot_chat(payload: CopilotChatPayload): Result<CopilotReply>
+  eda_highlight_ref(ref: string, boardName?: string): Result<{ ref?: string; board?: string; matched?: number; message?: string }>
   eda_scan(): Result<{ items?: EdaSession[] }>
   window_info(): Result<{ frameless: boolean; maximized: boolean }>
   window_minimize(): Result<{}>
