@@ -1,0 +1,130 @@
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { FlipHorizontal2, Layers, Maximize, Minus, Plus, Type } from 'lucide-react'
+import type { RealPad } from '../../types/forgelab'
+import { Button } from '../../components/ui/Button'
+import { focusBox, footprints, type CanvasProps } from './geometry'
+
+function Pad({ p }: { p: RealPad }) {
+  const { x, y, w, h, angle, hole, kind } = p
+  // 兼容保留原始 mil 孔径的快照。孔径超出焊盘时按 10 mil 坐标显示。
+  const scale = hole && (hole[1] > w || (hole[2] ?? 0) > h) ? .1 : 1
+  const dw = (hole?.[1] ?? 0) * scale
+  const dh = hole?.[0] === 'SLOT' ? (hole[2] || hole[1]) * scale : dw
+  return <g transform={`translate(${x} ${y}) rotate(${angle})`}>
+    {kind === 'ELLIPSE' ? <ellipse rx={w / 2} ry={h / 2} /> :
+      <rect x={-w / 2} y={-h / 2} width={w} height={h}
+        rx={kind === 'RECT' ? 0 : Math.min(w, h) * (kind === 'ROUND' ? .22 : .5)} />}
+    {hole && <rect x={-dw / 2} y={-dh / 2} width={dw} height={dh} rx={Math.min(dw, dh) / 2}
+      transform={`rotate(${hole[3] || 0})`} fill="var(--stage)" stroke="none" />}
+  </g>
+}
+
+const Layer = memo(function Layer({ paths, color, unit }: {
+  paths?: [number, string][]; color: string; unit: number
+}) {
+  return <g stroke={color} strokeLinejoin="round" strokeLinecap="round">
+    {paths?.map(([width, d], i) => <path key={i} d={d} fillRule="evenodd"
+      fill={width < 0 ? color : 'none'} strokeWidth={width < 0 ? 0 : width || unit * .09} />)}
+  </g>
+})
+
+type DrawingProps = CanvasProps & { back: boolean; copper: boolean; silk: boolean }
+const Drawing = memo(function Drawing({ board, bounds, back, copper, silk, selected, choose }: DrawingProps) {
+  const items = useMemo(() => footprints(board, bounds), [board, bounds])
+  const highlights = new Set(selected)
+  const u = Math.max(bounds.w, bounds.h) / 100
+  const layer = (id: number, color: string) => <Layer paths={board.layers[id]} color={color} unit={u} />
+  return <>
+    <path d={board.border} fillRule="evenodd" fill={board.warning?.includes('未能拼成') ? 'none' : 'var(--mask)'}
+      stroke="var(--trace)" strokeWidth={u * .22} />
+    {copper && layer(back ? 2 : 1, 'var(--trace)')}
+    {layer(12, 'var(--stage)')}
+    {silk && layer(back ? 4 : 3, 'var(--silk)')}
+    {items.map(({ ref, pads, box, back: bottom }) => {
+      const visible = pads.filter(p => p.layer === 12 || p.layer === (back ? 2 : 1))
+      if (bottom !== back && !visible.length) return null
+      const active = highlights.has(ref)
+      const { x, y, w, h } = box
+      const gap = u * .35
+      return <g key={ref} role="button" aria-label={ref} tabIndex={0} className="cursor-pointer pcb-part"
+        onClick={() => choose(ref)} onKeyDown={e => { if (e.key === 'Enter') choose(ref) }}
+        fill={active ? 'var(--accent-copper)' : 'var(--pad)'}>
+        <rect x={x - w / 2 - gap} y={y - h / 2 - gap} width={w + gap * 2} height={h + gap * 2} rx={gap}
+          stroke={active ? 'var(--accent-copper)' : 'transparent'} strokeWidth={gap * .66}
+          fill={active ? 'var(--accent-copper)' : 'transparent'} fillOpacity=".17"
+          className={active ? 'pcb-glow' : ''} />
+        {visible.map((p, i) => <Pad key={i} p={p} />)}
+        {(silk || active) && <text textAnchor="middle" fontSize={u * 1.2} fontFamily="monospace"
+          fill={active ? 'var(--pad)' : 'var(--silk)'} pointerEvents="none"
+          transform={`translate(${x} ${y + h / 2 + gap * 2}) scale(${back ? -1 : 1} -1)`}>{ref}</text>}
+      </g>
+    })}
+  </>
+})
+
+export default function PcbCanvas2D(props: CanvasProps) {
+  const { bounds, board, focus } = props
+  const svg = useRef<SVGSVGElement>(null)
+  const [back, flip] = useState(false), [copper, traces] = useState(true), [silk, print] = useState(true)
+  const [camera, move] = useState(bounds)
+  const drag = useRef<{ x: number; y: number; id: number; moved: boolean } | null>(null)
+  const unit = Math.max(bounds.w, bounds.h)
+  useEffect(() => {
+    if (!focus) return
+    const target = focusBox(footprints(board, bounds), focus, props.selected)
+    if (!target) return
+    flip(target.back)
+    const { x, y, w, h } = target.box
+    const scale = Math.min(1, Math.max(.27, 1.5 * w / bounds.w, 1.5 * h / bounds.h))
+    move(scale === 1 ? bounds : { x, y, w: bounds.w * scale, h: bounds.h * scale })
+  }, [focus, board, bounds, props.focusVersion])
+  function zoom(factor: number) {
+    move(c => {
+      const k = Math.max(bounds.w / 100, Math.min(bounds.w * 3, c.w * factor)) / c.w
+      return { ...c, w: c.w * k, h: c.h * k }
+    })
+  }
+  useEffect(() => {
+    const node = svg.current!
+    function wheel(e: WheelEvent) {
+      e.preventDefault()
+      zoom(Math.exp(Math.sign(e.deltaY) * .16))
+    }
+    node.addEventListener('wheel', wheel, { passive: false })
+    return () => node.removeEventListener('wheel', wheel)
+  }, [bounds])
+  const margin = unit * .06 * camera.w / bounds.w
+  const w = camera.w + margin * 2, h = camera.h + margin * 2, sign = back ? -1 : 1
+  return <>
+    <svg ref={svg} aria-label="PCB 二维板图" className="absolute inset-0 size-full touch-none select-none cursor-grab active:cursor-grabbing"
+      viewBox={`${sign * camera.x - w / 2} ${-camera.y - h / 2} ${w} ${h}`}
+      onPointerDown={e => {
+        if (e.button !== 0) return
+        const target = e.target as Element
+        target.setPointerCapture(e.pointerId)
+        drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }
+      }}
+      onPointerMove={e => {
+        const d = drag.current
+        if (!d || d.id !== e.pointerId || !(e.buttons & 1)) return
+        const dx = e.clientX - d.x, dy = e.clientY - d.y
+        if (!d.moved && Math.hypot(dx, dy) < 4) return
+        d.moved = true
+        const scale = e.currentTarget.getScreenCTM()!.a
+        move(c => ({ ...c, x: c.x - sign * dx / scale, y: c.y + dy / scale }))
+        d.x = e.clientX
+        d.y = e.clientY
+      }}
+      onClickCapture={e => { if (drag.current?.moved && e.detail) e.stopPropagation(); drag.current = null }}>
+      <g transform={`scale(${sign} -1)`}><Drawing {...props} back={back} copper={copper} silk={silk} /></g>
+    </svg>
+    <div className="pcb-tools">
+      <Button title="水平翻转板件" onClick={() => flip(!back)}><FlipHorizontal2 size={15} />{back ? '背面 B' : '正面 T'}</Button>
+      <Button title="铜层" aria-pressed={copper} onClick={() => traces(!copper)}><Layers size={16} /></Button>
+      <Button title="丝印" aria-pressed={silk} onClick={() => print(!silk)}><Type size={16} /></Button>
+      <Button title="缩小" onClick={() => zoom(1.3)}><Minus size={16} /></Button>
+      <Button title="放大" onClick={() => zoom(1 / 1.3)}><Plus size={16} /></Button>
+      <Button title="适应整板" onClick={() => move(bounds)}><Maximize size={16} /></Button>
+    </div>
+  </>
+}

@@ -1,0 +1,51 @@
+import { Check, Crosshair, Layers, ListFilter } from 'lucide-react'
+import type { CopilotReply } from '../../types/forgelab'
+import { useApp } from '../../stores/useAppStore'
+
+function inline(text: string) {
+  return text.split(/(\x60[^\x60]+\x60|\b[A-Z]{1,8}\d+[A-Z]?\b|\*\*[^*]+\*\*)/g).map((s, i) =>
+    i % 2 === 0 ? s : s.startsWith('**') ? <strong key={i}>{s.slice(2, -2)}</strong> :
+      <code key={i} className="px-1 rounded bg-warm text-ember text-xs">{s.replaceAll('\x60', '')}</code>)
+}
+
+function paragraphs(text: string) {
+  const lines = text.split(/\r?\n/)
+  const blocks = []
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i++].trim()
+    if (!line) continue
+    const ordered = /^\d+[.)、]\s*/
+    const bullet = /^[-*•]\s+/
+    const pattern = ordered.test(line) ? ordered : bullet.test(line) ? bullet : null
+    if (!pattern) {
+      blocks.push(<p key={i}>{inline(line)}</p>)
+      continue
+    }
+    const items = [line]
+    while (i < lines.length && pattern.test(lines[i].trim())) items.push(lines[i++].trim())
+    const List = pattern === ordered ? 'ol' : 'ul'
+    blocks.push(<List key={i} className={List === 'ol' ? 'list-decimal pl-5' : 'list-disc pl-5'}>
+      {items.map((item, j) => <li key={j}>{inline(item.replace(pattern, ''))}</li>)}
+    </List>)
+  }
+  return blocks
+}
+
+const icons = { highlight_refs: Crosshair, switch_view: Layers, filter_bom: ListFilter, mark_soldered: Check }
+export function Reply({ reply }: { reply: CopilotReply }) {
+  const apply = useApp(s => s.applyCopilotAction)
+  return <div className="space-y-2 leading-6">
+    {paragraphs(reply.answer)}
+    <div className="text-muted text-[11px] leading-4">{reply.provider_label} · {reply.badge}</div>
+    <div className="flex flex-wrap gap-1.5">
+      {reply.actions.map((action, i) => {
+        const Icon = icons[action.type]
+        const label = action.type === 'mark_soldered' ? '标记已焊 · ' + action.refs.join('、') : action.label
+        return <button key={i} onClick={() => apply(action)}
+          className="inline-flex items-center gap-1 text-left text-xs text-active rounded-2xl px-2.5 py-1.5 bg-soft hover:shadow-card">
+          <Icon size={13} />{label}
+        </button>
+      })}
+    </div>
+  </div>
+}

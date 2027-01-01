@@ -1,0 +1,830 @@
+"""旧库只读，新项目和偏好独立保存。"""
+import csv
+import json
+import os
+import re
+import sqlite3
+import tempfile
+import threading
+import time
+import uuid
+import webbrowser
+from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import urlsplit
+
+from src.api.copilot import Copilot
+from src.eda import coach66, interactive, live, multiple
+from src.ui.project_space import (
+    Projects, decode, hydrate, local_path, validate, validate_pair110, validate_record110,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+_DEFAULTS = dict(theme="light", dev_prompt_preview=False, ai_privacy_mode="summary_only")
+_LOCK = threading.RLock()
+_EDA_LOCK = threading.Lock()
+_PART = re.compile(r"C[1-9][0-9]{0,9}")
+_SCAN_ERROR = "未检测到已打开的嘉立创 EDA 专业版，请先打开工程并确保 lceda-pro CLI 在 PATH 中。"
+
+
+def _obj(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _rows(value):
+    return value if isinstance(value, (list, tuple)) else []
+
+
+def _text(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _number(value):
+    if type(value) is int and 0 <= value < 2**53:
+        return value
+    return int(value) if re.fullmatch(r"[0-9]{1,12}", _text(value)) else 0
+
+
+def _url(value, cover=False):
+    value = _text(value)
+    if cover and re.fullmatch(r"data:image/[a-z0-9.+-]+(?:;[^,\s]*)?,.+", value, re.I):
+        return value
+    try:
+        parsed = urlsplit(value)
+        if (parsed.scheme in ("http", "https") and parsed.hostname and not parsed.username
+                and not re.search(r"[\s\\\x00-\x1f]", value)):
+            _ = parsed.port
+            return value
+    except ValueError:
+        pass
+    return ""
+
+
+def _summary(row):
+    broken = bool(row.get("unreadable"))
+    evidence = bool(row.get("hasEvidence"))
+    board = bool(row.get("hasBoard"))
+    if broken:
+        badge, tone = "存档异常", "error"
+    elif evidence:
+        badge, tone = "已对齐 EDA", "ok"
+    elif board:
+        badge, tone = "含板图数据", "info"
+    else:
+        badge, tone = "待补充资料", "warn"
+    return dict(key=_text(row.get("key")), title=_text(row.get("title")),
+                url=_text(row.get("url")), cover=_url(row.get("cover"), True),
+                date=_text(row.get("date")), star=bool(row.get("star")),
+                has_board=board, has_evidence=evidence, unreadable=broken,
+                pos=_number(row.get("pos")), verified=_number(row.get("verified")),
+                status_badge=badge, status_tone=tone)
+
+
+def _table(db, name):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                           (name,)).fetchone())
+
+
+class _ProjectView(Projects):
+    """让旧 listing 的建表语句只作用于内存，原库通过只读 URI 挂载。"""
+
+    def __init__(self, path, stars):
+        super().__init__(path)
+        self.stars = stars
+
+    def connect(self):
+        db = sqlite3.connect(":memory:", uri=True)
+        try:
+            db.execute("ATTACH DATABASE ? AS archive", (self.path.as_uri() + "?mode=ro",))
+            db.execute("CREATE TEMP VIEW projects AS SELECT * FROM archive.projects")
+            db.execute("CREATE TABLE preferences(name TEXT PRIMARY KEY, value INTEGER)")
+            if self.stars is not None:
+                db.executemany("INSERT OR IGNORE INTO preferences VALUES (?,1)",
+                               (("star:" + k,) for k in self.stars if isinstance(k, str)))
+            else:
+                db.execute("INSERT INTO preferences SELECT name,value FROM archive.preferences")
+            if not db.execute("SELECT 1 FROM archive.sqlite_master WHERE name='previous110'").fetchone():
+                db.execute("CREATE TABLE previous110(id TEXT, successor INTEGER)")
+            return db
+        except Exception:
+            db.close()
+            raise
+
+
+def _bom(row, tag, name, index):
+    if isinstance(row, (tuple, list)):
+        comment, model, spec, package, code, qty, refs, note = (list(row[:8]) + [""] * 8)[:8]
+        row = dict(name=_text(model) or _text(comment) or _text(spec), footprint=package,
+                   lcsc=code, qty=qty, refs=refs, note=note)
+    refs = row.get("refs")
+    if isinstance(refs, str):
+        refs = re.split(r"[,，、;；\s]+", refs)
+    refs = [_text(ref) for ref in _rows(refs) if _text(ref)]
+    qty = _number(row.get("qty"))
+    note = _text(row.get("note")) or _text(row.get("reason101")) or _text(row.get("status"))
+    status = "review"
+    if row.get("optional") is True or re.search(r"\b(?:DNP|DNI|optional)\b|不贴|不焊|选装", note, re.I):
+        status = "optional"
+    elif (row.get("valid") is True or row.get("status") == "aligned") and refs and (
+            qty == len(set(refs)) == len(refs) and not row.get("hold101")
+            and not re.search("待核|冲突|缺失", note)):
+        status = "aligned"
+    return dict(id=f"{tag}:{index}", board=name, refs=refs, qty=qty, status=status,
+                name=_text(row.get("name")) or _text(row.get("model101")) or _text(row.get("label")),
+                footprint=_text(row.get("footprint")) or _text(row.get("pkg")),
+                lcsc=_text(row.get("lcsc")) or _text(row.get("code")), note=note)
+
+
+def _geometry(ev):
+    view = _obj(ev.get("view59"))
+    if not view:
+        return None
+    try:
+        border = coach66.geometry(view["border"])
+        layers = {str(k): [[coach66.scalar(w), coach66.geometry(d)] for w, d in paths]
+                  for k, paths in _obj(view.get("layers")).items()
+                  if str(k) in ("1", "2", "3", "4", "12")}
+        fields = ("pin", "layer", "x", "y", "kind", "w", "h", "angle", "hole")
+        pads = {ref: [dict(zip(fields, coach66.pad(list(p)))) for p in items]
+                for ref, items in _obj(view.get("pads")).items() if isinstance(ref, str)}
+        components = []
+        for link in _rows(ev.get("links57")):
+            side = {"顶面": "T", "底面": "B", "T": "T", "B": "B"}.get(link.get("side"))
+            if side and _text(link.get("ref")):
+                x, y = link["xy"]
+                components.append(dict(ref=link["ref"], side=side, x=coach66.scalar(x),
+                                       y=coach66.scalar(y), label=_text(link.get("label"))))
+        return dict(border=border, layers=layers, pads=pads, components=components,
+                    warning=_text(view.get("warning")))
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        # 旧存档的残缺几何不应影响 BOM 和其余板件。
+        return None
+
+
+def _boards(state, ui, assets, exports, risks, full):
+    index = {_text(b.get("tag")): b for b in _rows(assets.get("board_index"))
+             if isinstance(b, dict) and _text(b.get("tag"))}
+    raw = _obj(assets.get("board_rows"))
+    partial = _obj(state.get("partialMaterials"))
+    for tag in (*exports, *raw, *partial):
+        index.setdefault(tag, {})
+    cart = _obj(ui.get("cart"))
+    active = _obj(cart.get("material46")).get("evidence")
+    evidence = {}
+    for item in [active, *_rows(cart.get("bank66"))]:
+        if not isinstance(item, dict) or not item:
+            continue
+        name = _text(item.get("board66"))
+        tag = _text(item.get("tag87")) or next(
+            (k for k, b in index.items() if name and b.get("name") == name), name)
+        if tag:
+            index.setdefault(tag, {})
+            evidence[tag] = item
+
+    boards, preview, geometries = [], [], {}
+    pad_count = group_count = 0
+    for tag, info in index.items():
+        ev = evidence.get(tag, {})
+        geometry = _geometry(ev)
+        if geometry:
+            geometries[tag] = geometry
+        files, points, model, summary, _, gap = exports.get(tag, ({}, [], {}, {}, "", ""))
+        model = _obj(model)
+        name = (_text(info.get("name")) or _text(ev.get("board66")) or
+                _text(model.get("name")) or _text(_obj(_obj(summary).get("target")).get("board")) or tag)
+        risks.extend([info.get("gap"), gap, *_rows(ev.get("issues"))])
+        points = _rows(model.get("points")) or _rows(points) or _rows(ev.get("links57"))
+        refs = {_text(p.get("ref")) for p in points if isinstance(p, dict)}
+        pads = _obj(_obj(ev.get("view59")).get("pads"))
+        count = sum(len(_rows(v)) for v in pads.values()) or sum(
+            len(_rows(_obj(p).get("pads"))) for p in points)
+        if not count:
+            count = sum(len(_obj(v)) for v in _obj(_obj(assets.get("relay_pads")).get(tag)).values())
+        pad_count += count
+        groups = _rows(ev.get("groups61"))
+        materials = _rows(raw.get(tag)) or _rows(partial.get(tag)) or _rows(model.get("lines"))
+        rows = groups or materials
+        # 同一板的证据分组通常只有合并标签，按完整位号匹配原 BOM 补齐封装和料号。
+        by_refs = {}
+        if groups and materials:
+            for material in materials:
+                if not isinstance(material, (dict, list, tuple)):
+                    continue
+                part = _bom(material, tag, name, 0)
+                key = tuple(sorted(part["refs"]))
+                if key:
+                    by_refs[key] = None if key in by_refs else part
+        total = 0
+        for row in rows:
+            if not row or not isinstance(row, (dict, list, tuple)):
+                continue
+            total += 1
+            item = _bom(row, tag, name, total)
+            refs.update(item["refs"])
+            if full or len(preview) < 120:
+                match = by_refs.get(tuple(sorted(item["refs"])))
+                if match:
+                    for field in ("footprint", "lcsc", "name"):
+                        item[field] = item[field] or match[field]
+                preview.append(item)
+        group_count += total
+        formats = set(_obj(files)) | {v for v in _rows(info.get("files")) if isinstance(v, str)}
+        boards.append(dict(id=tag, name=name, ref_count=len(refs - {""}) or _number(info.get("positions")),
+                           bom_count=total, has_pads=count > 0,
+                           has_3d=bool(formats & {"step", "obj", "3d", "stp"} or info.get("has_3d"))))
+    stats = dict(board_count=len(boards), bom_group_count=group_count, pad_count=pad_count)
+    return boards, preview, stats, geometries
+
+
+def _detail(key, state, ui, record, date, star, warning, full=False):
+    assets = record["assets"]
+    author = state.get("author101")
+    intro = _text(author) or _text(_obj(author).get("intro"))
+    summary = intro or _text(state.get("summary"))
+    risks = list(_rows(state.get("risks"))) + list(_rows(ui.get("incidentLog")))
+    for group in state["groups"]:
+        for row in group:
+            text = _text(row) or _text(_obj(row).get("text")) or _text(_obj(row).get("name"))
+            summary = summary or text
+            if _obj(row).get("hold") or re.search("冲突|缺失|待核|缺少|不一致|待补", text):
+                risks.append(text)
+    boards, preview, stats, geometries = _boards(state, ui, assets, record["boards"], risks, full)
+    highlights = []
+    for risk in risks:
+        line = (_text(risk) or _text(_obj(risk).get("text"))).split("\n")[0][:120]
+        if line and line not in highlights:
+            highlights.append(line)
+        if len(highlights) == 5:
+            break
+
+    sources = []
+
+    def add(kind, title, snippet="", url=""):
+        sources.append(dict(id=f"{kind}:{len(sources)}", kind=kind, title=title,
+                            snippet=snippet[:240], url=url))
+
+    if intro:
+        add("author_note", "作者说明", intro)
+    if _url(state["url"]):
+        add("link", "项目主页", url=_url(state["url"]))
+    for entry in _rows(assets.get("downloads84")):
+        if len(_rows(entry)) == 2 and _text(entry[0]):
+            add("attachment", _text(entry[0]), url=_url(entry[1]))
+    for board in boards:
+        add("eda", board["name"], f"位号 {board['ref_count']} 个，BOM {board['bom_count']} 组")
+    stats["source_count"] = len(sources)
+    return dict(key=key, title=state["title"], url=state["url"], cover=_url(state.get("cover"), True),
+                date=date, star=star, overview_summary=summary[:320] or "暂无项目简介，可先查看已有资料。",
+                risk_highlights=highlights, boards=boards, bom_preview=preview, sources=sources,
+                board_geometries=geometries, stats=stats, read_only_warning=warning)
+
+
+def _board_data(ev, model):
+    lines = [dict(refs=[r.strip().upper() for r in line["refs"]],
+                  **{k: _text(line.get(k)) for k in ("model", "spec", "pkg", "code")})
+             for line in model["lines"]]
+    if _text(model.get("outlineWarning")):
+        ev["view59"]["warning"] += " " + model["outlineWarning"]
+    return dict(evidence=ev, lines=lines)
+
+
+def _next_detail(data):
+    rows, bank, seen, conflicts = {}, [], {}, set()
+    for name, board in data["boards"].items():
+        ev = board["evidence"]
+        if not name or ev["board66"] != name:
+            raise ValueError
+        bank.append(ev)
+        rows[name] = board["lines"]
+        for line in rows[name]:
+            signature = tuple(line[k].casefold() for k in ("model", "spec", "pkg", "code"))
+            for ref in line["refs"]:
+                if seen.setdefault(ref, signature) != signature:
+                    conflicts.add(ref)
+    risks = [f"跨板同名位号 {ref} 在多块板中型号或规格不同，采购请分板核对"
+             for ref in sorted(conflicts)]
+    state = dict(title=data["title"], url="", groups=[], risks=risks,
+                 summary="已保存板图和 BOM，原理图连接和装配方向待核。")
+    record = dict(assets=dict(board_rows=rows), boards={})
+    date = time.strftime("%m-%d %H:%M", time.localtime(data["updated_ts"]))
+    detail = _detail(data["key"], state, dict(cart=dict(bank66=bank)), record,
+                     date, data["star"], "", full=True)
+    detail["risk_highlights"] = risks + [r for r in detail["risk_highlights"] if r not in risks]
+    return detail
+
+
+def _capture_geometry(sid, target, files, points):
+    native = interactive.native(sid, target)
+    pads = interactive.capture_pads(sid, target)
+    return interactive.convert(native["files"], pads, files["positions"], points,
+                               live.table(files["bom"]), target["board"])
+
+
+def _capture_active(sid, target):
+    summary, files = live.capture(sid, target)
+    points = live.lookup(summary["bom"], live.placement(summary["positions"]))
+    model = _capture_geometry(sid, target, files, points)
+    if live.identify(sid) != target:
+        raise ValueError
+    return model
+
+
+def _local_boards(path):
+    if not path.is_file():
+        raise FileNotFoundError
+    if path.stat().st_size > 3_000_000:
+        raise OverflowError
+    try:
+        evidence = coach66.load_boards(path)
+    except ValueError:
+        evidence = None
+    with path.open("rb") as stream:
+        body = stream.read(3_000_001)
+    if len(body) > 3_000_000:
+        raise OverflowError
+    data = json.loads(body.decode("utf-8-sig"))
+    if isinstance(data, dict) and evidence is None:
+        evidence, data = [coach66.snapshot66(data)], [data]
+    elif isinstance(data, list) and evidence:
+        # 二次读取原始 BOM 时，防止同路径文件被替换后混入另一块板。
+        for ev, model in zip(evidence, data, strict=True):
+            if coach66.snapshot66(model)["fingerprint57"] != ev["fingerprint57"]:
+                raise ValueError
+    else:
+        raise ValueError
+    return [_board_data(ev, model) for ev, model in zip(evidence, data, strict=True)]
+
+
+def _valid(name, value):
+    if name == "dev_prompt_preview":
+        return type(value) is bool
+    return value in {"theme": ("light", "dark"),
+                     "ai_privacy_mode": ("summary_only", "full_context")}.get(name, ())
+
+
+def _settings(data):
+    return {k: data[k] if _valid(k, data.get(k)) else default for k, default in _DEFAULTS.items()}
+
+
+class ForgeLabApi:
+    def __init__(self, db_path: Path | None = None, config_path: Path | None = None):
+        # pywebview 会递归公开非私有对象的方法，Path 必须保持私有。
+        self._db_path = Path(db_path or os.getenv("FORGELAB_NEXT_DB") or local_path()).absolute()
+        self._config_path = Path(config_path or self._db_path.with_name("next_ui_config.json"))
+        self._star_key = "_stars:" + self._db_path.name
+        self._folder = self._db_path.parent / "next_projects"
+        self._set_window(None)
+        self._copilot = Copilot(self, _LOCK)
+
+    def get_ai_status(self) -> dict:
+        return self._copilot.status()
+
+    def save_ai_config(self, payload: dict) -> dict:
+        return self._copilot.save(payload)
+
+    def copilot_preview(self, payload: dict) -> dict:
+        return self._copilot.run(payload, preview=True)
+
+    def copilot_chat(self, payload: dict) -> dict:
+        return self._copilot.run(payload, preview=False)
+
+    def _set_window(self, win, frameless=False):
+        self._window = win
+        self._frameless = frameless
+        self._maximized = False
+
+    def window_info(self) -> dict:
+        return dict(ok=True, frameless=self._frameless, maximized=self._maximized)
+
+    def _control(self, method):
+        if self._window is None:
+            return dict(ok=False, error="未绑定桌面窗口。")
+        try:
+            getattr(self._window, method)()
+            return dict(ok=True)
+        except Exception:
+            return dict(ok=False, error="窗口操作失败。")
+
+    def window_minimize(self) -> dict:
+        return self._control("minimize")
+
+    def window_toggle_maximize(self) -> dict:
+        result = self._control("restore" if self._maximized else "maximize")
+        if result["ok"]:
+            self._maximized = not self._maximized
+            result["maximized"] = self._maximized
+        return result
+
+    def window_close(self) -> dict:
+        return self._control("destroy")
+
+    def _read(self):
+        return sqlite3.connect(self._db_path.as_uri() + "?mode=ro", uri=True)
+
+    def _config(self):
+        try:
+            return _obj(json.loads(self._config_path.read_text(encoding="utf-8")))
+        except (FileNotFoundError, ValueError, RecursionError):
+            return {}
+
+    def _write(self, data, path=None):
+        path = path or self._config_path
+        if path.resolve() == self._db_path.resolve():
+            raise ValueError("配置与项目库路径相同")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
+        try:
+            with tmp:
+                json.dump(data, tmp, ensure_ascii=False, allow_nan=False)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+    def _project_path(self, key):
+        if not isinstance(key, str) or not re.fullmatch(r"next:[a-f0-9]{16}", key):
+            raise ValueError
+        path = self._folder / (key[5:] + ".json")
+        if path.is_symlink() or path.resolve().parent != self._folder.parent.resolve() / self._folder.name:
+            raise ValueError
+        return path
+
+    def _load_next(self, key):
+        data = json.loads(self._project_path(key).read_text(encoding="utf8"))
+        if (data["key"] != key or not _text(data["title"]) or not _obj(data["boards"])
+                or type(data["star"]) is not bool):
+            raise ValueError
+        return data
+
+    def _next_items(self):
+        items = []
+        for path in self._folder.glob("*.json"):
+            try:
+                data = self._load_next("next:" + path.stem)
+                detail = _next_detail(data)
+                row = _summary(dict(detail, hasBoard=True, hasEvidence=bool(detail["board_geometries"])))
+                items.append(dict(row, deletable=True, updated_ts=data["updated_ts"]))
+            except Exception:
+                continue
+        return sorted(items, key=lambda item: item["updated_ts"], reverse=True)
+
+    def _save_boards(self, title, boards, target, skipped):
+        try:
+            with _LOCK:
+                if target != "":
+                    data = self._load_next(target)
+                    _next_detail(data)
+                else:
+                    key = "next:" + uuid.uuid4().hex[:16]
+                    if self._project_path(key).exists():
+                        raise FileExistsError
+                    data = dict(key=key, title=title, star=False, boards={})
+                for board in boards:
+                    name = board["evidence"]["board66"]
+                    data["boards"][name] = board
+                data["updated_ts"] = time.time()
+                detail = _next_detail(data)
+                self._write(data, self._project_path(data["key"]))
+                return dict(ok=True, project=detail, imported_boards=len(boards),
+                            skipped_boards=skipped, saved=True)
+        except Exception:
+            return dict(ok=False, error="项目保存失败，请检查目标项目、目录权限和磁盘空间。")
+
+    def delete_project(self, key: str) -> dict:
+        try:
+            with _LOCK:
+                self._load_next(key)
+                self._project_path(key).unlink()
+            return dict(ok=True)
+        except Exception:
+            return dict(ok=False, error="仅能删除有效的新版项目，请检查项目标识和文件权限。")
+
+    def health(self) -> dict:
+        try:
+            count = 0
+            if self._db_path.is_file():
+                with closing(self._read()) as db:
+                    if _table(db, "projects"):
+                        count = db.execute("SELECT count(*) FROM projects").fetchone()[0]
+            return dict(ok=True, version=(ROOT / "VERSION").read_text().strip(),
+                        preview=(ROOT / "PREVIEW").read_text().strip(),
+                        db_path=str(self._db_path), project_count=count + len(self._next_items()))
+        except (OSError, sqlite3.Error):
+            return dict(ok=False, error="无法读取版本信息或本地项目库。")
+
+    def list_projects(self) -> dict:
+        try:
+            items = self._next_items()
+            if self._db_path.is_file():
+                with closing(self._read()) as db:
+                    if _table(db, "projects"):
+                        stars = None if _table(db, "preferences") else _rows(self._config().get(self._star_key))
+                        overrides = _obj(self._config().get(self._star_key + ":overrides"))
+                        for row in _ProjectView(self._db_path, stars).listing():
+                            item = _summary(row)
+                            item["star"] = overrides.get(item["key"], item["star"])
+                            items.append(dict(item, deletable=False))
+            return dict(ok=True, db_path=str(self._db_path), items=items)
+        except (OSError, sqlite3.Error, ValueError):
+            return dict(ok=False, error="无法读取项目列表，请检查本地项目库。")
+
+    def open_project(self, key: str) -> dict:
+        return self._open(key, full=False)
+
+    def _open(self, key, full):
+        if isinstance(key, str) and key.startswith("next:"):
+            try:
+                return dict(ok=True, project=_next_detail(self._load_next(key)))
+            except Exception:
+                return dict(ok=False, error="新版项目不存在或存档损坏。")
+        if not _text(key):
+            return dict(ok=False, error="项目标识不能为空。")
+        try:
+            if not self._db_path.is_file():
+                return dict(ok=False, error="未找到项目库。")
+            with closing(self._read()) as db:
+                db.execute("BEGIN")
+                row = _table(db, "projects") and db.execute(
+                    "SELECT seq, summary, ui, assets FROM projects WHERE id=?", (key,)).fetchone()
+                if not row:
+                    return dict(ok=False, error="未找到该项目。")
+                stamp = db.execute("SELECT stamp FROM projects WHERE id=?", (key,)).fetchone()[0]
+                if _table(db, "preferences"):
+                    star = bool(db.execute("SELECT 1 FROM preferences WHERE name=? AND value=1",
+                                           ("star:" + key,)).fetchone())
+                else:
+                    star = key in _rows(self._config().get(self._star_key))
+            star = _obj(self._config().get(self._star_key + ":overrides")).get(key, star)
+            try:
+                date = time.strftime("%m-%d %H:%M", time.localtime(stamp / 1e9))
+            except (TypeError, OverflowError, ValueError, OSError):
+                date = ""
+            seq, meta, small, blob = row
+            ui = decode(small)
+            validate(ui)
+            if ui["seq"] != seq:
+                return dict(ok=False, error="项目进度序号不一致，无法打开。")
+            record = decode(blob)
+            validate_record110(record)
+            warning = ""
+            try:
+                validate_pair110(decode(meta), ui, record)
+            except Exception:
+                warning = "项目摘要无法校验或与存档不一致，仅供只读查看。"
+            host = SimpleNamespace(state={"id": 0, "busy": False})
+            hydrate(host, record, ui)
+            return dict(ok=True, project=_detail(key, host.state, ui, record, date, star, warning, full))
+        except sqlite3.Error:
+            return dict(ok=False, error="无法读取本地项目库。")
+        except Exception:
+            return dict(ok=False, error="项目存档损坏或当前 Windows 账户无法解密。")
+
+    def eda_scan(self) -> dict:
+        try:
+            items = [{field: str(row[field]).strip() if row.get(field) is not None else ""
+                      for field in ("id", "title", "project", "board")}
+                     for row in live.sessions() if isinstance(row, dict)]
+            items = [item for item in items if item["id"]]
+            if items:
+                return dict(ok=True, items=items)
+        except Exception:
+            return dict(ok=False, items=[], error=_SCAN_ERROR)
+        return dict(ok=False, items=[], error=_SCAN_ERROR)
+
+    def _session_error(self, sid):
+        if not _text(sid):
+            return dict(ok=False, error="请先选择 EDA 会话。")
+        scan = self.eda_scan()
+        if not scan["ok"]:
+            return dict(ok=False, error=scan["error"])
+        if not any(item["id"] == sid for item in scan["items"]):
+            return dict(ok=False, error="EDA 会话已失效，请重新扫描。")
+        return None
+
+    def eda_list_project_boards(self, sid: str) -> dict:
+        error = self._session_error(sid)
+        if error:
+            return error
+        try:
+            tree = live.invoke(sid, multiple.TREE)
+            project = _text(tree["project"])
+            items = [dict(uuid=_text(i["uuid"]), name=_text(i["name"])) for i in tree["items"]]
+            if not project or any(not i["uuid"] or not i["name"] for i in items):
+                raise ValueError
+        except Exception:
+            return dict(ok=False, error="无法读取工程板件列表，请先打开工程。")
+        active = ""
+        try:
+            target = live.identify(sid)
+            if target.get("project", project) == project:
+                active = _text(target.get("uuid"))
+        except Exception:
+            pass
+        return dict(ok=True, project=project, title=_text(tree.get("title")) or project,
+                    active_uuid=active, items=items)
+
+    def eda_import_active(self, sid: str, mode: str = "all", target_project_key: str = "") -> dict:
+        # pywebview 可能并行调用接口，两个导入不能交替切换 PCB 标签页。
+        if not _EDA_LOCK.acquire(blocking=False):
+            return dict(ok=False, error="正在读取 EDA 工程，请等待本次导入结束。")
+        try:
+            return self._import_eda(sid, mode, target_project_key)
+        finally:
+            _EDA_LOCK.release()
+
+    def _import_eda(self, sid, mode, target_project_key):
+        if mode not in ("active", "all"):
+            return dict(ok=False, error="请选择全部板件或当前 PCB。")
+        if target_project_key != "":
+            try:
+                self._load_next(target_project_key)
+            except Exception:
+                return dict(ok=False, error="请选择已有的新版项目。")
+        if mode == "all":
+            tree = self.eda_list_project_boards(sid)
+            if not tree["ok"]:
+                return tree
+            title, items = tree["title"], tree["items"]
+            if not 1 <= len(items) <= 10:
+                return dict(ok=False, error="整工程导入需要 1 至 10 块 PCB，请检查工程或选择当前板。")
+            if len({i["name"].casefold() for i in items}) != len(items):
+                return dict(ok=False, error="工程存在重名板件，请区分板名后再导入。")
+            quick = len(items) == 1 and tree["active_uuid"] == items[0]["uuid"]
+        else:
+            error = self._session_error(sid)
+            if error:
+                return error
+            try:
+                target = live.identify(sid)
+                items = [dict(name=target["board"])]
+                title = _text(target.get("title")) or target["board"]
+            except Exception:
+                try:
+                    choice = live.single_board(sid)
+                except Exception:
+                    choice = None
+                name = _text(_obj(choice).get("board"))
+                return dict(ok=False, error=f"请在嘉立创 EDA 专业版中选中 PCB 标签页{name}后重试。")
+            quick = True
+
+        boards, skipped = [], []
+        for item in items:
+            try:
+                if quick:
+                    if mode == "all":
+                        target = live.identify(sid)
+                        if target["project"] != tree["project"] or target["uuid"] != item["uuid"]:
+                            raise ValueError
+                    model = _capture_active(sid, target)
+                else:
+                    _, _, _, model = multiple.capture_one(sid, tree["project"], item, _capture_geometry)
+                if not model or model["name"] != item["name"]:
+                    raise ValueError
+                model = dict(model, layers={str(k): v for k, v in model["layers"].items()})
+                ev = coach66.snapshot66(model)
+                ev["view59"]["warning"] = "已读取 PCB 与 BOM，原理图连接须另行核对。"
+                boards.append(_board_data(ev, model))
+            except Exception:
+                skipped.append(item["name"])
+        if not boards:
+            return dict(ok=False, error="未取得有效 PCB，请检查 BOM、贴片坐标和板图。", skipped_boards=skipped)
+        return self._save_boards(title, boards, target_project_key, skipped)
+
+    def import_local_board(self, file_path: str = "", target_project_key: str = "") -> dict:
+        if file_path == "":
+            if self._window is None:
+                return dict(ok=False, error="请提供板图快照路径或在桌面窗口中选择文件。")
+            try:
+                import webview
+                selected = self._window.create_file_dialog(
+                    webview.FileDialog.OPEN, file_types=("ForgeLab 板图快照 (*.json)", "所有文件 (*.*)"))
+                if not selected:
+                    return dict(ok=True, cancelled=True)
+                file_path = selected[0] if isinstance(selected, (tuple, list)) else selected
+            except Exception:
+                return dict(ok=False, error="无法打开文件选择窗口。")
+        try:
+            path = Path(file_path)
+            return self._save_boards(path.stem, _local_boards(path), target_project_key, [])
+        except OverflowError:
+            return dict(ok=False, error="板图快照过大，文件不能超过 3 MB。")
+        except OSError:
+            return dict(ok=False, error="无法读取板图快照，请检查文件路径和权限。")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return dict(ok=False, error="请选择 UTF-8 编码的有效 JSON 文件。")
+        except Exception:
+            return dict(ok=False, error="板图快照格式不符，请检查板名、几何、位号和 BOM。")
+
+    def get_part_photo(self, lcsc_code: str, label: str = "") -> dict:
+        if not isinstance(lcsc_code, str) or not _PART.fullmatch(lcsc_code):
+            return dict(ok=False, status="invalid", error="无效的立创料号")
+        link = ""
+        try:
+            from src.agent_lab import products, catalog93
+            link = products.url(lcsc_code)
+            cache = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ForgeLab" / "catalog93"
+            item = catalog93.load(lcsc_code, cache)
+            if not _text(item["photo"]) or not _text(item["model"]):
+                raise ValueError
+            return dict(ok=True, status="ok", code=lcsc_code, model=item["model"],
+                        photo="data:image/jpeg;base64," + item["photo"], url=link)
+        except Exception:
+            return dict(ok=False, status="unavailable", code=lcsc_code, url=link,
+                        error="暂未获取到商品实物图")
+
+    def open_part_link(self, lcsc_code: str) -> dict:
+        if not isinstance(lcsc_code, str) or not _PART.fullmatch(lcsc_code):
+            return dict(ok=False, status="invalid", error="无效的立创料号")
+        try:
+            from src.agent_lab import products
+            link = products.url(lcsc_code)
+            if webbrowser.open(link):
+                return dict(ok=True, url=link)
+        except Exception:
+            return dict(ok=False, error="无法打开立创商城商品页。")
+        return dict(ok=False, error="无法打开立创商城商品页。", url=link)
+
+    def toggle_star(self, key: str) -> dict:
+        try:
+            with _LOCK:
+                if isinstance(key, str) and key.startswith("next:"):
+                    data = self._load_next(key)
+                    data.update(star=not data["star"], updated_ts=time.time())
+                    self._write(data, self._project_path(key))
+                    return dict(ok=True, star=data["star"])
+                if not isinstance(key, str) or not re.fullmatch("[a-fA-F0-9]{32}", key):
+                    return dict(ok=False, error="项目标识无效。")
+                key = key.lower()
+                current = self.open_project(key)
+                if not current["ok"]:
+                    return current
+                star = not current["project"]["star"]
+                data = self._config()
+                data.setdefault(self._star_key + ":overrides", {})[key] = star
+                self._write(data)
+                return dict(ok=True, star=star)
+        except Exception:
+            return dict(ok=False, error="收藏保存失败，请检查项目和配置目录。")
+
+    def export_bom_csv(self, project_key: str, board_id: str = "", dest_path: str = "") -> dict:
+        result = self._open(project_key, full=True)
+        if not result["ok"]:
+            return result
+        detail = result["project"]
+        ids = {b["id"] for b in detail["boards"]}
+        if board_id and board_id not in ids:
+            return dict(ok=False, error="未找到该板件。")
+        rows = [r for r in detail["bom_preview"] if not board_id or r["id"].rsplit(":", 1)[0] == board_id]
+        if not rows:
+            return dict(ok=False, error="没有可导出的 BOM。")
+        try:
+            if not dest_path:
+                if self._window is None:
+                    return dict(ok=False, error="请提供 CSV 保存路径。")
+                import webview
+                selected = self._window.create_file_dialog(
+                    webview.FileDialog.SAVE, save_filename="BOM.csv", file_types=("CSV (*.csv)",))
+                if not selected:
+                    return dict(ok=True, cancelled=True)
+                dest_path = selected[0] if isinstance(selected, (tuple, list)) else selected
+            path = Path(dest_path)
+            if not path.suffix:
+                path = path.with_suffix(".csv")
+            if path.suffix.lower() != ".csv" or path.resolve() == self._db_path.resolve():
+                return dict(ok=False, error="请选择 CSV 文件。")
+            with path.open("x", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["板件", "位号", "器件型号", "封装", "数量", "立创编号", "状态", "备注"])
+                for row in rows:
+                    values = [row["board"], ",".join(row["refs"]), row["name"], row["footprint"],
+                              row["qty"], row["lcsc"], row["status"], row["note"]]
+                    writer.writerow(["'" + v if isinstance(v, str) and v.lstrip().startswith(
+                        ("=", "+", "-", "@")) else v for v in values])
+            return dict(ok=True, path=str(path))
+        except FileExistsError:
+            return dict(ok=False, error="文件已存在，请选择新文件名。")
+        except Exception:
+            return dict(ok=False, error="无法导出 CSV，请检查路径和权限。")
+
+    def get_app_config(self) -> dict:
+        try:
+            data = self._config()
+            return dict(ok=True, config=_settings(data))
+        except OSError:
+            return dict(ok=False, error="无法读取应用设置。")
+
+    def save_app_config(self, patch: dict) -> dict:
+        if not isinstance(patch, dict) or not all(_valid(k, v) for k, v in patch.items()):
+            return dict(ok=False, error="应用设置包含未知字段或无效值。")
+        try:
+            with _LOCK:
+                data = self._config()
+                config = _settings(data)
+                config.update(patch)
+                data.update(config)
+                self._write(data)
+                return dict(ok=True, config=config)
+        except (OSError, ValueError):
+            return dict(ok=False, error="无法保存应用设置，请检查配置路径及权限。")

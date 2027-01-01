@@ -1,0 +1,529 @@
+import csv
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from src.api.bridge import ForgeLabApi, ROOT
+from src.eda import coach66, interactive, live, multiple
+from src.ui.project_space import Projects, encode
+
+
+class BridgeTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "projects.db"
+        self.api = ForgeLabApi(self.path)
+
+    def snapshot(self, name="副板"):
+        return dict(name=name, border="M0 0L10 0L10 10Z", layers={"1": [[0.2, "M1 1L2 2"]]},
+                    points=[dict(ref="FPC1", side="T", x=1, y=2, bom="排线座",
+                                 pads=[["1", 1, 1.5, 2, "RECT", 0.3, 1.2, 0, None]]),
+                            dict(ref="R2", side="B", x=3, y=4,
+                                 pads=[["2", 12, 3, 4, "ROUND", 1, 1, 90, ["ROUND", 0.4]]])],
+                    lines=[dict(refs=["FPC1"], qty=1, model="连接器", pkg="SMD", code="C123")])
+
+    def save_project(self, evidence=None):
+        state = dict(id=1, busy=False, title="控制板", url="https://example.org/pcb",
+                     cover="file:///private.jpg", hasBoard=True,
+                     author101={"intro": "这是一块控制板。"},
+                     groups=[[dict(text=f"第{i}项待核") for i in range(8)]])
+        lib = SimpleNamespace(board_index=[dict(tag="B1", name="主板")],
+                              board_rows={"B1": [["电阻", "", "10K", "0603", "C1", "1",
+                                                  f"R{i}", "工程导出"] for i in range(125)]},
+                              downloads84=[["说明.zip", "https://image.lceda.cn/attachments/a.zip"]],
+                              fw_blobs={"a.bin": b"private"})
+        bridge = SimpleNamespace(state=state, _snapshot=(None, lib))
+        ev = evidence or dict(tag87="B2", board66="副板", view59={"pads": {"U1": [[1], [2]]}},
+                  groups61=[dict(label="芯片", refs=["U1"], qty=1, valid=True)])
+        ui = dict(pos=1, verified=1, stage=0, seq=2, notes=[], done=[],
+                  cart={"material46": {"evidence": ev}})
+        return Projects(self.path).save(bridge, 1, None, ui)
+
+    def execute(self, sql, *args):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(sql, args)
+
+    def test_missing_and_empty_database(self):
+        with patch.dict(os.environ, FORGELAB_NEXT_DB=str(self.path)):
+            api = ForgeLabApi()
+        self.assertEqual(api.health()["db_path"], str(self.path))
+        for exists in (False, True):
+            if exists:
+                self.path.touch()
+            health = api.health()
+            self.assertTrue(health["ok"])
+            self.assertEqual(health["project_count"], 0)
+            self.assertEqual(health["version"], (ROOT / "VERSION").read_text().strip())
+            self.assertEqual(api.list_projects(), dict(ok=True, db_path=str(self.path), items=[]))
+            self.assertEqual(self.path.exists(), exists)
+
+    def test_config_whitelist_and_atomic_save(self):
+        defaults = dict(theme="light", dev_prompt_preview=False, ai_privacy_mode="summary_only")
+        self.assertEqual(self.api.get_app_config()["config"], defaults)
+        for invalid in ([], {"unknown": 1}, {"theme": "auto"}, {"dev_prompt_preview": 1},
+                        {"ai_privacy_mode": "full", "theme": "dark"}):
+            self.assertFalse(self.api.save_app_config(invalid)["ok"])
+        self.assertFalse(self.path.with_name("next_ui_config.json").exists())
+        self.api.save_app_config({"theme": "dark"})
+        with patch("src.api.bridge.os.replace", side_effect=OSError):
+            self.assertFalse(self.api.save_app_config({"theme": "light"})["ok"])
+        self.assertEqual(ForgeLabApi(self.path).get_app_config()["config"], dict(defaults, theme="dark"))
+
+    def test_encrypted_details_and_listing_do_not_write(self):
+        key = self.save_project()
+        before = self.path.read_bytes()
+        item, = self.api.list_projects()["items"]
+        self.assertEqual((item["status_badge"], item["status_tone"], item["cover"]), ("已对齐 EDA", "ok", ""))
+        detail = self.api.open_project(key)["project"]
+        self.assertEqual(detail["overview_summary"], "这是一块控制板。")
+        self.assertEqual(detail["read_only_warning"], "")
+        self.assertEqual(len(detail["risk_highlights"]), 5)
+        self.assertEqual(len(detail["bom_preview"]), 120)
+        self.assertEqual(detail["bom_preview"][0]["refs"], ["R0"])
+        self.assertEqual(detail["stats"], dict(board_count=2, bom_group_count=126,
+                                               pad_count=2, source_count=5))
+        self.assertNotIn("private", json.dumps(detail, allow_nan=False))
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_saved_geometry(self):
+        ev = coach66.snapshot66(self.snapshot())
+        ev["tag87"] = "B2"
+        ev["view59"]["pads"]["FPC1"][0].pop()
+        project = self.api.open_project(self.save_project(ev))["project"]
+        json.dumps(project, allow_nan=False)
+        self.assertEqual(list(project["board_geometries"]), ["B2"])
+        geo = project["board_geometries"]["B2"]
+        self.assertEqual(geo["pads"]["FPC1"], [dict(pin="1", layer=1, x=1.5, y=2,
+                                                   kind="RECT", w=0.3, h=1.2, angle=0, hole=None)])
+        self.assertEqual(geo["pads"]["R2"][0]["hole"], ["ROUND", 0.4])
+        self.assertEqual([c["side"] for c in geo["components"]], ["T", "B"])
+        self.assertEqual(geo["components"][0]["label"], "排线座")
+
+    @patch.object(live, "sessions")
+    def test_eda_scan(self, sessions):
+        sessions.side_effect = [[dict(id=3, title="专业版", project=None)], [], OSError()]
+        self.assertEqual(self.api.eda_scan(), dict(ok=True, items=[
+            dict(id="3", title="专业版", project="", board="")]))
+        for _ in range(2):
+            result = self.api.eda_scan()
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["items"], [])
+            self.assertIn("PATH", result["error"])
+
+    @patch.object(live, "sessions", return_value=[dict(id="sid")])
+    @patch.object(live, "identify")
+    @patch.object(live, "capture")
+    @patch.object(interactive, "native", return_value={"files": {}})
+    @patch.object(interactive, "capture_pads", return_value=[])
+    @patch.object(interactive, "convert")
+    def test_eda_import_active(self, convert, pads, native, capture, identify, sessions):
+        self.save_project()
+        before = self.path.read_bytes()
+        target = dict(title="控制器", board="副板", project="p", uuid="b")
+        identify.return_value = target
+        files = dict(bom=b"Designator\tComment\nFPC1\tFPC",
+                     positions=b"Designator\tX\tY\tLayer\nFPC1\t1\t2\tT")
+        capture.return_value = ({k: live.table(v) for k, v in files.items()}, files)
+        model = self.snapshot()
+        model["layers"] = {1: model["layers"]["1"]}
+        convert.return_value = model
+        detail = self.api.eda_import_active("sid", mode="active")["project"]
+        self.assertTrue(detail["key"].startswith("next:"))
+        self.assertEqual(detail["title"], "控制器")
+        self.assertEqual(convert.call_args.args[3][0]["bom"], "FPC")
+        self.assertEqual(detail["stats"], dict(board_count=1, pad_count=2,
+                                               bom_group_count=1, source_count=1))
+        self.assertEqual(detail["bom_preview"][0]["lcsc"], "C123")
+        self.assertEqual(detail["sources"][0]["title"], "副板")
+        geo = detail["board_geometries"][detail["boards"][0]["id"]]
+        self.assertEqual(geo["layers"], self.snapshot()["layers"])
+        self.assertNotIn("快照", geo["warning"])
+        tree = dict(project="p", title="控制器", items=[dict(uuid="b", name="副板")])
+        with patch.object(live, "invoke", return_value=tree), patch.object(multiple, "capture_one") as multi:
+            result = self.api.eda_import_active("sid", target_project_key=detail["key"])
+            self.assertTrue(result["saved"])
+            self.assertEqual(result["project"]["boards"], detail["boards"])
+            multi.assert_not_called()
+        identify.side_effect = [target, dict(board="另一块")]
+        self.assertFalse(self.api.eda_import_active("sid", mode="active")["ok"])
+        self.assertEqual(before, self.path.read_bytes())
+
+    @patch.object(live, "sessions", return_value=[dict(id="sid")])
+    @patch.object(live, "identify", side_effect=ValueError)
+    @patch.object(live, "single_board", return_value=dict(board="副板"))
+    def test_missing_active_board(self, single, identify, sessions):
+        for sid in ("", " ", "old"):
+            self.assertFalse(self.api.eda_import_active(sid, mode="active")["ok"])
+        identify.assert_not_called()
+        self.assertIn("PCB", self.api.eda_import_active("sid", mode="active")["error"])
+        single.assert_called_once_with("sid")
+
+    def test_local_board(self):
+        path = self.path.with_name("board.json")
+        for data, count in [(self.snapshot(), 1), ([self.snapshot(), self.snapshot("主板")], 2)]:
+            path.write_text(json.dumps(data), encoding="utf-8-sig")
+            detail = self.api.import_local_board(str(path))["project"]
+            self.assertEqual(detail["stats"]["board_count"], count)
+            self.assertEqual(len(detail["board_geometries"]), count)
+            self.assertEqual(detail["bom_preview"][0]["lcsc"], "C123")
+            self.assertEqual(len(detail["sources"]), count)
+            json.dumps(detail, allow_nan=False)
+        win = Mock()
+        self.api._set_window(win)
+        win.create_file_dialog.side_effect = [None, (str(path),)]
+        with patch.dict(sys.modules, webview=Mock()):
+            self.assertEqual(self.api.import_local_board(), dict(ok=True, cancelled=True))
+            self.assertTrue(self.api.import_local_board()["ok"])
+        for body in ("invalid", "{}", "[]", " " * 3_000_001):
+            path.write_text(body, encoding="utf8")
+            self.assertFalse(self.api.import_local_board(str(path))["ok"])
+        self.assertFalse(self.path.exists())
+
+    @patch("webbrowser.open", return_value=True)
+    @patch("src.agent_lab.catalog93.load")
+    def test_catalog(self, load, browse):
+        for code in (None, "C0", "c123", "C12３", "C123\n", "C12345678901", "https://example.org"):
+            for method in (self.api.get_part_photo, self.api.open_part_link):
+                self.assertEqual(method(code)["status"], "invalid")
+        load.assert_not_called()
+        browse.assert_not_called()
+        link = "https://www.lcsc.com/product-detail/C123.html"
+        load.side_effect = [dict(model="FPC", photo="/9j/"), OSError(), dict(model="FPC", photo="")]
+        self.assertEqual(self.api.get_part_photo("C123", "私有标签"),
+                         dict(ok=True, code="C123", status="ok", model="FPC",
+                              photo="data:image/jpeg;base64,/9j/", url=link))
+        for _ in range(2):
+            self.assertEqual(self.api.get_part_photo("C123"),
+                             dict(ok=False, status="unavailable", code="C123", url=link,
+                                  error="暂未获取到商品实物图"))
+        self.assertEqual(self.api.open_part_link("C123"), dict(ok=True, url=link))
+        browse.assert_called_once_with(link)
+
+    def test_native_preferences(self):
+        key = self.save_project()
+        Projects(self.path).preference64("star:" + key, False)
+        before = self.path.read_bytes()
+        self.assertEqual(self.api.toggle_star(key), dict(ok=True, star=True))
+        self.assertEqual(before, self.path.read_bytes())
+        self.assertTrue(ForgeLabApi(self.path).list_projects()["items"][0]["star"])
+        self.assertTrue(self.api.open_project(key)["project"]["star"])
+        self.assertEqual(self.api.toggle_star(key), dict(ok=True, star=False))
+
+    def test_legacy_database_without_auxiliary_tables(self):
+        key = self.save_project()
+        self.execute("DROP TABLE previous110")
+        before = self.path.read_bytes()
+        self.assertTrue(self.api.toggle_star(key)["star"])
+        self.api.save_app_config({"theme": "dark"})
+        api = ForgeLabApi(self.path)
+        self.assertTrue(api.list_projects()["items"][0]["star"])
+        self.assertTrue(api.open_project(key)["project"]["star"])
+        self.assertFalse(api.toggle_star(key)["star"])
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_invalid_missing_and_corrupt(self):
+        key = self.save_project()
+        for value in (None, "", " ", "bad", "0" * 32):
+            for method in (self.api.toggle_star, self.api.open_project):
+                result = method(value)
+                self.assertFalse(result["ok"])
+                self.assertTrue(result["error"])
+        self.execute("UPDATE projects SET assets=?", b"invalid")
+        self.assertFalse(self.api.open_project(key)["ok"])
+
+    def test_bad_summary_still_allows_inspection(self):
+        key = self.save_project()
+        self.execute("UPDATE projects SET summary=?", encode(dict(title="另一项目", pos=1, verified=1)))
+        self.assertTrue(self.api.open_project(key)["project"]["read_only_warning"])
+        self.execute("UPDATE projects SET summary=?", b"invalid")
+        self.assertEqual(self.api.list_projects()["items"][0]["status_badge"], "存档异常")
+        self.assertTrue(self.api.open_project(key)["project"]["read_only_warning"])
+
+    def test_window_controls(self):
+        from src.api.launcher import main
+        for args in ([], ["--native-frame"]):
+            webview = Mock()
+            with patch.dict(sys.modules, webview=webview):
+                self.assertEqual(main(args), 0)
+            options = webview.create_window.call_args.kwargs
+            self.assertEqual(options["frameless"], not args)
+            self.assertFalse(options["easy_drag"])
+            self.assertEqual(options["js_api"].window_info()["frameless"], not args)
+        self.assertFalse(self.api.window_minimize()["ok"])
+        win = Mock()
+        self.api._set_window(win, frameless=True)
+        self.assertEqual(self.api.window_info(), dict(ok=True, frameless=True, maximized=False))
+        self.assertTrue(self.api.window_minimize()["ok"])
+        self.assertTrue(self.api.window_toggle_maximize()["maximized"])
+        self.assertFalse(self.api.window_toggle_maximize()["maximized"])
+        self.assertTrue(self.api.window_close()["ok"])
+        for action in (win.minimize, win.maximize, win.restore, win.destroy):
+            action.assert_called_once_with()
+
+    @patch.object(live, "sessions", return_value=[dict(id="s")])
+    @patch.object(live, "invoke")
+    @patch.object(live, "identify", side_effect=ValueError)
+    @patch.object(multiple, "capture_one")
+    def test_multi_board_restart(self, capture, identify, invoke, sessions):
+        self.save_project()
+        before = self.path.read_bytes()
+        items = [dict(uuid=str(i), name=n) for i, n in enumerate(["主板", "副板", "空板"])]
+        invoke.return_value = dict(project="p", title="整机", items=items)
+        tree = self.api.eda_list_project_boards("s")
+        invoke.assert_called_once_with("s", multiple.TREE)
+        self.assertEqual(tree["active_uuid"], "")
+        self.assertEqual(tree["items"], items)
+        other = self.snapshot()
+        other["lines"][0]["code"] = "C456"
+        capture.side_effect = [({}, {}, [], self.snapshot("主板")), ({}, {}, [], other), ValueError()]
+        result = self.api.eda_import_active("s")
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["skipped_boards"], ["空板"])
+        self.assertEqual(result["imported_boards"], 2)
+        detail = result["project"]
+        self.assertIn("FPC1", detail["risk_highlights"][0])
+        self.assertEqual(len(detail["board_geometries"]), 2)
+        self.assertEqual(detail["read_only_warning"], "")
+        api = ForgeLabApi(self.path)
+        new, old = api.list_projects()["items"]
+        self.assertTrue(new["deletable"])
+        self.assertFalse(old["deletable"])
+        self.assertEqual(new["status_badge"], "已对齐 EDA")
+        self.assertEqual(api.health()["project_count"], 2)
+        self.assertEqual(api.open_project(new["key"])["project"], detail)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def import_snapshot(self, model, key=""):
+        path = self.path.with_name("input.json")
+        path.write_text(json.dumps(model), encoding="utf8")
+        return self.api.import_local_board(str(path), target_project_key=key)
+
+    def test_append_replace_and_star(self):
+        key = self.import_snapshot(self.snapshot())["project"]["key"]
+        self.assertRegex(key, "^next:[a-f0-9]{16}$")
+        self.assertTrue(self.api.toggle_star(key)["star"])
+        model = self.snapshot("主板")
+        model["lines"][0]["model"] = "另一型号"
+        detail = self.import_snapshot(model, key)["project"]
+        self.assertIn("跨板", detail["risk_highlights"][0])
+        self.assertTrue(self.import_snapshot(self.snapshot("主板"), key)["saved"])
+        detail = ForgeLabApi(self.path).open_project(key)["project"]
+        self.assertTrue(detail["star"])
+        self.assertNotIn("跨板", str(detail["risk_highlights"]))
+        self.assertEqual(detail["stats"], dict(board_count=2, pad_count=4,
+                                               bom_group_count=2, source_count=2))
+
+    def test_delete_only_next(self):
+        old = self.save_project()
+        before = self.path.read_bytes()
+        key = self.import_snapshot(self.snapshot())["project"]["key"]
+        for bad in (old, "next:../projects.db", "next:" + "A" * 16, "next:123"):
+            self.assertFalse(self.api.delete_project(bad)["ok"])
+            self.assertFalse(self.import_snapshot(self.snapshot(), bad)["ok"])
+        self.assertTrue(self.api.delete_project(key)["ok"])
+        self.assertFalse(self.api.open_project(key)["ok"])
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_export_bom(self):
+        key = self.import_snapshot([self.snapshot(), self.snapshot("主板")])["project"]["key"]
+        path = self.path.with_suffix(".csv")
+        self.assertTrue(self.api.export_bom_csv(key, "主板", str(path))["ok"])
+        self.assertTrue(path.read_bytes().startswith(bytes.fromhex("efbbbf")))
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            header, row = csv.reader(stream)
+        self.assertEqual(header, "板件,位号,器件型号,封装,数量,立创编号,状态,备注".split(","))
+        self.assertEqual(row[:6], ["主板", "FPC1", "连接器", "SMD", "1", "C123"])
+        old = self.save_project()
+        path = path.with_name("all.csv")
+        self.assertTrue(self.api.export_bom_csv(old, dest_path=str(path))["ok"])
+        self.assertEqual(len(path.read_text(encoding="utf-8-sig").splitlines()), 127)
+
+    def test_failed_append_is_atomic(self):
+        original = self.import_snapshot(self.snapshot())["project"]
+        with patch("src.api.bridge.os.replace", side_effect=OSError):
+            self.assertFalse(self.import_snapshot(self.snapshot("主板"), original["key"])["ok"])
+        folder = self.path.parent / "next_projects"
+        (folder / "aaaaaaaaaaaaaaaa.json").write_text("{}", encoding="utf8")
+        self.assertEqual(self.api.health()["project_count"], 1)
+        self.assertEqual(self.api.open_project(original["key"])["project"], original)
+
+    def ai_payload(self):
+        model = self.snapshot()
+        key = self.import_snapshot(model)["project"]["key"]
+        return dict(project_key=key, board_id="副板", selected_ref="FPC1",
+                    question="FPC1 焊接注意什么？", soldered_refs=["R2"])
+
+    @patch("src.api.copilot.vault.read")
+    def test_ai_status_vault(self, read):
+        secret = "oc_sk_" + "x" * 24
+        read.side_effect = lambda p: secret if p == "go" else ""
+        result = self.api.get_ai_status()
+        self.assertNotIn(secret, json.dumps(result))
+        status = result["status"]
+        self.assertEqual((status["provider"], status["key_source"]), ("go", "vault"))
+        self.assertEqual(status["vault_saved"], dict(go=True, deepseek=False))
+        self.assertEqual(len(status["presets"]), 5)
+        saved = self.api.save_ai_config(dict(provider="go", model="flash", clear_key=True))
+        self.assertFalse(saved["status"]["has_key"])
+        self.assertTrue(saved["status"]["vault_saved"]["go"])
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.vault.store", side_effect=ValueError)
+    @patch("socket.getaddrinfo", side_effect=AssertionError)
+    def test_ai_config(self, dns, store, read):
+        self.api.save_app_config(dict(theme="dark"))
+        secret = "private-test-credential"
+        config = dict(provider="openai", model="gpt-4o-mini", api_key=secret)
+        for url in ("file:///x", "http://example.org", "https://localhost/v1", "https://10.1.2.3",
+                    "https://x.local", "https://x.org?token=x", "https://x.org/" + secret):
+            self.assertFalse(self.api.save_ai_config(dict(config, base_url=url))["ok"])
+        for fields in (dict(provider="other"), dict(model="../ bad"), dict(model=secret)):
+            self.assertFalse(self.api.save_ai_config(dict(config, **fields))["ok"])
+        result = self.api.save_ai_config(config)
+        self.assertEqual(result["status"]["key_source"], "local" if os.name == "nt" else "session")
+        self.assertNotIn(secret, json.dumps(result))
+        changed = self.api.save_ai_config(dict(provider="openai", model="m", base_url="https://api.example.org"))
+        self.assertFalse(changed["status"]["has_key"])
+        with patch("src.api.copilot._protect", side_effect=OSError):
+            fallback = self.api.save_ai_config(dict(config, provider="deepseek", remember_in_vault=True))
+        store.assert_not_called()
+        self.assertIn("失败", fallback["notice"])
+        self.assertEqual(fallback["status"]["key_source"], "session")
+        disk = self.path.with_name("next_ui_config.json").read_text(encoding="utf8")
+        self.assertNotIn(secret, disk)
+        self.assertNotIn("api_key", disk)
+        self.assertEqual(json.loads(disk)["theme"], "dark")
+        dns.assert_not_called()
+        dns.side_effect = None
+        dns.return_value = [(2, 1, 6, "", ("192.168.1.2", 443))]
+        with patch("socket.create_connection") as connect:
+            self.assertFalse(self.api.copilot_chat(dict(question="查看板件"))["ok"])
+            dns.assert_called_once()
+            connect.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "需要 Windows DPAPI")
+    @patch("src.api.copilot.vault.read", return_value="developer-fallback-secret")
+    @patch("src.api.copilot.vault.store")
+    def test_ai_local_dpapi(self, store, read):
+        from src.agent_lab.app_snapshot import protect
+        path = self.path.with_name("next_ai_keys.dat")
+        config = self.path.with_name("next_ui_config.json")
+        providers = ["deepseek", "go", "qwen", "glm", "openai"]
+        keys = {p: "private-local-credential-" + p for p in providers}
+        for p in providers:
+            result = self.api.save_ai_config(dict(provider=p, model="test-model", api_key=keys[p],
+                                                  remember_in_vault=True))
+            self.assertEqual(result["notice"], "密钥已加密保存在本地目录。")
+            self.assertNotIn(keys[p], str(result))
+            status = ForgeLabApi(self.path).get_ai_status()["status"]
+            self.assertTrue(status["has_key"])
+            self.assertEqual(status["key_source"], "local")
+        blob = path.read_bytes()
+        records = json.loads(protect(blob, True))
+        for p, key in keys.items():
+            self.assertNotIn(key.encode(), blob)
+            self.assertNotIn(key.encode(), config.read_bytes())
+            self.assertEqual(records[p]["key"], key)
+        changed = self.api.save_ai_config(dict(provider="openai", model="test-model",
+                                                base_url="https://api.example.org/v1"))
+        self.assertFalse(changed["status"]["has_key"])
+        for p in providers:
+            result = self.api.save_ai_config(dict(provider=p, model="test-model", clear_key=True))
+            self.assertEqual(result["notice"], "已清除本地保存的密钥。")
+            self.assertEqual(self.api.get_ai_status()["status"]["key_source"], "none")
+            self.assertNotIn(p, json.loads(protect(path.read_bytes(), True)))
+        self.assertEqual(json.loads(protect(path.read_bytes(), True)), {})
+        store.assert_not_called()
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.compatible._request")
+    def test_copilot_local(self, request, read):
+        payload = self.ai_payload()
+        payload["demo_project"] = dict(bom_preview=[dict(refs=["FAKE"])])
+        result = self.api.copilot_chat(payload)
+        self.assertEqual(result["mode"], "local")
+        self.assertIn("C123", result["answer"])
+        self.assertIn("触点", result["answer"])
+        self.assertEqual(result["actions"][0]["refs"], ["FPC1"])
+        request.assert_not_called()
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.compatible._request")
+    def test_copilot_actions(self, request, read):
+        secret = "private-test-credential"
+        self.api.save_ai_config(dict(provider="qwen", model="qwen-plus", api_key=secret))
+        valid = dict(type="highlight_refs", refs=["FPC1"], label="定位")
+        items = [valid, dict(valid, refs=["U999"]), dict(valid, type="delete_project"),
+                 dict(valid, type="mark_soldered", refs=["FPC1", "FAKE"]),
+                 dict(type="switch_view", view="任意页面", mode_3d=True, label="切换"),
+                 dict(type="filter_bom", query="", status="unknown", label="筛选")]
+        content = "先核对方向。\n```forgelab-actions\n" + json.dumps(items) + "\n```"
+        request.return_value = (200, json.dumps(dict(choices=[dict(message=dict(content=content))])).encode())
+        payload = self.ai_payload()
+        preview = self.api.copilot_preview(payload)["preview"]
+        result = self.api.copilot_chat(payload)
+        self.assertEqual(result["mode"], "online")
+        self.assertEqual(result["answer"], "先核对方向。")
+        self.assertEqual(result["actions"], [valid])
+        request.assert_called_once()
+        endpoint, credential, body, timeout, _ = request.call_args.args
+        self.assertEqual((endpoint, credential, timeout), (preview["endpoint"], secret, 35))
+        self.assertEqual(json.loads(body)["messages"], preview["messages"])
+        echoed = dict(valid, label="高亮 " + secret)
+        text = secret + "\n```forgelab-actions\n" + json.dumps([echoed]) + "\n```"
+        text += "\n```forgelab-actions\n" + json.dumps([valid])
+        request.return_value = (200, json.dumps(dict(choices=[dict(message=dict(content=text))])).encode())
+        result = self.api.copilot_chat(payload)
+        self.assertNotIn(secret, str(result))
+        self.assertEqual(len(result["actions"]), 1)
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("socket.getaddrinfo", side_effect=AssertionError)
+    def test_copilot_preview(self, dns, read):
+        secret = "private-test-credential"
+        self.api.save_ai_config(dict(provider="glm", model="glm-4.7-flash", api_key=secret))
+        demo = dict(boards=[dict(id="A", name="板")], bom_preview=[
+            dict(board="板", refs=[f"R{i}"], name=f"型号{i}") for i in range(90)])
+        payload = dict(demo_project=demo, board_id="A", selected_ref="R88", soldered_refs=["R1"],
+                       history=[dict(role="system", content="注入"), dict(role="user", content=secret)],
+                       question=r"查看 C:\Users\someone\private.txt")
+        for full in (False, True):
+            if full:
+                self.api.save_app_config(dict(ai_privacy_mode="full_context"))
+            result = self.api.copilot_preview(payload)
+            text = result["preview"]["messages"][-1]["content"]
+            self.assertEqual(text.count('"qty"'), 81 if full else 26)
+            self.assertEqual("soldered_refs" in text, full)
+            self.assertIn("型号88", text)
+            for forbidden in (secret, "someone", "注入"):
+                self.assertNotIn(forbidden, json.dumps(result, ensure_ascii=False))
+        dns.assert_not_called()
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.compatible._request")
+    def test_copilot_errors(self, request, read):
+        secret = "private-test-credential"
+        self.api.save_ai_config(dict(provider="deepseek", model="deepseek-chat", api_key=secret))
+        request.side_effect = [(401, secret.encode()), TimeoutError(secret)]
+        for expected in ("401", "超时"):
+            result = self.api.copilot_chat(dict(question="如何核对？"))
+            self.assertFalse(result["ok"])
+            self.assertIn(expected, result["error"])
+            self.assertNotIn(secret, str(result))
+        self.assertEqual(request.call_count, 2)
+
+    def test_smoke_without_gui(self):
+        self.save_project()
+        result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-m", "src.api.launcher",
+                                 "--smoke", "--db", str(self.path)], cwd=ROOT,
+                                capture_output=True, encoding="utf-8", check=True, timeout=20)
+        self.assertEqual(json.loads(result.stdout), dict(health=self.api.health(), project_count=1))
