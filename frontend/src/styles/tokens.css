@@ -215,6 +215,13 @@
   @apply text-silk h-8 text-xs px-2 hover:bg-grid aria-pressed:bg-grid aria-pressed:text-copper;
 }
 .pcb-part:hover > rect:first-child { stroke: var(--pad); }
+.pcb-part:focus,
+.pcb-part:focus-visible {
+  outline: none;
+}
+.pcb-part:focus-visible > rect:first-child {
+  stroke: var(--accent-primary);
+}
 .pcb-glow { filter: drop-shadow(0 0 .25px var(--accent-copper)); }
 
 .chrome-item {

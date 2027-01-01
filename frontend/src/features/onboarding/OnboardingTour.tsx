@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { useApp } from '../../stores/useAppStore'
 
@@ -8,6 +9,7 @@ const steps = [
   ['btn-3d', '切换到 3D', '点击 3D，观察器件高度与整板布局。'],
   ['btn-audit', '板件体检', '检查跨板冲突和细间距封装。关闭体检后继续。'],
   ['btn-meter', '虚拟万用表', '打开万用表，查看 +5V → +3V3 的红黑表笔测点。'],
+  ['btn-assist', '开启焊接辅助', '点击「焊接辅助」，按同料号整组高亮并逐组打卡，底部实时记录焊接进度。'],
   ['tab-bom', '采购清单', '打开 BOM 查看商品图。点击卡片可查手册、写备注。'],
   ['tab-flash', '烧录与调试', '查看离线固件防错核对和串口探测入口。'],
   ['tab-sources', '补充项目资料', '在这里添加作者博客和 B 站视频笔记，供 AI 复核。'],
@@ -29,19 +31,35 @@ function position(target: DOMRect, card: DOMRect) {
   }
 }
 
+export function WelcomeModal() {
+  const open = useApp(s => s.welcomePrompt)
+  const dismiss = useApp(s => s.dismissWelcome)
+  const start = useApp(s => s.startOnboarding)
+  if (!open) return null
+  return <Modal title="欢迎使用 ForgeLab" close={dismiss}>
+    <p className="leading-6 text-secondary">想用 1 分钟体验真实的 ESP32 开源教程板吗？</p>
+    <p className="mt-3 rounded-xl bg-soft p-3 leading-6 text-active">跟着 9 个互动步骤探索 2D/3D 板图、板件体检、万用表、焊接辅助、采购 BOM 与 AI 副驾驶。</p>
+    <div className="mt-5 flex flex-wrap justify-end gap-2">
+      <Button variant="outline" onClick={dismiss}>暂不需要，进入首页</Button>
+      <Button variant="primary" onClick={start}>开始互动教程</Button>
+    </div>
+  </Modal>
+}
+
 export function OnboardingTour() {
   const step = useApp(s => s.onboardingStep)
   return step === null ? null : <Spotlight step={step} />
 }
 
 function Spotlight({ step }: { step: number }) {
-  const done = useApp(s => step === 7 && s.panel)
+  const done = useApp(s => step === 8 && s.panel)
   useLayoutEffect(() => useApp.subscribe((s, prev) => {
     if (s.onboardingStep !== step || prev.onboardingStep !== step) return
     const hit = [
       !!s.selectedRef && s.selectedRef !== prev.selectedRef,
       s.model && !prev.model, s.auditOpen && !prev.auditOpen,
       !!s.railId && !prev.railId,
+      s.solderAssist && !prev.solderAssist,
       ...views.slice(1).map(v => s.view === v && prev.view !== v),
     ][step]
     if (hit) s.setOnboardingStep(step + 1)
@@ -138,7 +156,7 @@ function Spotlight({ step }: { step: number }) {
           <h2 className="text-base font-semibold" id="tour-title">{done ? '全部体验完成' : title}</h2>
         </div>
         <p className="text-sm leading-5 text-secondary">{done ? '现在可以向助手提问，或返回首页打开自己的项目。' : description}</p>
-        <p className="rounded-lg px-2 py-1 text-xs bg-soft text-active">{done ? '已完成 8 步体验' : '👆 直接点击高亮区域体验'}</p>
+        <p className="rounded-lg px-2 py-1 text-xs bg-soft text-active">{done ? '已完成 9 步体验' : '👆 直接点击高亮区域体验'}</p>
         <div className="flex gap-2 flex-wrap">
           <Button className="mr-auto px-1" onClick={finish}>跳过引导</Button>
           <Button variant="outline" disabled={!step} onClick={() => move(step - 1)}>上一步</Button>

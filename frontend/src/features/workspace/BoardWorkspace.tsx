@@ -13,7 +13,7 @@ import PcbCanvas2D from './PcbCanvas2D'
 const PcbCanvas3D = lazy(() => import('./PcbCanvas3D'))
 
 export function BoardWorkspace() {
-  const { auditOpen: audit, railId, probeStep, tracedNet, applyCopilotAction, board, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
+  const { auditOpen: audit, solderAssist: assist, railId, probeStep, tracedNet, applyCopilotAction, board, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
   const geometry = project.board_geometries?.[board]
   const inspect = (auditOpen: boolean) => update({ auditOpen })
   const rails = geometry?.rails ?? []
@@ -26,7 +26,6 @@ export function BoardWorkspace() {
   }, [focusVersion])
   const path = useRef<SVGPathElement>(null)
   const [bounds, measure] = useState<Box>()
-  const [assist, setAssist] = useState(false)
   const [manual, clicked] = useState('')
   useLayoutEffect(() => {
     if (geometry && path.current) measure(boardBounds(geometry, path.current))
@@ -61,7 +60,7 @@ export function BoardWorkspace() {
   }
   function toggleAssist() {
     if (railId || tracedNet) update({ railId: '', tracedNet: '' })
-    setAssist(!assist)
+    update({ solderAssist: !assist })
     if (assist) update({ grouped: false })
     else if (part && pendingSet.has(part)) select(ref, true)
     else advance(false)
@@ -82,7 +81,7 @@ export function BoardWorkspace() {
         <Zap size={15} className={rails.length ? 'text-ember' : 'text-muted'} />万用表排错
       </Button>
       <Button data-tour="btn-audit" className="text-xs px-2" variant="outline" onClick={() => inspect(true)}><Stethoscope size={15} />板件体检</Button>
-      <Button className="text-xs px-2" variant={assist ? 'active' : 'outline'} aria-pressed={assist}
+      <Button data-tour="btn-assist" className="text-xs px-2" variant={assist ? 'active' : 'outline'} aria-pressed={assist}
         disabled={!refs.length} onClick={toggleAssist}><Flame size={16} />焊接辅助</Button>
     </div>
     {geometry?.warning?.trim() && geometry.warning.trim() !== '已读取 PCB 与 BOM，原理图连接须另行核对。' && <p className="text-xs text-warning">{geometry.warning}</p>}

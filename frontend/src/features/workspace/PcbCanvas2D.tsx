@@ -75,7 +75,7 @@ const Drawing = memo(function Drawing({ board, bounds, back, copper, silk, selec
         onClick={() => choose(ref)} onKeyDown={e => { if (e.key === 'Enter') choose(ref) }}
         fill={active ? 'var(--accent-copper)' : 'var(--pad)'}>
         <rect x={x - w / 2 - gap} y={y - h / 2 - gap} width={w + gap * 2} height={h + gap * 2} rx={gap}
-          stroke={active ? 'var(--accent-copper)' : 'transparent'} strokeWidth={gap * .66}
+          stroke={active ? 'var(--accent-copper)' : 'transparent'} vectorEffect="non-scaling-stroke" strokeWidth={active ? 2 : 1.5}
           fill={active ? 'var(--accent-copper)' : 'transparent'} fillOpacity=".17"
           className={active ? 'pcb-glow' : ''} />
         {visible.map((p, i) => <g key={i} opacity={tracedNet && !endpoints.has(ref + "." + p.pin) ? .35 : 1}><Pad p={p} /></g>)}

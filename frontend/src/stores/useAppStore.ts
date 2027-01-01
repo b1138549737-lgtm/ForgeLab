@@ -18,7 +18,7 @@ function checkpoint(state: State) {
   return { past: [...state.past.slice(-39), current], future: [] }
 }
 export const manualRail = '__manual__'
-const resetTools = { auditOpen: false, railId: '', tracedNet: '', probeStep: 0 }
+const resetTools = { solderAssist: false, auditOpen: false, railId: '', tracedNet: '', probeStep: 0 }
 const emptyFocus = { ...resetTools, queuedQuestion: '', bomQuery: '', bomStatus: '', highlightedRefs: [] as string[] }
 let statusVersion = 0
 type State = {
@@ -67,6 +67,9 @@ type State = {
   selectedRef: string
   done: string[]
   init: () => Promise<void>
+  solderAssist: boolean
+  welcomePrompt: boolean
+  dismissWelcome: () => void
   onboardingStep: number | null
   startOnboarding: () => void
   setOnboardingStep: (step: number | null) => void
@@ -252,9 +255,14 @@ export const useApp = create<State>((set, get) => ({
     )
     pendingConfig = {}
     set({ loading: false })
-    if (get().config.onboarding_done !== true) get().startOnboarding()
+    set({ welcomePrompt: get().config.onboarding_done !== true && !get().project })
   },
   onboardingStep: null,
+  welcomePrompt: false,
+  dismissWelcome() {
+    set({ welcomePrompt: false, notice: '已跳过，可随时在顶部「帮助 → 新手交互引导」开启' })
+    get().save({ onboarding_done: true })
+  },
   startOnboarding() {
     const s = get()
     const board = tutorialProject.boards[0].id
@@ -262,18 +270,18 @@ export const useApp = create<State>((set, get) => ({
       ...checkpoint(s), ...emptyFocus, project: tutorialProject, board,
       revision: s.revision + 1, view: views[0], model: false, selectedRef: '', grouped: false,
       done: read(progress(tutorialProject.key, board), []), importing: undefined,
-      settings: false, panel: false, onboardingStep: 0,
+      settings: false, panel: false, welcomePrompt: false, onboardingStep: 0,
     })
   },
   setOnboardingStep(step) {
     if (step === null) return set({ onboardingStep: null })
-    const next = Math.max(0, Math.min(7, Math.trunc(step)))
+    const next = Math.max(0, Math.min(8, Math.trunc(step)))
     const back = next < (get().onboardingStep ?? 0)
     set({
       onboardingStep: next, auditOpen: next === 3 && get().auditOpen,
       ...(next <= 3 ? { view: views[0], railId: '', model: next === 2 && get().model } : {}),
       ...(next === 0 ? { selectedRef: '' } : {}),
-      ...(back && next >= 4 ? { view: views[next - 4], panel: false } : {}),
+      ...(back ? { view: views[Math.max(0, next - 5)], panel: false, solderAssist: false, grouped: false } : {}),
     })
   },
   finishOnboarding() {

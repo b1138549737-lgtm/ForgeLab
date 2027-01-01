@@ -123,8 +123,8 @@ export function BomOverview() {
             {grid ? <>
               <div className="relative">
                 <PartPhoto code={r.lcsc} label={r.name} />
-                <div className="absolute left-2 top-2">{badge}</div>
-                <code className="absolute right-2 top-2 bg-surface rounded-full px-2 py-1 shadow-card">× {r.qty}</code>
+                <div className="pointer-events-none absolute left-2 top-2">{badge}</div>
+                <code className="pointer-events-none absolute right-2 top-2 bg-surface rounded-full px-2 py-1 shadow-card">× {r.qty}</code>
               </div>
               <b className="font-mono font-bold text-sm truncate" title={r.name}>{r.name || '待确认器件'}</b>
               <div className="flex gap-2 items-center text-secondary">
