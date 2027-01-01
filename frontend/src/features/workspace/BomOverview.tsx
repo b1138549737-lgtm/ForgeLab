@@ -13,8 +13,9 @@ import { Badge } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
 const labels = { aligned: '已对齐', review: '待核对', optional: '选装' }
 export function BomOverview() {
-  const { project: p, parts, go, board, bomQuery: query, bomStatus } = useProject()
+  const { project: p, parts, go, board, bomQuery: query, bomStatus, bomMultiplier, exportCsv, exporting } = useProject()
   const status = bomStatus || 'all'
+  const [invalid, setInvalid] = useState(false)
   const [grid, toggle] = useState(true)
   const [detail, select] = useState('')
   const current = parts.find(r => r.id === detail)
@@ -56,9 +57,25 @@ export function BomOverview() {
             {r}
           </p>
         ))}
+        {!board && <div className="mt-4 border-t pt-3 text-xs space-y-2">
+          <button className="text-active" onClick={() => go(views[3])}>项目资料 · 查看全部 →</button>
+          {p.sources?.slice(0, 3).map(source => <p key={source.id} className="truncate text-secondary">
+            {source.title} {source.snippet}
+          </p>)}
+        </div>}
       </Card>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto">采购清单</h2>
+        <label className="flex items-center gap-2 text-xs text-secondary">制作套数
+          <Input type="number" min={1} max={1000} step={1} required aria-invalid={invalid} className="w-21 px-2 aria-invalid:border-error" defaultValue={bomMultiplier}
+            onChange={e => {
+              setInvalid(!e.target.validity.valid)
+              if (e.target.validity.valid)
+                update({ bomMultiplier: e.target.valueAsNumber })
+            }}
+            onBlur={e => { e.target.value = String(bomMultiplier); setInvalid(false) }} />
+        </label>
+        {invalid && <span className="text-xs text-error" role="alert">请输入 1 至 1000 的整数</span>}
         <Input
           type="search"
           className="w-36"
@@ -84,6 +101,7 @@ export function BomOverview() {
         >
           <LayoutGrid size={16} />
         </Button>
+        <Button variant="outline" className="text-xs" onClick={exportCsv} disabled={exporting || !parts.length}>导出 CSV</Button>
       </div>
       {parts.length < (p.boards.find((b) => b.id === board)?.bom_count ?? 0) && (
         <p className="text-muted text-xs">当前板件仅显示预览中的 {parts.length} 组元件</p>
@@ -104,15 +122,19 @@ export function BomOverview() {
           </div>
         )}
         {rows.map(r => {
+          const quantity = r.qty == null ? '—' : <>
+            <code>× {r.qty * bomMultiplier}</code>
+            {bomMultiplier > 1 && <span className="block text-muted text-[11px]">单板 {r.qty}×{bomMultiplier}套</span>}
+          </>
           const badge = <Badge tone={r.status === 'aligned' ? 'ok' : r.status === 'optional' ? 'active' : 'warn'}>{labels[r.status]}</Badge>
           const refs = <div className="flex gap-1 flex-wrap">
-            {r.refs.slice(0, grid ? 6 : undefined).map(id => <button key={id} className="font-mono rounded-md bg-soft px-2 py-1 text-active"
+            {r.refs.slice(0, grid ? 6 : undefined).map(id => <button disabled={!board} key={id} className="font-mono rounded-md bg-soft px-2 py-1 text-active"
               onClick={e => { e.stopPropagation(); go(views[0], id) }}>{id}</button>)}
             {grid && r.refs.length > 6 && <span className="text-muted py-1">+{r.refs.length - 6}</span>}
           </div>
           const actions = <div className="flex items-center gap-1">
             <Shop code={r.lcsc} />
-            <Button variant="outline" disabled={!r.refs.length} className="text-xs px-2"
+            <Button variant="outline" disabled={!board || !r.refs.length} className="text-xs px-2"
               onClick={e => { e.stopPropagation(); locate(r) }}>定位</Button>
           </div>
           return <div key={r.id} tabIndex={0} onClick={() => select(r.id)}
@@ -124,7 +146,7 @@ export function BomOverview() {
               <div className="relative">
                 <PartPhoto code={r.lcsc} label={r.name} />
                 <div className="pointer-events-none absolute left-2 top-2">{badge}</div>
-                <code className="pointer-events-none absolute right-2 top-2 bg-surface rounded-full px-2 py-1 shadow-card">× {r.qty}</code>
+                <div className="pointer-events-none absolute right-2 top-2 text-right bg-surface rounded-xl px-2 py-1 shadow-card">{quantity}</div>
               </div>
               <b className="font-mono font-bold text-sm truncate" title={r.name}>{r.name || '待确认器件'}</b>
               <div className="flex gap-2 items-center text-secondary">
@@ -135,10 +157,10 @@ export function BomOverview() {
               {r.note && <p className="truncate text-muted" title={r.note}>{r.note}</p>}
               <div className="mt-auto border-t pt-2.5 flex items-center justify-between"><span className="text-muted">点击看详情</span>{actions}</div>
             </> : <>{refs}<div className="min-w-0"><b>{r.name}</b><p className="truncate text-muted">{r.note}</p></div>
-              <code>{r.footprint}</code><code>× {r.qty}</code><code>{r.lcsc}</code>{badge}{actions}</>}
+              <code>{r.footprint}</code><div>{quantity}</div><code>{r.lcsc}</code>{badge}{actions}</>}
           </div>
         })}
-        {!rows.length && <p className="p-6 text-muted">没有匹配的元件</p>}
+        {!rows.length && <p className="p-6 text-muted">{parts.length ? '没有匹配的元件' : '暂无 BOM，可追加 / 同步 EDA 获取板件清单'}</p>}
       </div>
     </div>
   )

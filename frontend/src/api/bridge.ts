@@ -1,6 +1,6 @@
 import type { ProjectMeta, CustomSource, PartPhotoInfo, MultimeterPayload, MultimeterVerdict, BoardAuditReport } from '../types/forgelab'
 import type { FirmwareReport, FlashEnvironment, StationAction, StationResult, MonitorSnapshot, FirmwareCase, FirmwareCheckReport, EspDevice, SerialPortInfo, McpSnippet } from '../types/forgelab'
-import type { AiConfig, AiStatus, CopilotChatPayload, CopilotReply } from '../types/forgelab'
+import type { AiConfig, AiStatus, CopilotImage, CopilotChatPayload, CopilotReply } from '../types/forgelab'
 import type { EdaBoards, EdaSession, AppConfig, HealthInfo, ProjectDetail, ProjectSummary } from '../types/forgelab'
 import { mock } from './demo'
 type Result<T> = Promise<({ ok: true } & T) | { ok: false; error?: string }>
@@ -20,6 +20,8 @@ export interface Bridge {
   get_mcp_snippet(): Result<McpSnippet>
   get_ai_status(): Result<{ status: AiStatus }>
   save_ai_config(payload: AiConfig): Result<{ status: AiStatus; notice?: string }>
+  import_public_url(url: string): Result<{ project?: ProjectDetail; saved?: boolean }>
+  pick_copilot_image(): Result<{ cancelled?: boolean; image?: CopilotImage }>
   copilot_preview(payload: CopilotChatPayload): Result<{ preview: { endpoint: string; model: string; messages: unknown[] } }>
   copilot_chat(payload: CopilotChatPayload): Result<CopilotReply>
   eda_scan(): Result<{ items?: EdaSession[] }>
@@ -35,7 +37,7 @@ export interface Bridge {
     cancelled?: boolean; project?: ProjectDetail; saved?: boolean
   }>
   delete_project(key: string): Result<{}>
-  export_bom_csv(projectKey: string, boardId?: string): Result<{ cancelled?: boolean; path?: string }>
+  export_bom_csv(projectKey: string, boardId?: string, destPath?: string, multiplier?: number): Result<{ cancelled?: boolean; path?: string }>
   get_part_photo(lcscCode: string, label?: string): Result<PartPhotoInfo>
   open_external_url(url: string): Result<{ url?: string }>
   get_project_meta(key: string): Result<{ meta: ProjectMeta }>

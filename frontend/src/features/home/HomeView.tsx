@@ -1,3 +1,4 @@
+import { ready, request } from '../../api/bridge'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -21,7 +22,28 @@ import { Modal } from '../../components/ui/Modal'
 import type { ProjectSummary } from '../../types/forgelab'
 import { Cover } from './Cover'
 export function HomeView() {
-  const { items, remove, loading, demo, startOnboarding, star, open } = useApp()
+  const { items, remove, refresh, enter, loading, demo, startOnboarding, star, open } = useApp()
+  const [url, setUrl] = useState('')
+  const [fetching, setFetching] = useState(false)
+  const [error, setError] = useState('')
+  async function analyze() {
+    if (loading || fetching || !url.trim()) return
+    setFetching(true)
+    setError('')
+    update({ loading: true })
+    try {
+      const api = await ready
+      const result = await request(api.import_public_url(url.trim()), 30000)
+      if (!result.project) throw Error('未获取项目资料，请检查公开链接。')
+      await refresh().catch(() => update({ notice: '已导入，项目列表刷新失败' }))
+      enter(result.project)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '抓取失败，请稍后重试')
+    } finally {
+      setFetching(false)
+      update({ loading: false })
+    }
+  }
   const [deleting, confirm] = useState<ProjectSummary>()
   const [query, search] = useState(''),
     [only, filter] = useState(false)
@@ -53,18 +75,20 @@ export function HomeView() {
             className="flex items-center mx-auto max-w-[700px] rounded-2xl shadow-lift border bg-surface p-2 pl-5 focus-within:border-brand"
             onSubmit={(e) => {
               e.preventDefault()
-              update({ notice: '尚未接入实时链接抓取，可读取 EDA 或导入板图快照。' })
+              void analyze()
             }}
           >
             <Link2 className="text-muted" size={21} />
             <Input
+              value={url} disabled={fetching} onChange={e => { setUrl(e.target.value); setError('') }}
               placeholder="粘贴立创开源项目链接"
               className="flex-1 border-none text-base bg-transparent focus-visible:outline-none"
             />
-            <Button type="submit" variant="primary" className="h-11 px-5">
-              开始分析 <ArrowRight size={17} />
+            <Button type="submit" disabled={loading || !url.trim()} variant="primary" className="h-11 px-5">
+              {fetching ? '正在抓取公开页…' : '开始分析'} <ArrowRight size={17} />
             </Button>
           </form>
+          {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <Button
               variant="outline"
@@ -184,7 +208,7 @@ export function HomeView() {
                   显示全部项目
                 </Button>
               ) : (
-                <Button variant="active" onClick={startOnboarding}>
+                <Button variant="active" disabled={loading} onClick={startOnboarding}>
                   打开官方教程板（新手引导）
                 </Button>
               ))}

@@ -1,4 +1,5 @@
 import { OnboardingTour, WelcomeModal } from './features/onboarding/OnboardingTour'
+import { CommandPalette } from './features/chrome/CommandPalette'
 import { TitleBar } from './features/chrome/TitleBar'
 import { Provider } from '@radix-ui/react-tooltip'
 import { ImportDialog } from './features/home/ImportDialog'
@@ -46,6 +47,7 @@ function App() {
           </Suspense>
         </div>
       </div>
+      <CommandPalette />
       <WelcomeModal />
       {settings && <SettingsModal />}
       {loading && <div role="status" className="fixed top-0 w-full h-1 bg-brand animate-pulse" />}

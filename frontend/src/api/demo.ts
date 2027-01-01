@@ -1,4 +1,5 @@
 import { demoDiagnostics } from './demoDiagnostics'
+import { pickBrowserImage } from './image'
 import { views, type AiStatus, type CopilotAction } from '../types/forgelab'
 import snapshot from './tutorialBoard.json'
 import type { ProjectMeta, ProjectDetail, AppConfig } from '../types/forgelab'
@@ -30,26 +31,34 @@ export function write(key: string, value: unknown) {
 function detail(key: string) {
   return key === tutorialProject.key ? tutorialProject : undefined
 }
-type Saved = { key: string; ids: string[]; date: string }
+type Saved = { url?: string; key: string; ids: string[]; date: string }
 const library = () => read<Saved[]>('tutorial-library', [])
 function restore(entry: Saved): ProjectDetail {
   const sample = tutorialProject
   const boards = sample.boards.filter(b => entry.ids.includes(b.id))
-  const bom_preview = sample.bom_preview.filter(p => entry.ids.includes(p.id.split(':')[0]))
+  const publicOnly = !!entry.url && !boards.length
+  const sources = entry.url ? [{ id: 'public:0', kind: 'link' as const, title: '公开项目页', url: entry.url, snippet: '浏览器模拟导入，未抓取网页' }] : sample.sources
+  const bom_preview = publicOnly ? sample.bom_preview.slice(0, 5).map((p, i) => ({
+    ...p, id: 'public:' + i, board: '公开资料', qty: i === 4 ? null : p.qty, status: 'review' as const,
+  })) : sample.bom_preview.filter(p => entry.ids.includes(p.id.split(':')[0]))
   const board_geometries = Object.fromEntries(boards.map(b => [b.id, sample.board_geometries![b.id]]))
   const pad_count = Object.values(board_geometries).flatMap(g => Object.values(g.pads).flat()).length
   return {
     ...sample, key: entry.key, date: entry.date, title: sample.title + ' · 导入',
-    star: read(entry.key, false), boards, bom_preview, board_geometries,
-    stats: { ...sample.stats, board_count: boards.length, bom_group_count: bom_preview.length, pad_count }
+    ...(entry.url && { url: entry.url, title: '公开项目 · ' + new URL(entry.url).hostname,
+      overview_summary: '模拟公开资料导入，以下为示例元件。可追加或同步 EDA 核对板件。',
+      risk_highlights: ['公开资料与实际板件的版本及用量需独立核对。'] }),
+    ...(publicOnly && { status_badge: '公开资料 · 待连 EDA' }),
+    sources, star: read(entry.key, false), boards, bom_preview, board_geometries,
+    stats: { ...sample.stats, source_count: sources.length, board_count: boards.length, bom_group_count: bom_preview.length, pad_count }
   }
 }
-function persist(ids: string[], target?: string) {
+function persist(ids: string[], target?: string, url?: string) {
   const entries = library()
   const old = entries.find(e => e.key === target)
   if (target && !old) return { ok: false as const, error: '目标项目不存在' }
   const key = target || 'next:' + crypto.randomUUID()
-  const entry = { key, ids: [...new Set([...(old?.ids ?? []), ...ids])], date: new Date().toLocaleString() }
+  const entry = { key, url: old?.url ?? url, ids: [...new Set([...(old?.ids ?? []), ...ids])], date: new Date().toLocaleString() }
   const saved = write('tutorial-library', [entry, ...entries.filter(e => e.key !== key)])
   if (!saved) return { ok: false as const, error: '浏览器存储空间不足，未保存项目' }
   return { ok: true as const, saved, imported_boards: ids.length, project: restore(entry) }
@@ -266,6 +275,17 @@ export const mock: Bridge = {
     }
     return { ok: true, status: ai, notice: '模拟配置已更新，本次演示不存储密钥、不联网' }
   },
+  pick_copilot_image: pickBrowserImage,
+  async import_public_url(url) {
+    if (!URL.canParse(url) || new URL(url).protocol !== 'https:')
+      return { ok: false, error: '请输入有效的 HTTPS 公开项目链接' }
+    const page = new URL(url)
+    if (/(^|\.)(pan\.baidu\.com|aliyundrive\.com|alipan\.com|pan\.quark\.cn|lanzou\w\.com)$/.test(page.hostname))
+      return { ok: false, error: '不支持网盘链接，请粘贴公开项目页' }
+    if (page.username || page.password || /\.(zip|rar|7z|exe|bin)$/i.test(page.pathname))
+      return { ok: false, error: '请使用无需登录的公开网页链接' }
+    return persist([], undefined, url)
+  },
   async copilot_preview(p) {
     const meta = previewMeta(p.project_key)
     const context = {
@@ -275,15 +295,17 @@ export const mock: Bridge = {
     return {
       ok: true, preview: {
         endpoint: 'local://demo', model: ai.model,
-        messages: [{ role: 'system', content: '演示板件 ' + p.board_id + ' · ' + p.selected_ref + '\n' + JSON.stringify(context) }, ...p.history, { role: 'user', content: p.question }]
+        messages: [{ role: 'system', content: '演示板件 ' + p.board_id + ' · ' + p.selected_ref + '\n' + JSON.stringify(context) }, ...p.history, { role: 'user', content: p.image_data_url ? [{ type: 'text', text: p.question }, { type: 'image_url', image_url: { url: '[已附 JPEG 图片]' } }] : p.question }]
       }
     }
   },
   async copilot_chat(p) {
     await new Promise(resolve => setTimeout(resolve, 450))
+    if (p.image_data_url) return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '离线模拟',
+      answer: '已收到图片。浏览器演示不执行视觉识别，无法据此判断供电或焊点状态。', actions: [], trace: [] }
     const result = await mock.open_project(p.project_key)
     const project = p.demo_project ?? (result.ok ? result.project : undefined)
-    const parts = project?.bom_preview.filter(r => r.id.startsWith(p.board_id + ':')) ?? []
+    const parts = project?.bom_preview.filter(r => !p.board_id || r.id.startsWith(p.board_id + ':')) ?? []
     const all = parts.flatMap(r => r.refs)
     const asked = all.filter(id => p.question.toUpperCase().split(/[^A-Z0-9_.+-]+/).includes(id))
     const first = asked[0] || p.selected_ref || all.find(r => !p.soldered_refs.includes(r)) || all[0]
@@ -338,10 +360,10 @@ export const mock: Bridge = {
       ? '当前板有 ' + review.length + ' 组待核对元件。\n- 先核对封装和料号。\n- 再看选装标记及各板用量。'
       : part ? refs.join('、') + ' · ' + part.name + ' · ' + part.footprint + '\n1. 核对位号、封装和方向，先确认是否选装。\n2. 完成后放大检查焊点，再手动标记。\n' + (project?.risk_highlights[0] || '')
         : '当前没有匹配的位号，可以先查看采购清单。'
-    if (refs.length) actions.push({ type: 'highlight_refs', refs, label: '高亮 ' + refs.join('、') })
+    if (p.board_id && refs.length) actions.push({ type: 'highlight_refs', refs, label: '高亮 ' + refs.join('、') })
     if (project?.board_geometries?.[p.board_id]) actions.push({ type: 'switch_view', view: views[0], mode_3d: true, label: '切到 3D 查看' })
     actions.push({ type: 'filter_bom', status: 'review', label: '在 BOM 筛选待核对' })
-    if (refs.length && !sourcing) actions.push({ type: 'mark_soldered', refs, label: '标记已焊' })
+    if (p.board_id && refs.length && !sourcing) actions.push({ type: 'mark_soldered', refs, label: '标记已焊' })
     return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '本机 · 演示数据', answer, actions, trace }
   },
   async eda_scan() {
@@ -368,13 +390,17 @@ export const mock: Bridge = {
     if (!entries.some(e => e.key === key)) return { ok: false, error: '无法删除此项目' }
     return { ok: write('tutorial-library', entries.filter(e => e.key !== key)) }
   },
-  async export_bom_csv(key, boardId) {
+  async export_bom_csv(key, boardId, _dest, multiplier = 1) {
+    if (!Number.isInteger(multiplier) || multiplier < 1 || multiplier > 1000)
+      return { ok: false, error: '制作套数须为 1 至 1000 的整数' }
     const entry = library().find(e => e.key === key)
     const project = entry ? restore(entry) : detail(key)
     if (!project) return { ok: false }
     const rows = project.bom_preview.filter(p => !boardId || p.id.startsWith(boardId + ':'))
-    const data = [['板件', '位号', '器件', '封装', '数量', '立创编号'],
-    ...rows.map(p => [p.board, p.refs.join(' '), p.name, p.footprint, String(p.qty), p.lcsc])]
+    if (!rows.length) return { ok: false, error: '没有可导出的 BOM' }
+    const data = [['板件', '位号', '器件', '封装', '数量', ...(multiplier > 1 ? ['总采购量(×' + multiplier + '套)'] : []), '立创编号'],
+    ...rows.map(p => [p.board, p.refs.join(' '), p.name, p.footprint, String(p.qty ?? ''),
+      ...(multiplier > 1 ? [p.qty == null ? '' : String(p.qty * multiplier)] : []), p.lcsc])]
     const csv = data.map(row => row.map(v => '"' + v.replaceAll('"', '""') + '"').join(',')).join('\r\n')
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
@@ -409,9 +435,9 @@ export const mock: Bridge = {
   },
   async list_projects() {
     const saved = library().map(entry => {
-      const { key, title, date, star } = restore(entry)
-      return { cover: '', url: '', status_tone: 'info' as const, has_board: true,
-        has_evidence: false, unreadable: false, pos: 0, verified: 0, key, title, date, star, deletable: true, status_badge: '已保存 · 演示' }
+      const { key, title, date, star, status_badge, boards, url } = restore(entry)
+      return { cover: '', url, status_tone: status_badge ? 'warn' as const : 'info' as const, has_board: !!boards.length,
+        has_evidence: false, unreadable: false, pos: 0, verified: 0, key, title, date, star, deletable: true, status_badge: status_badge || '已保存 · 演示' }
     })
     return { ok: true, items: saved, db_path: '' }
   },

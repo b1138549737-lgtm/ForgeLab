@@ -61,6 +61,7 @@ export function WorkspaceShell() {
                   {views.map((v) => (
                     <Button
                       key={v}
+                      disabled={!board && v === views[0]}
                       data-tour={[undefined, 'tab-bom', 'tab-flash', 'tab-sources'][views.indexOf(v)]}
                       aria-pressed={v === view}
                       className={

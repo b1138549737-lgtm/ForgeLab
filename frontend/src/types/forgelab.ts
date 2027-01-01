@@ -61,7 +61,7 @@ export interface Part {
   refs: string[]
   name: string
   footprint: string
-  qty: number
+  qty?: number | null
   lcsc: string
   status: 'aligned' | 'review' | 'optional'
   board: string
@@ -114,6 +114,7 @@ export interface EdaBoards {
 }
 export interface EdaSession { id: string; title: string; project?: string; board?: string }
 export interface ProjectDetail extends ProjectBase {
+  status_badge?: string
   board_geometries?: Record<string, BoardGeometry>
   boards: Board[]
   overview_summary: string
@@ -160,7 +161,15 @@ export type CopilotAction =
   | { type: 'filter_bom'; query?: string; status?: '' | Part['status']; label: string }
   | { type: 'mark_soldered'; refs: string[]; label: string }
 
+export interface CopilotImage {
+  name: string
+  data_url: string
+  width: number
+  height: number
+  size_bytes: number
+}
 export interface CopilotChatPayload {
+  image_data_url?: string
   project_key: string
   board_id: string
   question: string
@@ -178,7 +187,7 @@ export interface CopilotReply {
   answer: string
   actions: CopilotAction[]
 }
-export type ChatTurn = { scope: string; question: string; reply: CopilotReply }
+export type ChatTurn = { image?: CopilotImage; scope: string; question: string; reply: CopilotReply }
 
 export interface FirmwareReport {
   file_name: string; size_bytes: number; sha256: string; format: string; format_valid: boolean

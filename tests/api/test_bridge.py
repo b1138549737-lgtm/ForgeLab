@@ -399,6 +399,70 @@ class BridgeTests(unittest.TestCase):
         self.assertFalse(self.api.open_project(key)["ok"])
         self.assertEqual(self.path.read_bytes(), before)
 
+    @patch("src.web_intake.public_page._fetch_public")
+    def test_public_project_lifecycle(self, fetch):
+        url = "https://example.org/device"
+        fetch.return_value = ("<title>开发板</title><article>这个项目硬件版本V1，固件版本V2，请核对对应的版本。"
+                              "<a href='https://pan.baidu.com/s/private'>资料包</a>"
+                              "<table><tr><th>型号</th><th>数量</th><th>位号</th></tr>"
+                              "<tr><td>RP2040</td><td>1</td><td>U1</td></tr></table></article>", "text/html")
+        result = self.api.import_public_url(url)
+        self.assertTrue(result["saved"])
+        detail = result["project"]
+        key = detail["key"]
+        self.assertEqual(detail["boards"], [])
+        self.assertEqual(detail["board_geometries"], {})
+        self.assertEqual(detail["status_badge"], "公开资料 · 待连 EDA")
+        self.assertIn("V1", detail["risk_highlights"])
+        self.assertEqual(detail["bom_preview"][0]["name"], "RP2040")
+        self.assertGreater(len(detail["sources"]), 1)
+        self.assertEqual(detail["url"], url)
+        api = ForgeLabApi(self.path)
+        self.assertEqual(api.open_project(key)["project"], detail)
+        row, = api.list_projects()["items"]
+        self.assertEqual(row["status_badge"], detail["status_badge"])
+        self.assertFalse(row["has_board"])
+        self.assertTrue(self.import_snapshot(self.snapshot(), key)["saved"])
+        merged = api.open_project(key)["project"]
+        self.assertEqual(merged["key"], key)
+        self.assertEqual(merged["risk_highlights"][:len(detail["risk_highlights"])], detail["risk_highlights"])
+        self.assertIn("不在快照 BOM 的位号 R2", merged["risk_highlights"])
+        for field in ("url", "overview_summary", "bom_items"):
+            self.assertEqual(merged[field], detail[field])
+        for source in detail["sources"]:
+            self.assertIn(source, merged["sources"])
+        self.assertEqual([r["name"] for r in merged["bom_preview"]], ["连接器"])
+        self.assertEqual(api.list_projects()["items"][0]["status_badge"], "已对齐 EDA")
+        fetch.assert_called_once_with(url)
+        self.assertFalse(self.path.exists())
+
+    @patch("src.web_intake.public_page._fetch_public")
+    def test_public_project_rejects_failure(self, fetch):
+        from src.web_intake.public_page import FetchError
+        for url in ("http://127.0.0.1", "https://pan.baidu.com/s/abc", "https://example.org/file.zip"):
+            self.assertFalse(self.api.import_public_url(url)["ok"])
+        fetch.assert_not_called()
+        fetch.side_effect = FetchError("需要登录")
+        result = self.api.import_public_url("https://example.org/a")
+        self.assertFalse(result["ok"])
+        self.assertIn("需要登录", result["error"])
+        self.assertFalse(self.api.list_projects()["items"])
+
+    def test_export_sets(self):
+        board = self.snapshot()
+        board["lines"][0].update(model="=TEST", qty=2, refs=["FPC1", "R2"])
+        key = self.import_snapshot(board)["project"]["key"]
+        path = self.path.with_suffix(".csv")
+        for n in (True, 0, -1, 1001, 1.0, "3"):
+            self.assertFalse(self.api.export_bom_csv(key, "副板", str(path), n)["ok"])
+        self.assertFalse(path.exists())
+        self.assertTrue(self.api.export_bom_csv(key, "副板", str(path), multiplier=3)["ok"])
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            header, row = csv.reader(stream)
+        self.assertEqual(header[4:7], ["数量", "总采购量(×3套)", "立创编号"])
+        self.assertEqual(row[4:7], ["2", "6", "C123"])
+        self.assertEqual(row[2], "'=TEST")
+
     def test_export_bom(self):
         key = self.import_snapshot([self.snapshot(), self.snapshot("主板")])["project"]["key"]
         path = self.path.with_suffix(".csv")
@@ -427,6 +491,69 @@ class BridgeTests(unittest.TestCase):
         key = self.import_snapshot(model)["project"]["key"]
         return dict(project_key=key, board_id="副板", selected_ref="FPC1",
                     question="FPC1 焊接注意什么？", soldered_refs=["R2"])
+
+    def private_png(self):
+        from PIL import Image
+        png = io.BytesIO()
+        exif = Image.Exif()
+        exif[274] = 6
+        exif[315] = "private-author"
+        Image.new("RGBA", (1600, 900), "white").save(png, "PNG", exif=exif)
+        return png.getvalue()
+
+    def assert_clean_image(self, url):
+        from PIL import Image
+        self.assertTrue(url.startswith("data:image/jpeg;base64,"))
+        self.assertLessEqual(len(url), 600 * 1024)
+        blob = base64.b64decode(url.split(",")[1], validate=True)
+        self.assertNotIn(b"private-author", blob)
+        with Image.open(io.BytesIO(blob)) as image:
+            self.assertEqual((image.format, image.mode, image.size), ("JPEG", "RGB", (720, 1280)))
+            self.assertFalse(image.getexif())
+
+    def test_pick_copilot_image(self):
+        window = Mock()
+        self.api._set_window(window)
+        path = self.path.with_name("photo.png")
+        with patch.dict(sys.modules, webview=Mock()):
+            window.create_file_dialog.return_value = ()
+            self.assertEqual(self.api.pick_copilot_image(), dict(ok=True, cancelled=True))
+            window.create_file_dialog.return_value = (str(path),)
+            path.write_bytes(self.private_png())
+            image = self.api.pick_copilot_image()["image"]
+            self.assertEqual((image["name"], image["width"], image["height"]), ("photo.png", 720, 1280))
+            self.assert_clean_image(image["data_url"])
+            with path.open("wb") as stream:
+                stream.truncate(8*1024**2 + 1)
+            self.assertFalse(self.api.pick_copilot_image()["ok"])
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.compatible._request")
+    def test_copilot_vision(self, request, read):
+        payload = dict(self.ai_payload(), image_data_url="data:image/png;base64," +
+                       base64.b64encode(self.private_png()).decode("ascii"))
+        for bad in ("data:image/png;base64,YWJj", "https://example.org/a.png",
+                    payload["image_data_url"].replace("png", "jpeg"), "data:image/webp;base64,!"):
+            invalid = dict(payload, image_data_url=bad)
+            for method in (self.api.copilot_chat, self.api.copilot_preview):
+                self.assertIn("图片格式不受支持", method(invalid)["error"])
+        local = self.api.copilot_chat(payload)
+        self.assertTrue(local["answer"].startswith("当前未配置支持识图的在线模型"))
+        self.api.save_ai_config(dict(provider="qwen", model="qwen-plus", api_key="private-test-credential"))
+        preview = self.api.copilot_preview(payload)["preview"]
+        self.assertNotIn("base64", json.dumps(preview))
+        parts = preview["messages"][-1]["content"]
+        self.assertIn("已附图片 · JPEG 720×1280", parts[1]["image_url"]["url"])
+        request.assert_not_called()
+        request.return_value = (200, b'{"choices":[{"message":{"content":"ok"}}]}')
+        self.assertTrue(self.api.copilot_chat(payload)["ok"])
+        sent = json.loads(request.call_args.args[2])["messages"][-1]["content"]
+        self.assertEqual(sent[0], parts[0])
+        self.assertEqual([part["type"] for part in sent], ["text", "image_url"])
+        self.assert_clean_image(sent[1]["image_url"]["url"])
+        request.return_value = (400, b"")
+        self.assertIn("可能不支持识图", self.api.copilot_chat(payload)["error"])
+        self.assertNotIn("识图", self.api.copilot_chat(self.ai_payload())["error"])
 
     @patch("src.api.copilot.vault.read")
     def test_ai_status_vault(self, read):

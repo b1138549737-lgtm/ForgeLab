@@ -17,7 +17,8 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from src.api.copilot import Copilot
+from src.api.copilot import Copilot, _encode_image, IMAGE_ERROR, IMAGE_LIMIT
+from src.web_intake import public_page
 from src.api import diagnostics, flash_tools, project_meta
 from src.agent_lab import esp_station
 from src.eda import coach66, interactive, live, multiple
@@ -325,14 +326,49 @@ def _next_detail(data):
                     conflicts.add(ref)
     risks = [f"跨板同名位号 {ref} 在多块板中型号或规格不同，采购请分板核对"
              for ref in sorted(conflicts)]
-    state = dict(title=data["title"], url="", groups=[], risks=risks,
-                 summary="已保存板图和 BOM，原理图连接和装配方向待核。")
+    risks.extend(_rows(data.get("risks")))
+    state = dict(title=data["title"], url=_url(data.get("url")), groups=[], risks=risks,
+                 summary=data.get("summary", "已保存板图和 BOM，原理图连接和装配方向待核。"))
     record = dict(assets=dict(board_rows=rows), boards={})
     date = time.strftime("%m-%d %H:%M", time.localtime(data["updated_ts"]))
     detail = _detail(data["key"], state, dict(cart=dict(bank66=bank)), record,
                      date, data["star"], "", full=True)
     detail["risk_highlights"] = risks + [r for r in detail["risk_highlights"] if r not in risks]
+    if state["url"]:
+        detail["sources"].extend(data["sources"])
+        detail["stats"]["source_count"] = len(detail["sources"])
+        detail["bom_items"] = data["bom_items"]
+        if not bank:
+            detail.update(status_badge="公开资料 · 待连 EDA", status_tone="warn")
+            detail["bom_preview"] = data["bom_items"]
+            detail["stats"]["bom_group_count"] = len(data["bom_items"])
     return detail
+
+
+def _public_data(page):
+    sources = []
+    for item in page["items"]:
+        link = _url(item.get("url"))
+        sources.append(dict(id=f"public:{len(sources)}", kind="link" if link else "attachment",
+                            title=_text(item.get("title")) or _text(item.get("filename")) or "公开资料线索",
+                            snippet=_text(item.get("note"))[:240], url=link))
+    risks = list(page.get("revision_clues", []))
+    for field in ("note", "source_detail"):
+        if _text(page.get(field)):
+            risks.append(page[field])
+    items = []
+    for group in page.get("bom_sources", []):
+        for row in group["rows"]:
+            entry = _bom(dict(name=row.get("model") or row.get("name"), refs=row.get("ref"),
+                              pkg=row.get("package"), code=row.get("code"), qty=row.get("qty"),
+                              note=" · ".join(filter(None, (group["title"], row.get("status"), row.get("note"))))),
+                         "public", "公开资料", len(items))
+            if not entry["qty"]:
+                entry["qty"] = None  # 未知数量不等于零
+            items.append(entry)
+    return dict(key="next:" + uuid.uuid4().hex[:16], title=page["title"], url=page["source_url"],
+                summary=page["public_excerpt"], sources=sources, risks=risks, bom_items=items,
+                boards={}, star=False, updated_ts=time.time())
 
 
 def _capture_geometry(sid, target, files, points):
@@ -741,7 +777,8 @@ class ForgeLabApi:
 
     def _load_next(self, key):
         data = json.loads(self._project_path(key).read_text(encoding="utf8"))
-        if (data["key"] != key or not _text(data["title"]) or not _obj(data["boards"])
+        if (data["key"] != key or not _text(data["title"]) or not isinstance(data["boards"], dict)
+                or (not data["boards"] and not _url(data.get("url")))
                 or type(data["star"]) is not bool):
             raise ValueError
         return data
@@ -752,11 +789,50 @@ class ForgeLabApi:
             try:
                 data = self._load_next("next:" + path.stem)
                 detail = _next_detail(data)
-                row = _summary(dict(detail, hasBoard=True, hasEvidence=bool(detail["board_geometries"])))
+                row = _summary(dict(detail, hasBoard=bool(data["boards"]), hasEvidence=bool(detail["board_geometries"])))
+                if not data["boards"]:
+                    row["status_badge"] = detail["status_badge"]
                 items.append(dict(row, deletable=True, updated_ts=data["updated_ts"]))
             except Exception:
                 continue
         return sorted(items, key=lambda item: item["updated_ts"], reverse=True)
+
+    def import_public_url(self, url: str) -> dict:
+        try:
+            page = public_page.analyze_public_url(url)
+        except ValueError as exc:
+            return dict(ok=False, error=str(exc) or "公开网址无效。")
+        except Exception:
+            return dict(ok=False, error="无法读取公开静态正文，请检查网络和页面访问权限。")
+        if page.get("source_status") != "live":
+            return dict(ok=False, error="未读取到实时公开页。" + _text(page.get("source_detail")))
+        try:
+            data = _public_data(page)
+            detail = _next_detail(data)
+            with _LOCK:
+                path = self._project_path(data["key"])
+                if path.exists():
+                    raise FileExistsError
+                self._write(data, path)
+            return dict(ok=True, project=detail, saved=True)
+        except Exception:
+            return dict(ok=False, error="公开资料整理或保存失败，请检查页面内容和项目目录权限。")
+
+    def pick_copilot_image(self) -> dict:
+        try:
+            import webview
+            paths = self._window.create_file_dialog(
+                webview.FileDialog.OPEN, file_types=("图片 (*.png;*.jpg;*.jpeg;*.webp)",))
+            if not paths:
+                return dict(ok=True, cancelled=True)
+            path = Path(paths[0])
+            if not path.is_file() or path.stat().st_size > IMAGE_LIMIT:
+                raise ValueError
+            with path.open("rb") as stream:
+                image = _encode_image(stream.read(IMAGE_LIMIT + 1))
+            return dict(ok=True, image=dict(image, name=path.name))
+        except Exception:
+            return dict(ok=False, error=IMAGE_ERROR)
 
     def _save_boards(self, title, boards, target, skipped):
         try:
@@ -1142,7 +1218,10 @@ class ForgeLabApi:
         except Exception:
             return dict(ok=False, error="收藏保存失败，请检查项目和配置目录。")
 
-    def export_bom_csv(self, project_key: str, board_id: str = "", dest_path: str = "") -> dict:
+    def export_bom_csv(self, project_key: str, board_id: str = "", dest_path: str = "",
+                       multiplier: int = 1) -> dict:
+        if type(multiplier) is not int or not 1 <= multiplier <= 1000:
+            return dict(ok=False, error="套数必须为 1 到 1000 的整数。")
         result = self._open(project_key, full=True)
         if not result["ok"]:
             return result
@@ -1170,10 +1249,15 @@ class ForgeLabApi:
                 return dict(ok=False, error="请选择 CSV 文件。")
             with path.open("x", encoding="utf-8-sig", newline="") as stream:
                 writer = csv.writer(stream)
-                writer.writerow(["板件", "位号", "器件型号", "封装", "数量", "立创编号", "状态", "备注"])
+                header = ["板件", "位号", "器件型号", "封装", "数量", "立创编号", "状态", "备注"]
+                if multiplier > 1:
+                    header.insert(5, f"总采购量(×{multiplier}套)")
+                writer.writerow(header)
                 for row in rows:
                     values = [row["board"], ",".join(row["refs"]), row["name"], row["footprint"],
                               row["qty"], row["lcsc"], row["status"], row["note"]]
+                    if multiplier > 1:
+                        values.insert(5, row["qty"] * multiplier if type(row["qty"]) is int else "")
                     writer.writerow(["'" + v if isinstance(v, str) and v.lstrip().startswith(
                         ("=", "+", "-", "@")) else v for v in values])
             return dict(ok=True, path=str(path))

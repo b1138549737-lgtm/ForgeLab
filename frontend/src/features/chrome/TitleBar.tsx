@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Copy, Cpu, Minus, Square, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Cpu, Search, Minus, Square, X } from 'lucide-react'
 import { ready, request } from '../../api/bridge'
-import { isDemoProject, mock } from '../../api/demo'
+import { isDemoProject } from '../../api/demo'
 import { Modal } from '../../components/ui/Modal'
 import { update, useApp } from '../../stores/useAppStore'
 
@@ -17,7 +17,7 @@ export function TitleBar() {
   const s = useApp()
   const [menu, show] = useState('')
   const [help, explain] = useState(false)
-  const [exporting, busy] = useState(false)
+  const { exporting, exportCsv } = s
   const [info, windowState] = useState({ frameless: false, maximized: false })
   const nav = useRef<HTMLElement>(null)
   const { project, board, loading } = s
@@ -58,26 +58,16 @@ export function TitleBar() {
       } else await request(action === 'min' ? api.window_minimize() : api.window_close())
     } catch (e) { report(e) }
   }
-  async function exportCsv() {
-    if (!project || exporting) return
-    busy(true)
-    try {
-      const api = s.demo || isDemoProject(project.key) ? mock : await ready
-      const result = await request(api.export_bom_csv(project.key, board), 300000)
-      if (!result.cancelled) update({ notice: result.path ? 'BOM 已导出至 ' + result.path : '已发起 BOM 下载' })
-    } catch (e) { report(e) }
-    finally { busy(false) }
-  }
   const scan = () => update({ importing: 'scan' })
   const menus: Record<string, Action[]> = {
     文件: [
       ['从嘉立创 EDA 导入…', scan],
       ['导入本地板图快照…', () => update({ importing: 'local' })],
-      ['导出当前板 BOM (CSV)', exportCsv, !board || !project || exporting],
+      ['导出当前板 BOM (CSV)', exportCsv, !project?.bom_preview.length || exporting],
       ['返回项目首页', s.home, !project],
     ],
     视图: [
-      ['2D 焊盘视图', () => s.showModel(false), !project],
+      ['2D 焊盘视图', () => s.showModel(false), !board],
       ['3D 实物模型', () => s.showModel(true), !project?.board_geometries?.[board]],
       ['切换浅色 / 深色模式', () => s.save({ theme: s.config.theme === 'light' ? 'dark' : 'light' })],
       ['展开 / 收起 AI 助手', () => update({ panel: !s.panel }), !project],
@@ -105,6 +95,11 @@ export function TitleBar() {
         ForgeLab{project && ' · ' + project.title}
       </span>
     </div>
+    <button aria-label="搜索 / Ctrl+K" aria-keyshortcuts="Control+k Meta+k"
+      className="mr-2 flex items-center gap-2 px-3 py-1 rounded-full bg-subtle hover:bg-soft hover:text-active"
+      onClick={() => update({ commandOpen: true })}>
+      <Search size={13} />搜索 <kbd className="text-muted">Ctrl+K</kbd>
+    </button>
     {info.frameless && <div className="flex h-full">
       <button className="window-key" aria-label="最小化" onClick={() => control('min')}><Minus size={14} /></button>
       <button className="window-key" aria-label={info.maximized ? '还原' : '最大化'} onClick={() => control('max')}>

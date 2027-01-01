@@ -22,6 +22,10 @@ const resetTools = { solderAssist: false, auditOpen: false, railId: '', tracedNe
 const emptyFocus = { ...resetTools, queuedQuestion: '', bomQuery: '', bomStatus: '', highlightedRefs: [] as string[] }
 let statusVersion = 0
 type State = {
+  commandOpen: boolean
+  bomMultiplier: number
+  exporting: boolean
+  exportCsv: () => Promise<void>
   auditOpen: boolean
   projectMeta?: ProjectMeta
   refreshProjectMeta: () => Promise<void>
@@ -88,6 +92,18 @@ const busy = new Set<string>()
 const progress = (key: string, board: string) => JSON.stringify(['solder', key, board])
 const failure = (err: unknown) => (err instanceof Error ? err.message : '连接失败，请重试')
 export const useApp = create<State>((set, get) => ({
+  commandOpen: false, bomMultiplier: 1, exporting: false,
+  async exportCsv() {
+    const { project, board, bomMultiplier, exporting } = get()
+    if (!project || exporting) return
+    set({ exporting: true })
+    try {
+      const api = isDemoProject(project.key) ? mock : await ready
+      const result = await request(api.export_bom_csv(project.key, board, '', bomMultiplier), 300000)
+      if (!result.cancelled) set({ notice: result.path ? 'BOM 已导出至 ' + result.path : '已发起 BOM 下载' })
+    } catch (e) { set({ notice: failure(e) }) }
+    finally { set({ exporting: false }) }
+  },
   async refreshProjectMeta() {
     const project = get().project
     const version = ++metaVersion
@@ -117,6 +133,8 @@ export const useApp = create<State>((set, get) => ({
     const s = get()
     const { project, board } = s
     if (!project || s.loading) return
+    if (!board && action.type !== 'filter_bom' && !(action.type === 'switch_view' && action.view !== views[0]))
+      return set({ notice: '请先追加 / 同步 EDA，再使用板件工具。' })
     if (action.type === 'dismiss_audit_finding' || action.type === 'update_part_note') {
       try {
         const api = await ready
@@ -190,7 +208,8 @@ export const useApp = create<State>((set, get) => ({
       const reverse = [...(back ? state.future : state.past), page(state)]
       set({
         past: back ? stack.slice(0, -1) : reverse, future: back ? reverse : stack.slice(0, -1),
-        ...emptyFocus, project, board, view: dest.view, model: dest.model, selectedRef: dest.selectedRef, grouped: dest.grouped,
+        ...emptyFocus, bomMultiplier: project === state.project ? state.bomMultiplier : 1,
+        project, board, view: project && !board && dest.view === views[0] ? views[1] : dest.view, model: dest.model, selectedRef: dest.selectedRef, grouped: dest.grouped,
         done: project ? read(progress(project.key, board), []) : []
       })
     } catch (e) { set({ notice: failure(e) }) }
@@ -267,7 +286,7 @@ export const useApp = create<State>((set, get) => ({
     const s = get()
     const board = tutorialProject.boards[0].id
     set({
-      ...checkpoint(s), ...emptyFocus, project: tutorialProject, board,
+      ...checkpoint(s), ...emptyFocus, bomMultiplier: 1, project: tutorialProject, board,
       revision: s.revision + 1, view: views[0], model: false, selectedRef: '', grouped: false,
       done: read(progress(tutorialProject.key, board), []), importing: undefined,
       settings: false, panel: false, welcomePrompt: false, onboardingStep: 0,
@@ -310,7 +329,7 @@ export const useApp = create<State>((set, get) => ({
     set({
       ...emptyFocus, revision: current.revision + 1,
       ...(keep && current.view === views[0] ? { future: [] } : checkpoint(current)), model: false, project, board, selectedRef: '', grouped: false, importing: undefined,
-      view: views[0], done: read(progress(key, board), []),
+      bomMultiplier: 1, view: board ? views[0] : views[1], done: read(progress(key, board), []),
       recent: [key, ...get().recent.filter(k => k !== key)].slice(0, 5)
     })
   },
@@ -379,7 +398,7 @@ export function useProject() {
     return { ...part, note, noteSource: selected?.value?.source_title ?? [...new Set(notes.map(e => e.value!.source_title))].join('、') }
   })
   const refs = [...new Set(parts.flatMap((p) => p.refs ?? []))]
-  const boardName = project.boards?.find((b) => b.id === s.board)?.name ?? '主板'
+  const boardName = project.boards?.find((b) => b.id === s.board)?.name ?? (s.board ? '主板' : project.status_badge || '公开资料 · 待连 EDA')
   return { ...s, project, parts, refs, boardName }
 }
 

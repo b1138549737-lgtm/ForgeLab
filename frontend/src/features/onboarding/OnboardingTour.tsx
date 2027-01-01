@@ -115,7 +115,7 @@ function Spotlight({ step }: { step: number }) {
 
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
-      if (useApp.getState().auditOpen) return
+      if (useApp.getState().auditOpen || useApp.getState().commandOpen) return
       if (e.key === 'Tab') {
         const buttons = Array.from(card.current!.querySelectorAll<HTMLButtonElement>('button:enabled'))
         const index = buttons.findIndex(b => b === document.activeElement)

@@ -1,6 +1,13 @@
 import { Gauge, Route, Check, Crosshair, Layers, ListFilter } from 'lucide-react'
-import type { CopilotReply } from '../../types/forgelab'
+import type { ChatTurn, CopilotReply } from '../../types/forgelab'
 import { useApp } from '../../stores/useAppStore'
+
+export function UserBubble({ turn }: { turn: ChatTurn }) {
+  return <div className="ml-auto max-w-[90%] w-fit rounded-2xl rounded-tr-sm bg-brand text-inverse px-3 py-2 whitespace-pre-wrap break-words">
+    {turn.image && <img className="mb-2 max-w-full max-h-28 rounded-lg" src={turn.image.data_url} alt={turn.image.name} />}
+    {turn.question}
+  </div>
+}
 
 function inline(text: string) {
   return text.split(/(\x60[^\x60]+\x60|\b[A-Z]{1,8}\d+[A-Z]?\b|\*\*[^*]+\*\*)/g).map((s, i) =>

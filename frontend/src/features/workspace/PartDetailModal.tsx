@@ -33,7 +33,7 @@ export function PartDetailModal({ part, close }: { part: Part; close: () => void
       <PartPhoto code={lcsc} label={name} />
       <div className="flex items-center gap-2">
         <Badge tone={status === 'aligned' ? 'ok' : 'warn'}>{{ aligned: '已对齐', review: '待核对', optional: '选装' }[status]}</Badge>
-        <b>× {part.qty}</b><span className="text-secondary">{media?.model !== name && media?.model}</span>
+        <b>{part.qty == null ? '—' : '× ' + part.qty}</b><span className="text-secondary">{media?.model !== name && media?.model}</span>
       </div>
       <dl className="grid grid-cols-2 gap-3 rounded-xl bg-canvas p-3 text-xs">
         {[['品牌厂商', media?.brand], ['封装', footprint || media?.pkg], ['立创编号', lcsc], ['所属板件', boardName]].map(([key, value]) =>
@@ -43,21 +43,21 @@ export function PartDetailModal({ part, close }: { part: Part; close: () => void
             }}>复制</button>}</dd></div>)}
       </dl>
       <div className="flex gap-1 flex-wrap items-center">
-        {refs.map(ref => <Button key={ref} className="h-7 px-2 text-xs font-mono" variant="active" onClick={() => locate([ref])}>{ref}</Button>)}
-        <Button className="ml-auto text-xs" disabled={!refs.length} onClick={() => locate(refs)}>在板图高亮全部</Button>
+        {refs.map(ref => <Button disabled={!board} key={ref} className="h-7 px-2 text-xs font-mono" variant="active" onClick={() => locate([ref])}>{ref}</Button>)}
+        <Button className="ml-auto text-xs" disabled={!board || !refs.length} onClick={() => locate(refs)}>在板图高亮全部</Button>
       </div>
       <div className="flex gap-2 flex-wrap"><Shop code={lcsc} full />
         {media?.datasheetUrl && <Button variant="outline" className="text-xs" onClick={() => openLink(media.datasheetUrl)}>查看数据手册 PDF ↗</Button>}
       </div>
       <label className="block">工艺 / 采购备注
         {part.noteSource && <span className="ml-2 text-xs text-muted">来源：{part.noteSource}</span>}
-        <textarea className="mt-2 block w-full bg-canvas rounded-xl p-3 border focus:border-brand" rows={3} maxLength={300}
+        <textarea readOnly={!board} className="mt-2 block w-full bg-canvas rounded-xl p-3 border focus:border-brand" rows={3} maxLength={300}
           value={draft ?? part.note} onChange={e => edit(e.target.value)} />
       </label>
-      <p className="text-xs text-muted">保存将更新本组全部位号，清空可移除自定义备注。</p>
+      <p className="text-xs text-muted">{board ? '保存将更新本组全部位号，清空可移除自定义备注。' : '同步 EDA 后可编辑板件备注。'}</p>
       {message && <p role="status" className="text-active">{message}</p>}
       <div className="flex justify-between gap-2 flex-wrap">
-        <Button variant="outline" disabled={busy || draft === undefined || !refs.length} onClick={save}>保存备注</Button>
+        <Button variant="outline" disabled={!board || busy || draft === undefined || !refs.length} onClick={save}>保存备注</Button>
         <Button variant="primary" onClick={() => { close(); askCopilot([name, footprint, refs.join('、'), '焊接时要注意什么？如何核对替代料？'].join(' · ')) }}>✦ 问 AI 焊接与替代料</Button>
       </div>
     </div>
