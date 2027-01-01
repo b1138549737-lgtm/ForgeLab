@@ -13,9 +13,9 @@ import PcbCanvas2D from './PcbCanvas2D'
 const PcbCanvas3D = lazy(() => import('./PcbCanvas3D'))
 
 export function BoardWorkspace() {
-  const { railId, probeStep, tracedNet, applyCopilotAction, board, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
+  const { auditOpen: audit, railId, probeStep, tracedNet, applyCopilotAction, board, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
   const geometry = project.board_geometries?.[board]
-  const [audit, inspect] = useState(false)
+  const inspect = (auditOpen: boolean) => update({ auditOpen })
   const rails = geometry?.rails ?? []
   const rail = rails.find(r => r.id === railId)
   const nets = geometry?.nets ?? {}
@@ -73,7 +73,7 @@ export function BoardWorkspace() {
         options={[['off', tracedNet ? '清除追踪' : '追踪走线'], ...names.map((n): [string, string] => ['net:' + n, n])]}
         onChange={v => v === 'off' ? update({ tracedNet: '' }) : applyCopilotAction({ type: 'trace_net', net: v.slice(4), label: '追踪' })} />}
       {geometry && <div className="flex rounded-xl bg-subtle p-1">
-        {['2D', '3D'].map((text, i) => <Button key={text} aria-pressed={model === !!i}
+        {['2D', '3D'].map((text, i) => <Button data-tour={i ? 'btn-3d' : undefined} key={text} aria-pressed={model === !!i}
           className={model === !!i ? 'bg-surface shadow-card text-active h-7' : 'h-7'}
           onClick={() => { clicked(''); setModel(!!i) }}>{text}</Button>)}
       </div>}
@@ -119,7 +119,7 @@ export function BoardWorkspace() {
               {component && (component.side === 'B' ? ' · 背面' : ' · 正面')}
               {part?.status === 'optional' && ' · 选装'}</p>
             {geometry && !located && <p className="text-xs text-warning">板图中未找到该位号</p>}
-            {part?.note && <p className="text-xs text-warning">{part.note}</p>}
+            {part?.note && <p className="text-xs text-warning">{part.note}{part.noteSource && <span className="ml-2 text-muted">来源：{part.noteSource}</span>}</p>}
           </div>
           {part && <Button variant="outline" aria-pressed={done.includes(ref)} onClick={() => mark(ref)}>
             <Check size={15} />{done.includes(ref) ? '撤销已焊' : '标记已焊'}</Button>}

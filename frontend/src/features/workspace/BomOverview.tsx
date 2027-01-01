@@ -1,8 +1,9 @@
+import { PartDetailModal } from './PartDetailModal'
 import { PartPhoto, Shop } from './PartPhoto'
 import { Select } from '../../components/ui/Select'
 import type { Part } from '../../types/forgelab'
 import { useState } from 'react'
-import { Sparkles, TriangleAlert, LayoutGrid, Rows3, LocateFixed } from 'lucide-react'
+import { Sparkles, TriangleAlert, LayoutGrid, Rows3 } from 'lucide-react'
 import { views } from '../../types/forgelab'
 import { update, useProject } from '../../stores/useAppStore'
 import { Card } from '../../components/ui/Card'
@@ -15,6 +16,8 @@ export function BomOverview() {
   const { project: p, parts, go, board, bomQuery: query, bomStatus } = useProject()
   const status = bomStatus || 'all'
   const [grid, toggle] = useState(true)
+  const [detail, select] = useState('')
+  const current = parts.find(r => r.id === detail)
   const q = query.trim().toLowerCase()
   function locate(r: Part) {
     const ref = r.refs.find(id => id.toLowerCase() === q) ?? r.refs.find(id => id.toLowerCase().includes(q)) ?? r.refs[0]
@@ -27,6 +30,7 @@ export function BomOverview() {
   )
   return (
     <div className="space-y-5 enter @container">
+      {current && <PartDetailModal part={current} close={() => select('')} />}
       <Card>
         <h2 className="flex gap-2 items-center">
           <Sparkles size={18} className="text-active" />
@@ -87,7 +91,7 @@ export function BomOverview() {
       <div
         role={grid ? 'list' : 'table'}
         className={cn(
-          grid ? 'grid gap-3 @md:grid-cols-2 @4xl:grid-cols-3' : 'border rounded-2xl bg-surface divide-y',
+          grid ? 'grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,264px),1fr))]' : 'border rounded-2xl bg-surface divide-y',
         )}
       >
         {!grid && (
@@ -99,49 +103,41 @@ export function BomOverview() {
             ))}
           </div>
         )}
-        {rows.map((r) => (
-          <div
-            key={r.id} onClick={() => locate(r)}
-            role={grid ? 'listitem' : 'row'}
-            className={cn(
-              'text-xs items-center gap-2 cursor-pointer hover:bg-soft hover:border-brand',
-              grid
-                ? 'grid grid-cols-2 rounded-2xl bg-surface p-4 border'
-                : 'bom-row flex flex-wrap @3xl:grid',
-            )}
-          >
-            {grid && <PartPhoto key={r.lcsc} code={r.lcsc} label={r.name} />}
-            <div className="flex gap-1 flex-wrap col-span-2 @3xl:col-auto">
-              {[...new Set(r.refs)].map((id) => (
-                <button
-                  title={'定位 ' + id}
-                  key={id}
-                  className="font-mono rounded-md bg-soft px-2 py-1 text-active"
-                  onClick={e => { e.stopPropagation(); go(views[0], id) }}
-                >
-                  {id}
-                </button>
-              ))}
-            </div>
-            <b className="font-mono">{r.name || '待确认器件'}</b>
-            <code>{r.footprint || '—'}</code>
-            <code>× {r.qty}</code>
-            <code>{r.lcsc || '—'}</code>
-            <div>
-              <Badge
-                tone={r.status === 'aligned' ? 'ok' : r.status === 'optional' ? 'active' : 'warn'}
-              >
-                {labels[r.status]}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-end">
-              <Shop code={r.lcsc} />
-              <Button title="定位板图" disabled={!r.refs.length} className="size-8 text-active px-1">
-                <LocateFixed size={16} />
-              </Button>
-            </div>
+        {rows.map(r => {
+          const badge = <Badge tone={r.status === 'aligned' ? 'ok' : r.status === 'optional' ? 'active' : 'warn'}>{labels[r.status]}</Badge>
+          const refs = <div className="flex gap-1 flex-wrap">
+            {r.refs.slice(0, grid ? 6 : undefined).map(id => <button key={id} className="font-mono rounded-md bg-soft px-2 py-1 text-active"
+              onClick={e => { e.stopPropagation(); go(views[0], id) }}>{id}</button>)}
+            {grid && r.refs.length > 6 && <span className="text-muted py-1">+{r.refs.length - 6}</span>}
           </div>
-        ))}
+          const actions = <div className="flex items-center gap-1">
+            <Shop code={r.lcsc} />
+            <Button variant="outline" disabled={!r.refs.length} className="text-xs px-2"
+              onClick={e => { e.stopPropagation(); locate(r) }}>定位</Button>
+          </div>
+          return <div key={r.id} tabIndex={0} onClick={() => select(r.id)}
+            onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') select(r.id) }}
+            role={grid ? 'listitem' : 'row'}
+            className={cn('min-w-0 text-xs gap-2 cursor-pointer hover:border-brand',
+              grid ? 'flex flex-col rounded-2xl bg-surface p-3 border hover:shadow-card' : 'bom-row items-center flex flex-wrap @3xl:grid hover:bg-soft')}>
+            {grid ? <>
+              <div className="relative">
+                <PartPhoto code={r.lcsc} label={r.name} />
+                <div className="absolute left-2 top-2">{badge}</div>
+                <code className="absolute right-2 top-2 bg-surface rounded-full px-2 py-1 shadow-card">× {r.qty}</code>
+              </div>
+              <b className="font-mono font-bold text-sm truncate" title={r.name}>{r.name || '待确认器件'}</b>
+              <div className="flex gap-2 items-center text-secondary">
+                <span className="bg-subtle rounded-full px-2 py-1 truncate" title={r.footprint}>{r.footprint || '封装待查'}</span>
+                · <code>{r.lcsc || '暂无编号'}</code>
+              </div>
+              {refs}
+              {r.note && <p className="truncate text-muted" title={r.note}>{r.note}</p>}
+              <div className="mt-auto border-t pt-2.5 flex items-center justify-between"><span className="text-muted">点击看详情</span>{actions}</div>
+            </> : <>{refs}<div className="min-w-0"><b>{r.name}</b><p className="truncate text-muted">{r.note}</p></div>
+              <code>{r.footprint}</code><code>× {r.qty}</code><code>{r.lcsc}</code>{badge}{actions}</>}
+          </div>
+        })}
         {!rows.length && <p className="p-6 text-muted">没有匹配的元件</p>}
       </div>
     </div>

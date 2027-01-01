@@ -1,4 +1,5 @@
 """旧库只读，新项目和偏好独立保存。"""
+import base64
 import csv
 import json
 import os
@@ -9,13 +10,15 @@ import threading
 import time
 import uuid
 import webbrowser
+from concurrent.futures import Future
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from src.api.copilot import Copilot
-from src.api import diagnostics
+from src.api import diagnostics, project_meta
 from src.eda import coach66, interactive, live, multiple
 from src.ui.project_space import (
     Projects, decode, hydrate, local_path, validate, validate_pair110, validate_record110,
@@ -384,12 +387,73 @@ def _settings(data):
     return {k: data[k] if _valid(k, data.get(k)) else default for k, default in _DEFAULTS.items()}
 
 
+_PHOTO_SLOTS = threading.BoundedSemaphore(6)
+_PHOTO_PENDING = {}
+_PHOTO_LOCK = threading.Lock()
+_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def _catalog_bytes(url, limit, accept):
+    request = Request(url, headers={"User-Agent": _AGENT, "Accept": accept})
+    with build_opener(_NoRedirect()).open(request, timeout=12) as response:
+        blob = response.read(limit + 1)
+        if len(blob) > limit:
+            raise ValueError
+        return blob
+
+
+def _shop(code):
+    return f"https://so.szlcsc.com/global.html?k={code}"
+
+
+def _pdf(url):
+    return url if project_meta.web_url(url) and url.startswith("https://") else ""
+
+
+def _catalog_item(code):
+    from src.agent_lab.catalog93 import miniature
+    url = f"https://wmsc.lcsc.com/ftps/wm/product/detail?productCode={code}"
+    data = json.loads(_catalog_bytes(url, 2 * 1024**2, "application/json"))["result"]
+    model = _text(data.get("productModel"))
+    images = [u for u in _rows(data.get("productImages"))
+              if project_meta.web_url(u) and u.startswith("https://assets.lcsc.com/")]
+    if not model or not images:
+        raise ValueError
+    image = min(images, key=lambda u: "_front" not in urlsplit(u).path.lower())
+    return dict(code=code, model=model, brand=_text(data.get("brandNameEn")) or _text(data.get("brandNameCn")),
+                package=_text(data.get("encapStandard")), datasheet_url=_pdf(data.get("pdfUrl")),
+                photo=miniature(_catalog_bytes(image, 5 * 1024**2, "image/*")))
+
+
+def _cached_item(path, code):
+    try:
+        stat = path.stat()
+        if stat.st_size > 500000 or path.is_symlink():
+            return None, False
+        item = json.loads(path.read_text("utf8"))
+        if (item.get("code", code) != code or not _text(item.get("model"))
+                or not base64.b64decode(item["photo"], validate=True).startswith(b"\xff\xd8\xff")):
+            return None, False
+        fresh = (0 <= time.time() - stat.st_mtime < 14 * 86400
+                 and isinstance(item.get("brand"), str)
+                 and item.get("datasheet_url") == _pdf(item.get("datasheet_url")))
+        return item, fresh
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, RecursionError):
+        return None, False
+
+
 class ForgeLabApi:
     def __init__(self, db_path: Path | None = None, config_path: Path | None = None):
         # pywebview 会递归公开非私有对象的方法，Path 必须保持私有。
         self._db_path = Path(db_path or os.getenv("FORGELAB_NEXT_DB") or local_path()).absolute()
         self._config_path = Path(config_path or self._db_path.with_name("next_ui_config.json"))
         self._star_key = "_stars:" + self._db_path.name
+        self._meta_dir = self._db_path.parent / "next_meta"
         self._folder = self._db_path.parent / "next_projects"
         self._set_window(None)
         self._copilot = Copilot(self, _LOCK)
@@ -836,31 +900,117 @@ class ForgeLabApi:
     def get_part_photo(self, lcsc_code: str, label: str = "") -> dict:
         if not isinstance(lcsc_code, str) or not _PART.fullmatch(lcsc_code):
             return dict(ok=False, status="invalid", error="无效的立创料号")
-        link = ""
+        code = lcsc_code
+        path = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ForgeLab" / "catalog93" / (code + ".json")
+        with _PHOTO_LOCK:
+            pending = _PHOTO_PENDING.get(path)
+            if pending is None:
+                future = _PHOTO_PENDING[path] = Future()
+        if pending is not None:
+            return pending.result()
         try:
-            from src.agent_lab import products, catalog93
-            link = products.url(lcsc_code)
-            cache = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ForgeLab" / "catalog93"
-            item = catalog93.load(lcsc_code, cache)
-            if not _text(item["photo"]) or not _text(item["model"]):
-                raise ValueError
-            return dict(ok=True, status="ok", code=lcsc_code, model=item["model"],
-                        photo="data:image/jpeg;base64," + item["photo"], url=link)
+            item, fresh = _cached_item(path, code)
+            if not fresh:
+                try:
+                    with _PHOTO_SLOTS:
+                        item = _catalog_item(code)
+                    self._write(item, path)
+                except Exception:
+                    if not item:
+                        raise
+            result = dict(ok=True, status="ok", code=code, model=item["model"],
+                          brand=_text(item.get("brand")), package=_text(item.get("package")),
+                          datasheet_url=_pdf(item.get("datasheet_url")),
+                          photo="data:image/jpeg;base64," + item["photo"], url=_shop(code))
         except Exception:
-            return dict(ok=False, status="unavailable", code=lcsc_code, url=link,
-                        error="暂未获取到商品实物图")
+            result = dict(ok=False, status="unavailable", code=code, url=_shop(code),
+                          error="暂未获取到商品实物图")
+        future.set_result(result)
+        with _PHOTO_LOCK:
+            del _PHOTO_PENDING[path]
+        return result
 
     def open_part_link(self, lcsc_code: str) -> dict:
         if not isinstance(lcsc_code, str) or not _PART.fullmatch(lcsc_code):
             return dict(ok=False, status="invalid", error="无效的立创料号")
+        link = _shop(lcsc_code)
         try:
-            from src.agent_lab import products
-            link = products.url(lcsc_code)
             if webbrowser.open(link):
                 return dict(ok=True, url=link)
         except Exception:
-            return dict(ok=False, error="无法打开立创商城商品页。")
+            pass
         return dict(ok=False, error="无法打开立创商城商品页。", url=link)
+
+    def open_external_url(self, url: str) -> dict:
+        from src.web_intake.public_page import _public_ip, _resolve
+        try:
+            if not project_meta.web_url(url):
+                raise ValueError
+            host = urlsplit(url).hostname.encode("idna").decode("ascii").lower().rstrip(".")
+            if (host == "localhost" or host.endswith((".localhost", ".local", ".lan", ".internal"))
+                    or not re.fullmatch(r"[a-z0-9.:-]+", host) or ("." not in host and ":" not in host)):
+                raise ValueError
+            if ":" in host or re.fullmatch(r"[0-9.]+", host):
+                if not _public_ip(host):
+                    raise ValueError
+            else:
+                _resolve(host, time.monotonic() + 5)
+            if webbrowser.open(url):
+                return dict(ok=True, url=url)
+        except Exception:
+            pass
+        return dict(ok=False, error="请检查公网 HTTP 或 HTTPS 链接及默认浏览器。")
+
+    def _meta_load(self, key):
+        return project_meta.load(self._meta_dir, key)
+
+    def _meta_result(self, operation, *args):
+        try:
+            return dict(ok=True, meta=operation(self._meta_dir, *args))
+        except (ValueError, TypeError, OSError, RuntimeError):
+            return dict(ok=False, error="请检查项目标识、资料格式、长度和本地文件权限。")
+
+    def get_project_meta(self, project_key: str) -> dict:
+        return self._meta_result(project_meta.load, project_key)
+
+    def add_project_source(self, payload: dict) -> dict:
+        data = _obj(payload)
+        kind, title, content = data.get("kind"), data.get("title", ""), data.get("content", "")
+        try:
+            if kind == "file" and not content:
+                import webview
+                paths = self._window.create_file_dialog(
+                    webview.FileDialog.OPEN, file_types=("文本与文档 (*.md;*.txt)", "所有文件 (*.*)"))
+                if not paths:
+                    return dict(ok=True, cancelled=True)
+                path = Path(paths[0])
+                if not path.is_file():
+                    raise ValueError
+                with path.open("rb") as stream:
+                    blob = stream.read(200 * 1024 + 1)
+                if len(blob) > 200 * 1024 or b"\x00" in blob:
+                    raise ValueError
+                content = blob.decode("utf-8-sig")[:8000]
+                title = title or path.name[:120]
+            source, meta = project_meta.add_source(self._meta_dir, data.get("project_key"), kind,
+                                                   title, content, data.get("url", ""))
+            return dict(ok=True, source=source, meta=meta)
+        except Exception:
+            return dict(ok=False, error="请检查资料格式、条数和文件权限，文件限 200 KB UTF-8 文本。")
+
+    def delete_project_source(self, project_key: str, source_id: str) -> dict:
+        return self._meta_result(project_meta.delete_source, project_key, source_id)
+
+    def set_audit_override(self, payload: dict) -> dict:
+        data = _obj(payload)
+        return self._meta_result(project_meta.set_override, data.get("project_key"), data.get("finding_key"),
+                                 data.get("active"), data.get("board", ""), data.get("reason", ""),
+                                 data.get("source_title", ""))
+
+    def set_part_note(self, payload: dict) -> dict:
+        data = _obj(payload)
+        return self._meta_result(project_meta.set_part_note, data.get("project_key"), data.get("board_id"),
+                                 data.get("refs"), data.get("note"), data.get("source_title", ""))
 
     def toggle_star(self, key: str) -> dict:
         try:

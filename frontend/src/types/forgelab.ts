@@ -38,7 +38,24 @@ export interface Board {
   has_pads: boolean
   has_3d: boolean
 }
+export interface CustomSource {
+  id: string; kind: 'note' | 'link' | 'file'; title: string; content: string; url: string; created_at: string
+}
+export interface AuditOverride {
+  finding_key: string; board: string; reason: string; source_title: string; dismissed_at: string
+}
+export interface PartNote { note: string; source_title: string; updated_at: string }
+export interface ProjectMeta {
+  custom_sources: CustomSource[]
+  audit_overrides: Record<string, AuditOverride>
+  part_notes: Record<string, PartNote>
+}
+export interface PartPhotoInfo {
+  status: string; code?: string; model?: string; brand?: string; package?: string
+  datasheet_url?: string; photo?: string; url?: string
+}
 export interface Part {
+  noteSource?: string
   board_id?: string
   optional?: boolean
   refs: string[]
@@ -134,6 +151,8 @@ export interface AiConfig {
   clear_key?: boolean
 }
 export type CopilotAction =
+  | { type: 'dismiss_audit_finding'; finding_key: string; reason: string; source_title: string; label: string }
+  | { type: 'update_part_note'; refs: string[]; note: string; source_title: string; label: string }
   | { type: 'open_multimeter'; rail_id: string; label: string }
   | { type: 'trace_net'; net: string; label: string }
   | { type: 'highlight_refs'; refs: string[]; label: string }
@@ -216,6 +235,7 @@ export interface MultimeterVerdict {
   active_point: ProbePoint | Omit<ProbePoint, 'red' | 'black' | 'face' | 'gap_mm'>; readings_v: (number | null)[]; ai_prompt: string
 }
 export interface BoardAuditReport {
-  score: number; summary: string; counts: Record<'error' | 'warn' | 'info', number>
-  findings: { id: string; severity: 'error' | 'warn' | 'info'; category: string; title: string; detail: string; refs: string[]; board: string }[]
+  score: number; summary: string; counts: Record<'error' | 'warn' | 'info', number> & { dismissed?: number }
+  findings: { finding_key: string; dismissed?: boolean; dismiss_reason?: string; dismiss_source?: string; dismissed_at?: string
+    id: string; severity: 'error' | 'warn' | 'info'; category: string; title: string; detail: string; refs: string[]; board: string }[]
 }

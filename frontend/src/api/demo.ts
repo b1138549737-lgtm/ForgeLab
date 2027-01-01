@@ -1,7 +1,7 @@
 import { demoDiagnostics } from './demoDiagnostics'
 import { views, type AiStatus, type CopilotAction } from '../types/forgelab'
 import snapshot from './tutorialBoard.json'
-import type { ProjectDetail, AppConfig } from '../types/forgelab'
+import type { ProjectMeta, ProjectDetail, AppConfig } from '../types/forgelab'
 import type { Bridge } from './bridge'
 
 export const tutorialProject = snapshot as unknown as ProjectDetail
@@ -78,7 +78,57 @@ const cases = [
   ['T4', '缺少证据', '缺少判定引脚所需的构建证据'],
 ].map(([id, label, desc]) => ({ id, label, desc }))
 
+export const previewMeta = (key: string) => read<ProjectMeta>('meta:' + key, { custom_sources: [], audit_overrides: {}, part_notes: {} })
+function saveMeta(key: string, meta: ProjectMeta) {
+  if (!write('meta:' + key, meta)) throw Error('浏览器存储空间不足，未保存')
+  return { ok: true as const, meta }
+}
+function webUrl(value: string) {
+  try {
+    const u = new URL(value)
+    return /^https?:$/.test(u.protocol) && !u.username && !u.password && u.hostname.includes('.') &&
+      !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.)/i.test(u.hostname)
+  } catch { return false }
+}
+const shop = (code: string) => 'https://so.szlcsc.com/global.html?k=' + encodeURIComponent(code)
 export const mock: Bridge = {
+  async open_external_url(url) {
+    if (!webUrl(url)) return { ok: false, error: '请输入公网 HTTP(S) 地址' }
+    window.open(url, '_blank', 'noopener,noreferrer')
+    return { ok: true, url }
+  },
+  async get_project_meta(key) { return { ok: true, meta: previewMeta(key) } },
+  async add_project_source({ project_key, title, kind, content = '', url = '' }) {
+    const meta = previewMeta(project_key)
+    if (meta.custom_sources.length >= 50 || content.length > 8000 || title.length > 120)
+      return { ok: false, error: '最多 50 条资料，标题限 120 字，正文限 8000 字' }
+    if ((kind === 'link' || url) && !webUrl(url)) return { ok: false, error: '请填写有效的公网链接' }
+    const source = { id: 'note:' + crypto.randomUUID().replaceAll('-', '').slice(0, 12), kind, title, content, url, created_at: new Date().toISOString() }
+    meta.custom_sources.push(source)
+    return { ...saveMeta(project_key, meta), source }
+  },
+  async delete_project_source(key, id) {
+    const meta = previewMeta(key)
+    meta.custom_sources = meta.custom_sources.filter(s => s.id !== id)
+    return saveMeta(key, meta)
+  },
+  async set_part_note({ project_key, board_id, refs, note, source_title }) {
+    if (!refs.length || note.length > 300 || refs.some(r => !r.trim() || r.includes(':'))) return { ok: false, error: '请核对位号和备注长度' }
+    const meta = previewMeta(project_key)
+    for (const ref of refs) {
+      const key = board_id + ':' + ref.trim().toUpperCase()
+      if (note.trim()) meta.part_notes[key] = { note, source_title: source_title || '用户手动备注', updated_at: new Date().toISOString() }
+      else delete meta.part_notes[key]
+    }
+    return saveMeta(project_key, meta)
+  },
+  async set_audit_override({ project_key, finding_key, board = '', active, reason = '', source_title }) {
+    const meta = previewMeta(project_key)
+    if (active && (!reason.trim() || reason.length > 300)) return { ok: false, error: '请填写 1～300 字核实原因' }
+    if (active) meta.audit_overrides[finding_key] = { finding_key, board, reason, source_title: source_title || '用户手动核实', dismissed_at: new Date().toISOString() }
+    else delete meta.audit_overrides[finding_key]
+    return saveMeta(project_key, meta)
+  },
   ...demoDiagnostics,
   async run_firmware_check(id = 'T2') {
     const item = cases.find(c => c.id === id)
@@ -158,10 +208,15 @@ export const mock: Bridge = {
     return { ok: true, status: ai, notice: '模拟配置已更新，本次演示不存储密钥、不联网' }
   },
   async copilot_preview(p) {
+    const meta = previewMeta(p.project_key)
+    const context = {
+      custom_sources: meta.custom_sources.slice(0, 10).map(s => ({ ...s, content: s.content.slice(0, 800) })),
+      part_notes: Object.fromEntries(Object.entries(meta.part_notes).filter(([k]) => k.startsWith(p.board_id + ':'))),
+    }
     return {
       ok: true, preview: {
         endpoint: 'local://demo', model: ai.model,
-        messages: [{ role: 'system', content: '演示板件 ' + p.board_id + ' · ' + p.selected_ref }, ...p.history, { role: 'user', content: p.question }]
+        messages: [{ role: 'system', content: '演示板件 ' + p.board_id + ' · ' + p.selected_ref + '\n' + JSON.stringify(context) }, ...p.history, { role: 'user', content: p.question }]
       }
     }
   },
@@ -180,6 +235,15 @@ export const mock: Bridge = {
     const rail = geometry?.rails?.[0]
     const net = Object.keys(geometry?.nets ?? {}).find(n => p.question.toUpperCase().includes(n))
     const trace = ['读取当前板 BOM，共 ' + parts.length + ' 组', '核对相关位号与板图网络']
+    const meta = previewMeta(p.project_key)
+    const source = meta.custom_sources.find(s => p.question.includes('《' + s.title + '》'))
+    if (source) {
+      const targets = all.filter(r => source.content.toUpperCase().split(/[^A-Z0-9_.+-]+/).includes(r))
+      if (targets.length) actions.push({ type: 'highlight_refs', refs: targets, label: '定位资料中的位号' })
+      const answer = '《' + source.title + '》' + (source.content ? '记录了以下要点。\n' + source.content.slice(0, 400) : '尚无文字摘要，请补充链接中的装配要点。') +
+        '\n离线预览未访问外链。请对照板图、封装和版本核实，确认后再标记。'
+      return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '离线模拟', answer, actions, trace }
+    }
     if (/体检/.test(p.question)) {
       const issue = /跨板.*同名异料/.test(p.question) ? '跨板重复位号需要按板名分别比对封装、料号和数量，先不要合并采购。' :
         /间距/.test(p.question) ? '先核对封装尺寸和一脚方向，再放大检查相邻焊盘。' : '先在 BOM 中核对规格与封装，再对照板图位号，缺失的信息请向作者确认。'
@@ -258,11 +322,11 @@ export const mock: Bridge = {
       ? pins + '<rect x="44" y="43" width="152" height="46" rx="5" fill="#cfd5e1"/><path d="M52 60h136v22H52Z" fill="#303746"/>'
       : '<rect x="56" y="30" width="128" height="60" rx="6" fill="#aeb8cb"/><rect x="80" y="30" width="80" height="60" fill="' + color + '"/>'
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120"><g transform="rotate(-15 120 60)">' + body + '</g></svg>'
-    return { ok: true, status: 'demo', model, code, photo: 'data:image/svg+xml,' + encodeURIComponent(svg) }
+    return { ok: true, status: 'demo', model, code, brand: '', package: '', datasheet_url: '', url: shop(code), photo: 'data:image/svg+xml,' + encodeURIComponent(svg) }
   },
   async open_part_link(code) {
     if (!/^C[1-9]\d{0,9}$/.test(code)) return { ok: false }
-    const url = 'https://www.lcsc.com/product-detail/' + code + '.html'
+    const url = shop(code)
     window.open(url, '_blank', 'noopener,noreferrer')
     return { ok: true, url }
   },

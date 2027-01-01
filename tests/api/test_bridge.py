@@ -1,4 +1,7 @@
+import base64
 import csv
+import io
+import socket
 import json
 import os
 import sqlite3
@@ -6,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -189,24 +193,86 @@ class BridgeTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
     @patch("webbrowser.open", return_value=True)
-    @patch("src.agent_lab.catalog93.load")
-    def test_catalog(self, load, browse):
+    @patch("src.api.bridge.build_opener")
+    def test_catalog(self, opener, browse):
+        from PIL import Image
         for code in (None, "C0", "c123", "C12３", "C123\n", "C12345678901", "https://example.org"):
             for method in (self.api.get_part_photo, self.api.open_part_link):
                 self.assertEqual(method(code)["status"], "invalid")
-        load.assert_not_called()
+        opener.assert_not_called()
         browse.assert_not_called()
-        link = "https://www.lcsc.com/product-detail/C123.html"
-        load.side_effect = [dict(model="FPC", photo="/9j/"), OSError(), dict(model="FPC", photo="")]
-        self.assertEqual(self.api.get_part_photo("C123", "私有标签"),
-                         dict(ok=True, code="C123", status="ok", model="FPC",
-                              photo="data:image/jpeg;base64,/9j/", url=link))
-        for _ in range(2):
-            self.assertEqual(self.api.get_part_photo("C123"),
-                             dict(ok=False, status="unavailable", code="C123", url=link,
-                                  error="暂未获取到商品实物图"))
+        link = "https://so.szlcsc.com/global.html?k=C123"
         self.assertEqual(self.api.open_part_link("C123"), dict(ok=True, url=link))
         browse.assert_called_once_with(link)
+        png = io.BytesIO()
+        Image.new("RGB", (720, 360)).save(png, "PNG")
+        front = "https://assets.lcsc.com/C123_front.jpg"
+        data = dict(productModel="FPC", brandNameCn="连接", encapStandard="SMD",
+                    pdfUrl="https://example.org/a.pdf", productImages=[
+                        "https://assets.lcsc.com.evil.org/_front", "https://assets.lcsc.com/back", front])
+        fetch = opener.return_value.open
+        fetch.side_effect = [io.BytesIO(json.dumps(dict(result=data)).encode()), io.BytesIO(png.getvalue())]
+        with patch.dict(os.environ, LOCALAPPDATA=str(self.path.parent)):
+            item = self.api.get_part_photo("C123", "私有标签")
+            self.assertTrue(item["ok"])
+            self.assertEqual(self.api.get_part_photo("C123"), item)
+            self.assertEqual(fetch.call_count, 2)
+            detail, image = fetch.call_args_list
+            self.assertEqual(detail.args[0].full_url,
+                             "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C123")
+            self.assertEqual(detail.args[0].get_header("Accept"), "application/json")
+            self.assertEqual(image.args[0].full_url, front)
+            for call in (detail, image):
+                self.assertEqual(call.kwargs["timeout"], 12)
+                self.assertIn("Mozilla/5.0", call.args[0].get_header("User-agent"))
+            path = self.path.parent / "ForgeLab/catalog93/C123.json"
+            old = json.loads(path.read_text("utf8"))
+            del old["brand"], old["datasheet_url"]
+            path.write_text(json.dumps(old), encoding="utf8")
+            fetch.side_effect = [io.BytesIO(json.dumps(dict(result=data)).encode()), io.BytesIO(png.getvalue())]
+            self.assertEqual(self.api.get_part_photo("C123"), item)
+            self.assertEqual(fetch.call_count, 4)
+            os.utime(path, (0, 0))
+            fetch.side_effect = OSError
+            self.assertEqual(self.api.get_part_photo("C123"), item)
+            self.assertEqual(fetch.call_count, 5)
+            self.assertEqual(self.api.get_part_photo("C124")["status"], "unavailable")
+        photo = item.pop("photo")
+        self.assertEqual(item, dict(ok=True, code="C123", status="ok", model="FPC", brand="连接",
+                                    package="SMD", datasheet_url=data["pdfUrl"], url=link))
+        self.assertTrue(photo.startswith("data:image/jpeg;base64,"))
+        with Image.open(io.BytesIO(base64.b64decode(photo.split(",")[1]))) as pic:
+            self.assertEqual((pic.format, pic.size), ("JPEG", (360, 180)))
+
+    @patch("src.api.bridge.build_opener")
+    def test_catalog_rejects_untrusted_or_oversize(self, opener):
+        fetch = opener.return_value.open
+        def detail(url):
+            return io.BytesIO(json.dumps(dict(result=dict(productModel="FPC", productImages=[url]))).encode())
+
+        fetch.side_effect = [detail("https://assets.lcsc.com@evil.org/front.jpg"),
+                             io.BytesIO(b"x" * (2 * 1024**2 + 1)),
+                             detail("https://assets.lcsc.com/front.jpg"),
+                             io.BytesIO(b"x" * (5 * 1024**2 + 1))]
+        with patch.dict(os.environ, LOCALAPPDATA=str(self.path.parent)), patch(
+                "src.agent_lab.catalog93.miniature") as miniature:
+            for count in (1, 2, 4):
+                self.assertEqual(self.api.get_part_photo("C123")["status"], "unavailable")
+                self.assertEqual(fetch.call_count, count)
+            miniature.assert_not_called()
+        self.assertFalse((self.path.parent / "ForgeLab/catalog93/C123.json").exists())
+
+    @patch("webbrowser.open", return_value=True)
+    def test_external_urls(self, browse):
+        url = "https://example.org/文档.pdf"
+        with patch("socket.getaddrinfo", return_value=[(socket.AF_INET, 1, 6, "", ("8.8.8.8", 443))]):
+            self.assertEqual(self.api.open_external_url(url), dict(ok=True, url=url))
+        for bad in ("file:///a", "javascript:alert(1)", "data:text/html,x", "http://127.0.0.1",
+                    "http://[::1]", "http://10.0.1.2", "http://localhost", "http://user@example.org"):
+            self.assertFalse(self.api.open_external_url(bad)["ok"], bad)
+        with patch("socket.getaddrinfo", return_value=[(socket.AF_INET, 1, 6, "", ("192.168.0.1", 443))]):
+            self.assertFalse(self.api.open_external_url(url)["ok"])
+        browse.assert_called_once_with(url)
 
     def test_native_preferences(self):
         key = self.save_project()
@@ -621,13 +687,122 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(len(net["ends"]), 2)
         self.assertEqual(net["lines"], [])
 
+    def test_sidecar_sources_and_notes(self):
+        key = "tutorial:one"
+        payload = dict(project_key=key, kind="link", title="手册", url="https://example.org", content="方向")
+        added = self.api.add_project_source(payload)
+        self.assertTrue(added["ok"])
+        source = added["source"]
+        self.assertRegex(source["id"], "^note:[0-9a-f]{12}$")
+        self.assertEqual(ForgeLabApi(self.path).get_project_meta(key)["meta"]["custom_sources"], [source])
+        for other in ("0" * 32, "next:abcd", "demo:one"):
+            self.assertFalse(self.api.get_project_meta(other)["meta"]["custom_sources"])
+        for invalid in (dict(project_key="../outside"), dict(kind="raw"), dict(url="file:///x"),
+                        dict(content="a" * 8001), dict(title="a" * 121)):
+            self.assertFalse(self.api.add_project_source(dict(payload, **invalid))["ok"])
+        note = dict(project_key=key, board_id="a", refs=["fpc1", "R1"], note="下接", source_title="手册")
+        notes = self.api.set_part_note(note)["meta"]["part_notes"]
+        self.assertEqual(notes["a:FPC1"]["source_title"], "手册")
+        self.assertEqual(notes["a:R1"]["note"], "下接")
+        self.assertFalse(self.api.set_part_note(dict(note, note="a" * 301))["ok"])
+        self.assertFalse(self.api.set_part_note(dict(note, note=""))["meta"]["part_notes"])
+        self.assertFalse(self.api.delete_project_source(key, source["id"])["meta"]["custom_sources"])
+        self.assertFalse(self.path.exists())
+        path, = (self.path.parent / "next_meta").glob("*.json")
+        path.write_bytes(b"{")
+        self.assertEqual(self.api.get_project_meta(key)["meta"],
+                         dict(custom_sources=[], part_notes={}, audit_overrides={}))
+        self.assertFalse(self.api.add_project_source(payload)["ok"])
+        self.assertEqual(path.read_bytes(), b"{")
+
+    def test_sidecar_parallel_limit(self):
+        def save(i):
+            return self.api.add_project_source(dict(project_key="demo:a", kind="note", title=str(i)))["ok"]
+        with ThreadPoolExecutor(8) as pool:
+            self.assertEqual(sum(pool.map(save, range(53))), 50)
+        sources = self.api.get_project_meta("demo:a")["meta"]["custom_sources"]
+        self.assertEqual(len({s["id"] for s in sources}), 50)
+
+    def test_sidecar_import(self):
+        win = Mock()
+        self.api._set_window(win)
+        payload = dict(project_key="tutorial:one", kind="file")
+        path = self.path.with_name("说明.md")
+        with patch.dict(sys.modules, webview=Mock()):
+            win.create_file_dialog.return_value = ()
+            self.assertEqual(self.api.add_project_source(payload), dict(ok=True, cancelled=True))
+            win.create_file_dialog.return_value = (str(path),)
+            for data in (b"\xff", b"x" * (200 * 1024 + 1), b"\x00"):
+                path.write_bytes(data)
+                self.assertFalse(self.api.add_project_source(payload)["ok"])
+            path.write_text("板" * 9000, encoding="utf-8-sig")
+            source = self.api.add_project_source(payload)["source"]
+            self.assertEqual((source["title"], source["content"]), (path.name, "板" * 8000))
+
+    def test_audit_override_reversible(self):
+        payload = dict(self.diagnostic_payload(), project_key="tutorial:one")
+        before = self.api.run_board_audit(payload)["audit"]
+        finding = next(f for f in before["findings"] if f["severity"] == "warn")
+        change = dict(project_key=payload["project_key"], finding_key=finding["finding_key"], board="主板",
+                      reason="设计指定", source_title="装配说明", active=True)
+        for invalid in (dict(active=1), dict(reason=""), dict(reason="x" * 301), dict(source_title="x" * 121)):
+            self.assertFalse(self.api.set_audit_override(dict(change, **invalid))["ok"])
+        self.assertTrue(self.api.set_audit_override(change)["ok"])
+        after = self.api.run_board_audit(payload)["audit"]
+        self.assertEqual(after["score"], before["score"] + 5)
+        self.assertEqual(after["counts"]["dismissed"], 1)
+        self.assertEqual(after["counts"]["warn"], before["counts"]["warn"] - 1)
+        self.assertIn("已按资料核实 1 项", after["summary"])
+        dismissed, = [f for f in after["findings"] if f["dismissed"]]
+        self.assertEqual(dismissed["finding_key"], finding["finding_key"])
+        self.assertEqual((dismissed["dismiss_reason"], dismissed["dismiss_source"]), ("设计指定", "装配说明"))
+        self.assertTrue(dismissed["dismissed_at"])
+        self.assertTrue(self.api.set_audit_override(dict(change, active=False))["ok"])
+        self.assertEqual(self.api.run_board_audit(payload)["audit"], before)
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.compatible._request")
+    def test_copilot_suggest_only(self, request, read):
+        secret = "private-test-credential"
+        self.api.save_ai_config(dict(provider="qwen", model="qwen-plus", api_key=secret))
+        key = "tutorial:one"
+        payload = dict(self.diagnostic_payload(), project_key=key, question="核对装配")
+        self.api.add_project_source(dict(project_key=key, kind="note", title="装配说明",
+                                         content=secret + "下接" * 800))
+        before = self.api.set_part_note(dict(project_key=key, board_id="a", refs=["FPC1"], note="核对"))["meta"]
+
+        def preview():
+            text = self.api.copilot_preview(payload)["preview"]["messages"][-1]["content"]
+            self.assertNotIn(secret, text)
+            return json.loads(text.splitlines()[1])
+
+        context = preview()
+        self.assertEqual(len(context["custom_sources"][0]["content"]), 800)
+        self.assertEqual(context["part_notes"]["a:FPC1"]["note"], "核对")
+        active = context["active_audit_findings"]
+        self.assertTrue(all(f["severity"] in ("warn", "error") for f in active))
+        finding = next(f for f in active if f["severity"] == "warn")
+        dismiss = dict(type="dismiss_audit_finding", finding_key=finding["finding_key"],
+                       reason="设计指定", source_title="装配说明", label="核销")
+        note = dict(type="update_part_note", refs=["FPC1"], note="下接", source_title="装配说明", label="备注")
+        items = [dict(dismiss, finding_key="fake"), dict(dismiss, reason=" "), dict(dismiss, reason="x"*201),
+                 dict(dismiss, source_title="x"*81), dict(note, refs=["FPC1", "fake"]), dict(note, note=""),
+                 dict(note, refs=["FPC1"]*21), dict(note, active=True), dismiss, note]
+        content = "核对方向。\n" + "```forgelab-actions\n" + json.dumps(items) + "\n```"
+        request.return_value = (200, json.dumps(dict(choices=[dict(message=dict(content=content))])).encode())
+        self.assertEqual(self.api.copilot_chat(payload)["actions"], [dismiss, note])
+        self.assertEqual(self.api.get_project_meta(key)["meta"], before)
+        self.api.set_audit_override(dict(dismiss, project_key=key, active=True))
+        self.assertNotIn(finding, preview()["active_audit_findings"])
+        self.assertEqual(self.api.copilot_chat(payload)["actions"], [note])
+
     def test_board_audit(self):
         payload = self.diagnostic_payload()
         project = payload["demo_project"]
         project["bom_preview"].append(dict(board="主板", refs=["R1", "R1"], qty=1, status="optional"))
         project["board_geometries"]["a"]["warning"] = "板框未闭合"
         audit = self.api.run_board_audit(payload)["audit"]
-        self.assertEqual(audit["counts"], dict(error=2, warn=5, info=3))
+        self.assertEqual(audit["counts"], dict(error=2, warn=5, info=3, dismissed=0))
         self.assertEqual(audit["score"], 45)
         for text in ("孤立", "FPC1", "副板", "细间距", "万用表", "选装", "R9", "重复", "板框未闭合"):
             self.assertIn(text, str(audit["findings"]))

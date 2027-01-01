@@ -1,3 +1,4 @@
+import { previewMeta } from './demo'
 import type { Bridge } from './bridge'
 import type { BoardAuditReport, MultimeterVerdict } from '../types/forgelab'
 
@@ -65,7 +66,7 @@ export const demoDiagnostics: Pick<Bridge, 'evaluate_multimeter' | 'run_board_au
     const geometry = project.board_geometries?.[board.id]
     const findings: BoardAuditReport['findings'] = []
     function add(severity: 'error' | 'warn' | 'info', category: string, title: string, detail: string, refs: string[]) {
-      findings.push({ id: String(findings.length), severity, category, title, detail, refs: [...new Set(refs)].sort(), board: board!.name })
+      findings.push({ finding_key: '', id: String(findings.length), severity, category, title, detail, refs: [...new Set(refs)].sort(), board: board!.name })
     }
     const seen = new Map<string, number>()
     const variants = new Map<string, { boards: Set<string>; signatures: Set<string> }>()
@@ -83,7 +84,7 @@ export const demoDiagnostics: Pick<Bridge, 'evaluate_multimeter' | 'run_board_au
       }
       if (name !== board.name) continue
       for (const ref of refs) seen.set(ref, (seen.get(ref) ?? 0) + 1)
-      if (row.qty !== new Set(refs).size) add('error', 'bom', '数量与唯一位号数不一致', '请核对 ' + row.name + ' 的数量。', refs)
+      if (row.qty !== new Set(refs).size) add('error', 'bom', '数量与唯一位号数不一致', '表列 ' + row.qty + '，唯一位号 ' + new Set(refs).size + '。', refs)
       if (row.optional || ['optional', 'DNP'].includes(row.status) || /\bDNP\b|选装|不贴/i.test(row.note)) optional.push(refs)
       else if (!signature[1] || !signature[2]) {
         const buy = refs.filter(r => !/^(TP|H|MH|FID|HOLE|PAD|JP|SJ)/.test(r))
@@ -98,7 +99,7 @@ export const demoDiagnostics: Pick<Bridge, 'evaluate_multimeter' | 'run_board_au
       if (/^(R|C|L|FB|D|LED|RN)\d/.test(ref)) basic.push(ref)
       else add('warn', 'cross_board', '跨板核心件同名异料', ref + ' 在 ' + [...group.boards].join('、') + ' 用料不同，请核对引脚和封装。', [ref])
     }
-    if (basic.length) add('info', 'cross_board', '多板独立编号提醒', '基础器件在各板独立编号，备料与焊接时按板分袋。', basic)
+    if (basic.length) add('info', 'cross_board', '多板独立编号提醒', '以下阻容/基础器件在多块子板各自独立编号且参数不同，属正常现象，备料与焊接时按板分袋即可。', basic)
     if (optional.length) add('info', 'bom', '选装 / DNP 项', optional.length + ' 组，采购前核对装配版本。', optional.flat())
     const pads = Object.entries(geometry?.pads ?? {})
     const mounted = new Set(pads.filter(([, group]) => group.length).map(([r]) => r.toUpperCase()))
@@ -107,7 +108,7 @@ export const demoDiagnostics: Pick<Bridge, 'evaluate_multimeter' | 'run_board_au
     const orphan = [...pcb].filter(r => !seen.has(r))
     const missing = [...seen.keys()].filter(r => !mounted.has(r))
     if (orphan.length) add('warn', 'geometry', 'PCB 孤立位号', '板图有器件，BOM 未列出。', orphan)
-    if (missing.length) add('warn', 'geometry', 'BOM 位号未找到焊盘', '缺少数据不能证明板上缺件。', missing)
+    if (missing.length) add('warn', 'geometry', 'BOM 位号未找到焊盘', '请补充板图或核对位号，缺少数据不能证明板上缺件。', missing)
     for (const [ref, group] of pads) {
       if (new Set(group.map(p => p.pin)).size < 8) continue
       const fine = group.some((a, i) => group.slice(0, i).some(b => {
@@ -119,8 +120,24 @@ export const demoDiagnostics: Pick<Bridge, 'evaluate_multimeter' | 'run_board_au
     const warning = geometry?.warning?.trim()
     if (warning && warning !== '已读取 PCB 与 BOM，原理图连接须另行核对。') add('warn', 'geometry', '板图或板框提示', warning, [])
     if (geometry?.rails?.length) add('info', 'power', '可打开虚拟万用表', '已有电源轨测点，可分级录入读数排查。', [])
-    const counts = { error: 0, warn: 0, info: 0 }
-    findings.forEach(f => counts[f.severity]++)
+    const counts = { error: 0, warn: 0, info: 0, dismissed: 0 }
+    const overrides = previewMeta(project.key).audit_overrides
+    const occurrences = new Map<string, number>()
+    // 和桌面端 JSON 序列化保持相同分隔符，证据变化时重新提醒。
+    const json = (items: unknown[]): string => '[' + items.map(x => Array.isArray(x) ? json(x) : JSON.stringify(x)).join(', ') + ']'
+    for (const f of findings) {
+      const identity = [board.id, f.severity, f.category, f.title, f.detail, f.refs]
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json(identity)))
+      const digest = Array.from(new Uint8Array(hash).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('')
+      const n = (occurrences.get(digest) ?? 0) + 1
+      occurrences.set(digest, n)
+      f.finding_key = f.category + ':' + digest + ':' + n
+      const ov = overrides[f.finding_key]
+      if (ov) {
+        Object.assign(f, { dismissed: true, dismiss_reason: ov.reason, dismiss_source: ov.source_title, dismissed_at: ov.dismissed_at })
+        counts.dismissed++
+      } else counts[f.severity]++
+    }
     return { ok: true, audit: { counts, findings, score: Math.max(10, 100 - counts.error * 15 - counts.warn * 5), summary: board.name + ' · 离线模拟检查，未验证实板。' } }
   },
 }

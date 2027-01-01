@@ -1,4 +1,6 @@
 """离线板图检查。网络是设计连接，测点读数由用户录入，不代表设备采集。"""
+import hashlib
+import json
 import math
 import re
 from collections import Counter, defaultdict
@@ -256,14 +258,29 @@ def _fine(pads, scale):
     return False
 
 
-def audit(project, bid, name, geometry, demo):
+def audit(project, bid, name, geometry, demo, overrides=None):
     findings, optional = [], []
     seen = Counter()
     variants = defaultdict(dict)
 
+    occurrences = Counter()
+    overrides = overrides or {}
+
     def add(level, category, title, detail, refs=()):
-        findings.append(dict(id=f"finding-{len(findings)}", severity=level, category=category,
-                             title=title, detail=detail, refs=sorted(set(refs)), board=name))
+        refs = sorted(set(refs))
+        # 证据内容变化时重新提醒，同一板上的重复条目可独立核销。
+        identity = json.dumps([bid, level, category, title, detail, refs], ensure_ascii=False)
+        digest = hashlib.sha256(identity.encode()).hexdigest()[:24]
+        occurrences[digest] += 1
+        key = f"{category}:{digest}:{occurrences[digest]}"
+        finding = dict(id=f"finding-{len(findings)}", severity=level, category=category,
+                       title=title, detail=detail, refs=refs, board=name,
+                       finding_key=key, dismissed=False)
+        ov = overrides.get(key)
+        if ov:
+            finding.update(dismissed=True, dismiss_reason=ov["reason"],
+                           dismiss_source=ov["source_title"], dismissed_at=ov["dismissed_at"])
+        findings.append(finding)
 
     names = {b["id"]: b["name"] for b in project.get("boards", [])}
     for row in project.get("bom_preview", project.get("bom", [])):
@@ -315,9 +332,13 @@ def audit(project, bid, name, geometry, demo):
         add("warn", "geometry", "板图或板框提示", geometry["warning"])
     if geometry.get("rails"):
         add("info", "power", "可打开虚拟万用表", "已有电源轨测点，可分级录入读数排查。")
-    counts = {k: sum(f["severity"] == k for f in findings) for k in ("error", "warn", "info")}
+    counts = {k: sum(f["severity"] == k and not f["dismissed"] for f in findings)
+              for k in ("error", "warn", "info")}
+    counts["dismissed"] = sum(f["dismissed"] for f in findings)
     score = max(10, 100-15*counts["error"]-5*counts["warn"])
     summary = f"{name} 离线检查发现 {counts['error']} 项错误、{counts['warn']} 项提醒，未验证实板。"
+    if counts["dismissed"]:
+        summary += f"已按资料核实 {counts['dismissed']} 项。"
     return dict(ok=True, audit=dict(score=score, summary=summary, counts=counts, findings=findings))
 
 
@@ -336,6 +357,7 @@ def diagnose(api, payload, *, multimeter):
         geo = geometries.get(bid, {})
         if multimeter:
             return meter(geo, payload, demo)
-        return audit(project, bid, names.get(bid, bid), geo, demo)
+        overrides = api._meta_load(key)["audit_overrides"] if key else {}
+        return audit(project, bid, names.get(bid, bid), geo, demo, overrides)
     except (AttributeError, KeyError, IndexError, OverflowError, StopIteration, TypeError, ValueError):
         return dict(ok=False, error="请检查项目、板件和测点数据，读数仅支持 V 或 mV。")

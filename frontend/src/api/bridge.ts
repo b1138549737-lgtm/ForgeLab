@@ -1,4 +1,4 @@
-import type { MultimeterPayload, MultimeterVerdict, BoardAuditReport } from '../types/forgelab'
+import type { ProjectMeta, CustomSource, PartPhotoInfo, MultimeterPayload, MultimeterVerdict, BoardAuditReport } from '../types/forgelab'
 import type { FirmwareCase, FirmwareCheckReport, EspDevice, SerialPortInfo, McpSnippet } from '../types/forgelab'
 import type { AiConfig, AiStatus, CopilotChatPayload, CopilotReply } from '../types/forgelab'
 import type { EdaBoards, EdaSession, AppConfig, HealthInfo, ProjectDetail, ProjectSummary } from '../types/forgelab'
@@ -29,7 +29,13 @@ export interface Bridge {
   }>
   delete_project(key: string): Result<{}>
   export_bom_csv(projectKey: string, boardId?: string): Result<{ cancelled?: boolean; path?: string }>
-  get_part_photo(lcscCode: string, label?: string): Result<{ status: string; code?: string; model?: string; photo?: string; url?: string }>
+  get_part_photo(lcscCode: string, label?: string): Result<PartPhotoInfo>
+  open_external_url(url: string): Result<{ url?: string }>
+  get_project_meta(key: string): Result<{ meta: ProjectMeta }>
+  add_project_source(p: { project_key: string; kind: CustomSource['kind']; title: string; content?: string; url?: string }): Result<{ cancelled?: boolean; source?: CustomSource; meta?: ProjectMeta }>
+  delete_project_source(key: string, id: string): Result<{ meta: ProjectMeta }>
+  set_audit_override(p: { project_key: string; finding_key: string; board?: string; reason?: string; source_title?: string; active: boolean }): Result<{ meta: ProjectMeta }>
+  set_part_note(p: { project_key: string; board_id: string; refs: string[]; note: string; source_title?: string }): Result<{ meta: ProjectMeta }>
   open_part_link(lcscCode: string): Result<{ url?: string }>
   health(): Promise<HealthInfo>
   list_projects(): Result<{ items: ProjectSummary[]; db_path: string }>

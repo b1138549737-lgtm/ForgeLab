@@ -31,7 +31,7 @@ function paragraphs(text: string) {
   return blocks
 }
 
-const icons = { open_multimeter: Gauge, trace_net: Route, highlight_refs: Crosshair, switch_view: Layers, filter_bom: ListFilter, mark_soldered: Check }
+const icons = { dismiss_audit_finding: Check, update_part_note: Check, open_multimeter: Gauge, trace_net: Route, highlight_refs: Crosshair, switch_view: Layers, filter_bom: ListFilter, mark_soldered: Check }
 export function Reply({ reply }: { reply: CopilotReply }) {
   const apply = useApp(s => s.applyCopilotAction)
   return <div className="space-y-2 leading-6">
@@ -45,7 +45,14 @@ export function Reply({ reply }: { reply: CopilotReply }) {
       {reply.actions.map((action, i) => {
         const Icon = icons[action.type]
         const label = action.type === 'mark_soldered' ? '标记已焊 · ' + action.refs.join('、') : action.label
-        return <button key={i} onClick={() => apply(action)}
+        return <button key={i} onClick={() => {
+          if (action.type === 'dismiss_audit_finding' || action.type === 'update_part_note') {
+            const change = action.type === 'update_part_note' ? '写入 ' + action.refs.join('、') + ' 备注\n' + action.note :
+              '核实体检项并更新得分\n' + action.reason
+            if (!window.confirm(change + '\n依据《' + action.source_title + '》\n确认保存？')) return
+          }
+          apply(action)
+        }}
           className="inline-flex items-center gap-1 text-left text-xs text-active rounded-2xl px-2.5 py-1.5 bg-soft hover:shadow-card">
           <Icon size={13} />{label}
         </button>

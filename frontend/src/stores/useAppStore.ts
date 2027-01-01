@@ -1,4 +1,4 @@
-import type { AiStatus, CopilotAction, ChatTurn } from '../types/forgelab'
+import type { ProjectMeta, AiStatus, CopilotAction, ChatTurn } from '../types/forgelab'
 import { create } from 'zustand'
 import { ready, request } from '../api/bridge'
 import { defaults, tutorialProject, isDemoProject, mock, read, write } from '../api/demo'
@@ -18,10 +18,13 @@ function checkpoint(state: State) {
   return { past: [...state.past.slice(-39), current], future: [] }
 }
 export const manualRail = '__manual__'
-const resetTools = { railId: '', tracedNet: '', probeStep: 0 }
+const resetTools = { auditOpen: false, railId: '', tracedNet: '', probeStep: 0 }
 const emptyFocus = { ...resetTools, queuedQuestion: '', bomQuery: '', bomStatus: '', highlightedRefs: [] as string[] }
 let statusVersion = 0
 type State = {
+  auditOpen: boolean
+  projectMeta?: ProjectMeta
+  refreshProjectMeta: () => Promise<void>
   railId: string
   tracedNet: string
   probeStep: number
@@ -82,6 +85,17 @@ const busy = new Set<string>()
 const progress = (key: string, board: string) => JSON.stringify(['solder', key, board])
 const failure = (err: unknown) => (err instanceof Error ? err.message : '连接失败，请重试')
 export const useApp = create<State>((set, get) => ({
+  async refreshProjectMeta() {
+    const project = get().project
+    const version = ++metaVersion
+    if (!project) return
+    try {
+      const { meta } = await request((await ready).get_project_meta(project.key))
+      if (version === metaVersion && get().project === project) set({ projectMeta: meta })
+    } catch (e) {
+      if (version === metaVersion) set({ notice: failure(e) })
+    }
+  },
   ...emptyFocus, chats: {}, focusVersion: 0,
   async refreshAiStatus() {
     const version = ++statusVersion
@@ -96,10 +110,24 @@ export const useApp = create<State>((set, get) => ({
   askCopilot(question) {
     set({ panel: true, queuedQuestion: question })
   },
-  applyCopilotAction(action) {
+  async applyCopilotAction(action) {
     const s = get()
     const { project, board } = s
     if (!project || s.loading) return
+    if (action.type === 'dismiss_audit_finding' || action.type === 'update_part_note') {
+      try {
+        const api = await ready
+        if (get().project !== project || get().board !== board) return
+        const source_title = action.source_title
+        const result = action.type === 'dismiss_audit_finding'
+          ? await request(api.set_audit_override({ project_key: project.key, board: project.boards.find(b => b.id === board)?.name,
+              finding_key: action.finding_key, reason: action.reason, source_title, active: true }))
+          : await request(api.set_part_note({ project_key: project.key, board_id: board, refs: action.refs, note: action.note, source_title }))
+        acceptMeta(project, result.meta, action.type === 'dismiss_audit_finding'
+          ? '已按《' + source_title + '》核实该项，体检得分已更新' : '已写入备注 · ' + action.refs.join('、'))
+      } catch (e) { if (get().project === project) set({ notice: failure(e) }) }
+      return
+    }
     const geometry = project.board_geometries?.[board]
     if (action.type === 'open_multimeter' || action.type === 'trace_net') {
       const rails = geometry?.rails?.filter(r => [1, 2].includes(r.points.length)) ?? []
@@ -238,7 +266,15 @@ export const useApp = create<State>((set, get) => ({
     })
   },
   setOnboardingStep(step) {
-    set({ onboardingStep: step === null ? null : Math.max(0, Math.min(4, Math.trunc(step))) })
+    if (step === null) return set({ onboardingStep: null })
+    const next = Math.max(0, Math.min(7, Math.trunc(step)))
+    const back = next < (get().onboardingStep ?? 0)
+    set({
+      onboardingStep: next, auditOpen: next === 3 && get().auditOpen,
+      ...(next <= 3 ? { view: views[0], railId: '', model: next === 2 && get().model } : {}),
+      ...(next === 0 ? { selectedRef: '' } : {}),
+      ...(back && next >= 4 ? { view: views[next - 4], panel: false } : {}),
+    })
   },
   finishOnboarding() {
     set({ onboardingStep: null })
@@ -309,11 +345,31 @@ export const useApp = create<State>((set, get) => ({
   },
 }))
 export const update = useApp.setState
+let metaVersion = 0
+export function acceptMeta(project: ProjectDetail, meta: ProjectMeta, notice = '') {
+  if (useApp.getState().project !== project) return
+  metaVersion++
+  update({ projectMeta: meta, notice })
+}
+useApp.subscribe((s, prev) => {
+  if (s.project !== prev.project || s.revision !== prev.revision) {
+    update({ projectMeta: undefined })
+    void s.refreshProjectMeta()
+  }
+})
 export function useProject() {
   const s = useApp()
   const project = s.project!
   // Bridge 给每行分配「板件 ID:行号」，板件名称可以重复。
-  const parts = boardParts(project, s.board)
+  const parts = boardParts(project, s.board).map(part => {
+    const entries = part.refs.map(ref => ({ ref, value: s.projectMeta?.part_notes[s.board + ':' + ref.trim().toUpperCase()] }))
+    const notes = entries.filter(e => e.value)
+    if (!notes.length) return part
+    const selected = notes.find(e => e.ref === s.selectedRef && s.view === views[0])
+    const common = notes.length === entries.length && notes.every(e => e.value?.note === notes[0].value?.note)
+    const note = selected?.value?.note ?? (common ? notes[0].value!.note : notes.map(e => e.ref + ' · ' + e.value!.note).join(' / '))
+    return { ...part, note, noteSource: selected?.value?.source_title ?? [...new Set(notes.map(e => e.value!.source_title))].join('、') }
+  })
   const refs = [...new Set(parts.flatMap((p) => p.refs ?? []))]
   const boardName = project.boards?.find((b) => b.id === s.board)?.name ?? '主板'
   return { ...s, project, parts, refs, boardName }

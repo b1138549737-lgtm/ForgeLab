@@ -61,7 +61,7 @@ export function WorkspaceShell() {
                   {views.map((v) => (
                     <Button
                       key={v}
-                      data-tour={v === views[1] ? 'tab-bom' : undefined}
+                      data-tour={[undefined, 'tab-bom', 'tab-flash', 'tab-sources'][views.indexOf(v)]}
                       aria-pressed={v === view}
                       className={
                         'h-8 grow text-xs px-2 ' +
