@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Copy, Cpu, Minus, Square, X } from 'lucide-react'
 import { ready, request } from '../../api/bridge'
-import { mock } from '../../api/demo'
+import { isDemoProject, mock } from '../../api/demo'
 import { Modal } from '../../components/ui/Modal'
 import { update, useApp } from '../../stores/useAppStore'
 
@@ -62,7 +62,7 @@ export function TitleBar() {
     if (!project || exporting) return
     busy(true)
     try {
-      const api = s.demo ? mock : await ready
+      const api = s.demo || isDemoProject(project.key) ? mock : await ready
       const result = await request(api.export_bom_csv(project.key, board), 300000)
       if (!result.cancelled) update({ notice: result.path ? 'BOM 已导出至 ' + result.path : '已发起 BOM 下载' })
     } catch (e) { report(e) }
@@ -82,8 +82,8 @@ export function TitleBar() {
       ['切换浅色 / 深色模式', () => s.save({ theme: s.config.theme === 'light' ? 'dark' : 'light' })],
       ['展开 / 收起 AI 助手', () => update({ panel: !s.panel }), !project],
     ],
-    工具: [['同步或追加当前板件', scan, !project], ['偏好设置', () => update({ settings: true })]],
-    帮助: [['快捷键与使用说明', () => explain(true)]],
+    工具: [['同步或追加当前板件', scan, !project || isDemoProject(project.key)], ['偏好设置', () => update({ settings: true })]],
+    帮助: [['新手交互引导', s.startOnboarding, s.loading], ['快捷键与使用说明', () => explain(true)]],
   }
   return <header className="relative z-40 flex items-center shrink-0 h-9 border-b bg-surface select-none text-xs text-secondary">
     <span className="mx-3 size-[18px] rounded-md grid place-items-center bg-brand text-inverse"><Cpu size={14} /></span>

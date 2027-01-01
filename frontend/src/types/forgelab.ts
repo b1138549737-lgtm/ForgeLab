@@ -7,6 +7,7 @@ export interface HealthInfo {
   error?: string
 }
 export interface AppConfig {
+  onboarding_done?: boolean
   theme: 'light' | 'dark'
   ai_privacy_mode: 'summary_only' | 'full_context'
   dev_prompt_preview: boolean
@@ -38,6 +39,8 @@ export interface Board {
   has_3d: boolean
 }
 export interface Part {
+  board_id?: string
+  optional?: boolean
   refs: string[]
   name: string
   footprint: string
@@ -61,7 +64,25 @@ export interface RealPad {
   w: number; h: number; angle: number
   hole?: [string, ...number[]] | null
 }
+export type NetEnd = [string, string, number, number, number]
+export interface BoardNet {
+  name: string
+  ends: NetEnd[]
+  lines: [number, number, number, number, number][]
+  vias: [number, number][]
+}
+export interface ProbePoint {
+  id: string; label: string; net: string
+  expected_min: number; expected_max: number; nominal: number
+  red: NetEnd; black: NetEnd; gap_mm: number; face: number; hint: string
+}
+export interface PowerRailPlan {
+  id: string; title: string; kind: string; ic: string
+  related_refs: string[]; output_refs: string[]; points: ProbePoint[]
+}
 export interface BoardGeometry {
+  nets?: Record<string, BoardNet>
+  rails?: PowerRailPlan[]
   border: string
   layers: Record<string, [number, string][]>
   pads: Record<string, RealPad[]>
@@ -113,6 +134,8 @@ export interface AiConfig {
   clear_key?: boolean
 }
 export type CopilotAction =
+  | { type: 'open_multimeter'; rail_id: string; label: string }
+  | { type: 'trace_net'; net: string; label: string }
   | { type: 'highlight_refs'; refs: string[]; label: string }
   | { type: 'switch_view'; view: View; mode_3d?: boolean; label: string }
   | { type: 'filter_bom'; query?: string; status?: '' | Part['status']; label: string }
@@ -129,6 +152,7 @@ export interface CopilotChatPayload {
   history: { role: 'user' | 'assistant'; content: string }[]
 }
 export interface CopilotReply {
+  trace?: string[]
   mode: 'online' | 'local'
   provider_label: string
   badge: string
@@ -175,4 +199,23 @@ export interface McpSnippet {
   args: string[]
   config_json: string
   tools: { name: string; title: string; description: string; read_only: boolean }[]
+}
+
+export interface MultimeterPayload {
+  project_key: string
+  board_id: string
+  demo_project?: ProjectDetail
+  rail_id?: string
+  readings?: (number | string | null)[]
+  manual?: { ref: string; net_label: string; expected_v: number; reading: string | null }
+}
+
+export interface MultimeterVerdict {
+  status: 'ok' | 'need_input' | 'fault_input' | 'fault_stage' | 'out_of_range'
+  title: string; summary: string; suspect_refs: string[]; next_step_index: number
+  active_point: ProbePoint | Omit<ProbePoint, 'red' | 'black' | 'face' | 'gap_mm'>; readings_v: (number | null)[]; ai_prompt: string
+}
+export interface BoardAuditReport {
+  score: number; summary: string; counts: Record<'error' | 'warn' | 'info', number>
+  findings: { id: string; severity: 'error' | 'warn' | 'info'; category: string; title: string; detail: string; refs: string[]; board: string }[]
 }

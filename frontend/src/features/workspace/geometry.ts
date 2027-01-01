@@ -5,6 +5,8 @@ export type CanvasProps = {
   board: BoardGeometry
   bounds: Box
   selected: string[]
+  tracedNet?: import('../../types/forgelab').BoardNet
+  activeProbe?: import('../../types/forgelab').ProbePoint
   focusVersion: number
   focus?: string
   choose: (ref: string) => void

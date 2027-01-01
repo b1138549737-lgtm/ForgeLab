@@ -1,4 +1,4 @@
-import { Check, Crosshair, Layers, ListFilter } from 'lucide-react'
+import { Gauge, Route, Check, Crosshair, Layers, ListFilter } from 'lucide-react'
 import type { CopilotReply } from '../../types/forgelab'
 import { useApp } from '../../stores/useAppStore'
 
@@ -31,10 +31,14 @@ function paragraphs(text: string) {
   return blocks
 }
 
-const icons = { highlight_refs: Crosshair, switch_view: Layers, filter_bom: ListFilter, mark_soldered: Check }
+const icons = { open_multimeter: Gauge, trace_net: Route, highlight_refs: Crosshair, switch_view: Layers, filter_bom: ListFilter, mark_soldered: Check }
 export function Reply({ reply }: { reply: CopilotReply }) {
   const apply = useApp(s => s.applyCopilotAction)
   return <div className="space-y-2 leading-6">
+    {!!reply.trace?.length && <details className="rounded-xl bg-subtle p-2 text-xs text-secondary">
+      <summary className="text-active">✦ 已完成 {reply.trace.length} 步板件检索</summary>
+      <ol className="list-decimal pl-5 mt-2 space-y-1">{reply.trace.map((step, i) => <li key={i}>{step}</li>)}</ol>
+    </details>}
     {paragraphs(reply.answer)}
     <div className="text-muted text-[11px] leading-4">{reply.provider_label} · {reply.badge}</div>
     <div className="flex flex-wrap gap-1.5">

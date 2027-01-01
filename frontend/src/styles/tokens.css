@@ -229,3 +229,21 @@
   color: var(--on-accent);
 }
 .dark { --window-close: #be3948; }
+
+:root {
+  --net-top: #F97316;
+  --net-bottom: #38BDF8;
+  --net-via: #F472B6;
+  --probe-red: #ED3349;
+  --probe-black: #151923;
+}
+.net-light { filter: drop-shadow(0 0 0.16px currentColor); }
+.probe-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: probe-pulse 1.6s ease-out infinite;
+}
+@keyframes probe-pulse {
+  from { transform: scale(1); opacity: .8; }
+  to { transform: scale(1.65); opacity: 0; }
+}

@@ -1,7 +1,7 @@
 import type { AiStatus, CopilotAction, ChatTurn } from '../types/forgelab'
 import { create } from 'zustand'
 import { ready, request } from '../api/bridge'
-import { defaults, demos, mock, read, write } from '../api/demo'
+import { defaults, tutorialProject, isDemoProject, mock, read, write } from '../api/demo'
 import {
   views,
   type AppConfig,
@@ -15,12 +15,18 @@ function page({ project, board, view, model, selectedRef, grouped }: State): Pag
 }
 function checkpoint(state: State) {
   const current = page(state)
-  if (state.hasLocalApi && !state.demo && current.key?.startsWith('demo:')) return { past: [], future: [] }
   return { past: [...state.past.slice(-39), current], future: [] }
 }
-const emptyFocus = { bomQuery: '', bomStatus: '', highlightedRefs: [] as string[] }
+export const manualRail = '__manual__'
+const resetTools = { railId: '', tracedNet: '', probeStep: 0 }
+const emptyFocus = { ...resetTools, queuedQuestion: '', bomQuery: '', bomStatus: '', highlightedRefs: [] as string[] }
 let statusVersion = 0
 type State = {
+  railId: string
+  tracedNet: string
+  probeStep: number
+  queuedQuestion: string
+  askCopilot: (question: string) => void
   bomQuery: string
   bomStatus: string
   highlightedRefs: string[]
@@ -58,7 +64,10 @@ type State = {
   selectedRef: string
   done: string[]
   init: () => Promise<void>
-  loadDemo: () => void
+  onboardingStep: number | null
+  startOnboarding: () => void
+  setOnboardingStep: (step: number | null) => void
+  finishOnboarding: () => void
   open: (key: string) => Promise<void>
   star: (key: string) => Promise<void>
   selectBoard: (board: string) => void
@@ -84,12 +93,24 @@ export const useApp = create<State>((set, get) => ({
       if (version === statusVersion) set({ aiStatus: undefined })
     }
   },
+  askCopilot(question) {
+    set({ panel: true, queuedQuestion: question })
+  },
   applyCopilotAction(action) {
     const s = get()
     const { project, board } = s
     if (!project || s.loading) return
     const geometry = project.board_geometries?.[board]
-    if (action.type === 'switch_view' && views.includes(action.view)) {
+    if (action.type === 'open_multimeter' || action.type === 'trace_net') {
+      const rails = geometry?.rails?.filter(r => [1, 2].includes(r.points.length)) ?? []
+      const railId = action.type === 'trace_net' ? '' : action.rail_id === manualRail ? manualRail :
+        rails.find(r => r.id === action.rail_id)?.id ?? rails[0]?.id ?? manualRail
+      const tracedNet = action.type === 'trace_net' ? action.net : ''
+      if (action.type === 'trace_net' && !Object.hasOwn(geometry?.nets ?? {}, tracedNet))
+        return set({ notice: '当前板没有这条网络的走线数据。' })
+      s.go(views[0], railId === manualRail ? s.selectedRef : '')
+      set({ model: false, railId, tracedNet, probeStep: 0, focusVersion: s.focusVersion + 1 })
+    } else if (action.type === 'switch_view' && views.includes(action.view)) {
       if (action.view === views[0] && geometry && typeof action.mode_3d === 'boolean') s.showModel(action.mode_3d)
       else s.go(action.view)
     } else if (action.type === 'filter_bom') {
@@ -118,7 +139,7 @@ export const useApp = create<State>((set, get) => ({
   },
   revision: 0, past: [], future: [], model: false,
   home() {
-    if (get().project) set({ ...checkpoint(get()), project: undefined, board: '', selectedRef: '', done: [], model: false })
+    if (get().project) set({ ...checkpoint(get()), ...emptyFocus, onboardingStep: null, project: undefined, board: '', selectedRef: '', done: [], model: false })
   },
   async travel(back) {
     const state = get()
@@ -130,7 +151,7 @@ export const useApp = create<State>((set, get) => ({
       let project = state.project
       if (!dest.key) project = undefined
       else if (project?.key !== dest.key) {
-        const api = state.demo ? mock : await ready
+        const api = isDemoProject(dest.key) ? mock : await ready
         project = (await request(api.open_project(dest.key))).project
         if (!project) throw Error('项目暂时无法打开')
       }
@@ -146,15 +167,13 @@ export const useApp = create<State>((set, get) => ({
   },
   showModel(model) {
     const s = get()
-    if (s.view !== views[0] || s.model !== model) set({ ...checkpoint(s), view: views[0], model })
+    if (s.view !== views[0] || s.model !== model) set({ ...checkpoint(s), view: views[0], model, ...resetTools })
   },
   async refresh() {
     const api = await ready
     const { items } = await request(api.list_projects())
-    const switched = get().demo && api !== mock
     set({
       items, demo: api === mock, recent: items.slice(0, 5).map(p => p.key),
-      ...(switched ? { past: [], future: [] } : {})
     })
   },
   async remove(key) {
@@ -205,13 +224,31 @@ export const useApp = create<State>((set, get) => ({
     )
     pendingConfig = {}
     set({ loading: false })
+    if (get().config.onboarding_done !== true) get().startOnboarding()
   },
-  loadDemo: () => set({ demo: true, past: [], future: [], items: [...demos], recent: demos.map((p) => p.key) }),
+  onboardingStep: null,
+  startOnboarding() {
+    const s = get()
+    const board = tutorialProject.boards[0].id
+    set({
+      ...checkpoint(s), ...emptyFocus, project: tutorialProject, board,
+      revision: s.revision + 1, view: views[0], model: false, selectedRef: '', grouped: false,
+      done: read(progress(tutorialProject.key, board), []), importing: undefined,
+      settings: false, panel: false, onboardingStep: 0,
+    })
+  },
+  setOnboardingStep(step) {
+    set({ onboardingStep: step === null ? null : Math.max(0, Math.min(4, Math.trunc(step))) })
+  },
+  finishOnboarding() {
+    set({ onboardingStep: null })
+    get().save({ onboarding_done: true })
+  },
   async open(key) {
     if (get().loading) return
     set({ loading: true })
     try {
-      const api = get().demo ? mock : await ready
+      const api = await ready
       const { project } = await request(api.open_project(key))
       if (!project) throw Error('项目暂时无法打开')
       get().enter(project)
@@ -237,7 +274,7 @@ export const useApp = create<State>((set, get) => ({
     if (busy.has(key)) return
     busy.add(key)
     try {
-      const api = get().demo ? mock : await ready
+      const api = await ready
       const { star } = await request(api.toggle_star(key))
       if (typeof star === 'boolean')
         set({ items: get().items.map((p) => (p.key === key ? { ...p, star } : p)) })
@@ -250,7 +287,7 @@ export const useApp = create<State>((set, get) => ({
   selectBoard(board) {
     set({ ...checkpoint(get()), ...emptyFocus, model: false, board, grouped: false, selectedRef: '', done: read(progress(get().project!.key, board), []) })
   },
-  go: (view, selectedRef = '') => set({ ...(view !== get().view ? checkpoint(get()) : {}), view, highlightedRefs: [], selectedRef, grouped: !!selectedRef && get().view === views[1] }),
+  go: (view, selectedRef = '') => set({ ...(view !== get().view ? checkpoint(get()) : {}), view, ...resetTools, highlightedRefs: [], selectedRef, grouped: !!selectedRef && get().view === views[1] }),
   mark(ref) {
     const { done, project, board } = get()
     const next = Array.isArray(ref) ? [...new Set([...done, ...ref])] : done.includes(ref) ? done.filter((x) => x !== ref) : [...done, ref]

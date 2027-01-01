@@ -8,6 +8,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.endsWith('/api/tutorialBoard.json')) return 'tutorial-board'
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'
         },
       },

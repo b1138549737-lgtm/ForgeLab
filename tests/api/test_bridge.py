@@ -67,7 +67,7 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(self.path.exists(), exists)
 
     def test_config_whitelist_and_atomic_save(self):
-        defaults = dict(theme="light", dev_prompt_preview=False, ai_privacy_mode="summary_only")
+        defaults = dict(theme="light", dev_prompt_preview=False, ai_privacy_mode="summary_only", onboarding_done=False)
         self.assertEqual(self.api.get_app_config()["config"], defaults)
         for invalid in ([], {"unknown": 1}, {"theme": "auto"}, {"dev_prompt_preview": 1},
                         {"ai_privacy_mode": "full", "theme": "dark"}):
@@ -552,6 +552,211 @@ class BridgeTests(unittest.TestCase):
         detect.assert_called_once_with("test", "COM11")
         detect.side_effect = ValueError("private")
         self.assertFalse(self.api.probe_esp_chip("COM11")["ok"])
+
+    def diagnostic_payload(self):
+        def point(ref, net, low, high, nominal):
+            return dict(red=[ref, "1", 1, 0, 0], black=[ref, "2", 1, 8, 0],
+                        net=net, expected_min=low, expected_max=high, nominal=nominal)
+        rail = dict(id="rail-0", ic="U3", kind="boost", related_refs=["L1", "D3", "U3", "C13"],
+                    output_refs=["FPC1"], points=[point("C1", "VCC", 3, 3.6, 3.3),
+                                                point("C13", "+10V", 9, 11, 10)])
+        geo = dict(rails=[rail], nets={"MOSI": dict(ends=[["FPC1", "1", 1, 0, 0]])},
+                   pads={"FPC1": [dict(pin=str(i), x=i*.5, y=0) for i in range(8)],
+                         "R9": [dict(pin="1", x=0, y=0)]})
+        project = dict(boards=[dict(id="a", name="主板"), dict(id="b", name="副板")],
+                       board_geometries={"a": geo}, bom_preview=[
+                           dict(board="主板", refs=["FPC1"], qty=2, name="A", footprint="FPC", lcsc=""),
+                           dict(board="副板", refs=["FPC1"], qty=1, name="B", footprint="FPC", lcsc="C2")])
+        return dict(project_key="demo", board_id="a", demo_project=project, selected_ref="FPC1")
+
+    def test_meter_steps(self):
+        payload = self.diagnostic_payload()
+        for values, status, index, refs in [
+            ([], "need_input", 0, ["C1"]), ([0, 10], "fault_input", 0, ["C1", "U3"]),
+            ([4], "fault_input", 0, ["C1", "U3"]), (["3.29 V"], "need_input", 1, ["C13"]),
+            ([3.29, "180 mV"], "fault_stage", 1, ["L1", "D3", "U3", "C13"]),
+            ([3, 8], "fault_stage", 1, ["L1", "D3", "U3", "C13"]),
+            ([3.29, 9.96], "ok", 1, ["FPC1"])]:
+            verdict = self.api.evaluate_multimeter(dict(payload, readings=values))["verdict"]
+            self.assertEqual((verdict["status"], verdict["next_step_index"], verdict["suspect_refs"]),
+                             (status, index, refs))
+            self.assertIn("离线模拟", verdict["ai_prompt"])
+            if "180 mV" in values:
+                self.assertEqual(verdict["readings_v"], [3.29, .18])
+
+    def test_meter_invalid(self):
+        payload = self.diagnostic_payload()
+        for value in (-1, "60001 mV", 61):
+            v = self.api.evaluate_multimeter(dict(payload, readings=[3, value]))["verdict"]
+            self.assertEqual(v["status"], "out_of_range")
+        for value in ("3V+2V", True, float("nan"), "inf", "3 A"):
+            self.assertFalse(self.api.evaluate_multimeter(dict(payload, readings=[value]))["ok"])
+        self.assertFalse(self.api.evaluate_multimeter(dict(payload, rail_id="fake"))["ok"])
+
+    def test_topology_saved(self):
+        ev = coach66.snapshot66(self.snapshot())
+        ev["tag87"] = "B2"
+        pairs = [dict(red=p["red"], black=p["black"], gap=2.032, face=1)
+                 for p in self.diagnostic_payload()["demo_project"]["board_geometries"]["a"]["rails"][0]["points"]]
+        nets = {f"N{i}": dict(ends=[]) for i in range(90)}
+        nets.update({"VCC": dict(ends=[pairs[0]["red"]]), "GND": dict(ends=[p["black"] for p in pairs]),
+                     "+10V": dict(ends=[pairs[1]["red"], ["FPC1", "1", 1, 0, 0]]),
+                     "MOSI": dict(ends=[], lines=[[1, 0, 0, 1, 1]], vias=[[1, 1]])})
+        ev["view59"]["routes72"] = dict(nets=nets, rails74=[
+            dict(kind="升压", target=10, ic="U3", refs=["U3", "L1", "D3"], points=pairs)])
+        key = self.save_project(ev)
+        geo = self.api.open_project(key)["project"]["board_geometries"]["B2"]
+        self.assertEqual(len(geo["nets"]), 80)
+        self.assertEqual(geo["nets"]["MOSI"]["vias"], [[1, 1]])
+        self.assertEqual(geo["rails"][0]["kind"], "boost")
+        payload = dict(project_key=key, board_id="B2", readings=[3.3, 10])
+        verdict = self.api.evaluate_multimeter(payload)["verdict"]
+        self.assertEqual(verdict["suspect_refs"], ["FPC1"])
+        self.assertIn("用户录入", verdict["summary"])
+        model = self.snapshot()
+        for point in model["points"]:
+            point["netNames"] = {point["pads"][0][0]: "SDA"}
+        saved = self.import_snapshot(model)["project"]
+        net = saved["board_geometries"]["副板"]["nets"]["SDA"]
+        self.assertEqual(len(net["ends"]), 2)
+        self.assertEqual(net["lines"], [])
+
+    def test_board_audit(self):
+        payload = self.diagnostic_payload()
+        project = payload["demo_project"]
+        project["bom_preview"].append(dict(board="主板", refs=["R1", "R1"], qty=1, status="optional"))
+        project["board_geometries"]["a"]["warning"] = "板框未闭合"
+        audit = self.api.run_board_audit(payload)["audit"]
+        self.assertEqual(audit["counts"], dict(error=2, warn=5, info=3))
+        self.assertEqual(audit["score"], 45)
+        for text in ("孤立", "FPC1", "副板", "细间距", "万用表", "选装", "R9", "重复", "板框未闭合"):
+            self.assertIn(text, str(audit["findings"]))
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.compatible._request")
+    def test_diagnostic_local(self, request, read):
+        payload = self.diagnostic_payload()
+        result = self.api.copilot_chat(dict(payload, question="黑屏怎么排查？MOSI 连到哪？"))
+        self.assertEqual([a["type"] for a in result["actions"][:2]], ["open_multimeter", "trace_net"])
+        self.assertIn("VCC", result["answer"])
+        self.assertTrue(2 <= len(result["trace"]) <= 4)
+        request.assert_not_called()
+
+    @patch("src.api.copilot.vault.read", return_value="")
+    @patch("src.api.copilot.compatible._request")
+    def test_diagnostic_online(self, request, read):
+        self.api.save_ai_config(dict(provider="qwen", model="qwen-plus", api_key="test-credential"))
+        net = dict(type="trace_net", net="MOSI", label="追踪")
+        meter = dict(type="open_multimeter", rail_id="", label="测量")
+        actions = [dict(net, net="FAKE"), dict(meter, rail_id="bad"), net, meter]
+        content = "核对走线。\n```forgelab-actions\n" + json.dumps(actions) + "\n```"
+        request.return_value = 200, json.dumps(dict(choices=[dict(message=dict(content=content))])).encode()
+        payload = dict(self.diagnostic_payload(), question="请说明")
+        result = self.api.copilot_chat(payload)
+        self.assertEqual(result["actions"], [net, meter])
+        self.assertTrue(2 <= len(result["trace"]) <= 4)
+        request.return_value = 200, b'{"choices":[{"message":{"content":"ok"}}]}'
+        result = self.api.copilot_chat(dict(payload, question="供电电压"))
+        self.assertEqual(result["actions"][0]["type"], "open_multimeter")
+
+    def test_onboarding(self):
+        self.assertFalse(self.api.save_app_config({"onboarding_done": 1})["ok"])
+        self.assertTrue(self.api.save_app_config({"onboarding_done": True})["ok"])
+        self.assertTrue(ForgeLabApi(self.path).get_app_config()["config"]["onboarding_done"])
+
+    @unittest.skipUnless(os.name == "nt", "Win32")
+    @patch("ctypes.windll.user32")
+    def test_work_area_restore(self, user):
+        win = Mock()
+        win.native.Handle.ToInt64.return_value = 0x100001111
+        self.api._set_window(win, frameless=True)
+        def fill(rect, left, top, right, bottom):
+            rect.left, rect.top, rect.right, rect.bottom = left, top, right, bottom
+            return True
+        user.GetWindowRect.side_effect = lambda h, r: fill(r._obj, -1600, 20, -380, 820)
+        user.MonitorFromWindow.return_value = 0x100000003
+        user.GetMonitorInfoW.side_effect = lambda h, r: fill(r._obj.work, -1920, 0, 0, 1040)
+        self.assertTrue(self.api.window_toggle_maximize()["maximized"])
+        self.assertEqual(user.SetWindowPos.call_args.args[2:], (-1920, 0, 1920, 1040, 20))
+        self.assertFalse(self.api.window_toggle_maximize()["maximized"])
+        self.assertEqual(user.SetWindowPos.call_args.args[2:], (-1600, 20, 1220, 800, 20))
+        win.maximize.assert_not_called()
+
+    def test_clean_parameters_cross_board(self):
+        from src.api.copilot import _cleaner, _context
+        clean = _cleaner([])
+        for text in ("10uF / 16V", "**CL10A106KP8NNNC (10uF / 16V)**", "容量/耐压", "pcb_main/C1"):
+            self.assertEqual(clean(text), text)
+        for text in (r"C:\Users\private\file", "file:///private/data", r"\\host\private\data", "/Volumes/private/data"):
+            self.assertNotIn("private", clean(text))
+        payload = self.diagnostic_payload()
+        context = _context(payload["demo_project"], payload, clean, False)[0]
+        self.assertEqual(context["cross_board_refs"], [dict(board="副板", name="B", footprint="FPC", lcsc="C2")])
+
+    def test_independent_numbering(self):
+        payload = self.diagnostic_payload()
+        project = payload["demo_project"]
+        geo = project["board_geometries"]["a"]
+        geo["warning"] = "  已读取 PCB 与 BOM，原理图连接须另行核对。 "
+        geo["pads"] = {}
+        rows = []
+        for ref in ("R1", "C1", "L1", "FB1", "LED1", "D1", "RN1", "TP1", "H1", "PAD1", "MH1", "JP1", "SJ1"):
+            geo["pads"][ref] = [dict(pin="1", x=0, y=0)]
+            bare = ref.startswith(("TP", "H", "PAD", "MH", "JP", "SJ"))
+            line = dict(board="主板", refs=[ref], qty=1, name="A", lcsc="" if bare else "C1", footprint="0402")
+            rows.append(line)
+            if not bare:
+                rows.append(dict(line, board="副板", name="B"))
+        project["bom_preview"] = rows
+        audit = self.api.run_board_audit(payload)["audit"]
+        self.assertEqual(audit["score"], 100)
+        self.assertEqual([f["title"] for f in audit["findings"]].count("多板独立编号提醒"), 1)
+
+    def test_manual_voltage(self):
+        for v, expected in [(None, "need_input"), ("3280 mV", "ok"), ("3.6 V", "ok"),
+                            ("2.9 V", "fault_stage"), (-1, "out_of_range"), (61, "out_of_range")]:
+            manual = dict(ref="C1", net_label="3.3V 供电", expected_v=3.3, reading=v)
+            verdict = self.api.evaluate_multimeter(dict(manual=manual))["verdict"]
+            self.assertEqual(verdict["status"], expected)
+            self.assertIn("C1", verdict["ai_prompt"])
+        for v in (0, -1, 61, True, "nan"):
+            self.assertFalse(self.api.evaluate_multimeter(dict(manual=dict(manual, expected_v=v)))["ok"])
+
+    def test_automatic_rails(self):
+        from src.api.diagnostics import meter, topology
+        nets = dict(PGND=dict(ends=[[r, "2", 1, 0, 0] for r in ("C1", "C2")]))
+        for name in ("5V", "+5V_VBUS", "VBUS", "VUSB", "12V", "3.3V"):
+            geo = topology(dict(nets={**nets, name: dict(ends=[["C1", "1", 1, 3, 0]])}))
+            point, = geo["rails"][0]["points"]
+            self.assertEqual(meter(geo, dict(readings=[point["nominal"]]), True)["verdict"]["status"], "ok")
+        for first, last, kind in (("VCC", "+10V", "boost"), ("+5V", "+3V3", "ldo")):
+            geo = topology(dict(nets={**nets, first: dict(ends=[["C1", "1", 1, 3, 0], ["U1", "1", 1, 0, 0]]),
+                                     last: dict(ends=[["C2", "1", 1, 4, 0], ["U1", "2", 1, 1, 0]])}))
+            plan = geo["rails"][0]
+            self.assertEqual((plan["kind"], plan["ic"]), (kind, "U1"))
+
+    def test_tutorial_board(self):
+        project = json.loads((ROOT / "frontend/src/api/tutorialBoard.json").read_text(encoding="utf8"))
+        self.assertEqual(project["key"], "tutorial:esp32-devboard")
+        geo = project["board_geometries"]["pcb_esp32"]
+        self.assertEqual(len(geo["pads"]), 47)
+        self.assertEqual(sum(map(len, geo["pads"].values())), 216)
+        self.assertTrue({"C701342", "C105167", "C347222"} <= {r["lcsc"] for r in project["bom_preview"]})
+        for pads in geo["pads"].values():
+            for p in pads:
+                self.assertTrue(67 <= p["x"] <= 319.5 and 20 <= p["y"] <= 103)
+        self.assertEqual([len(geo["layers"][k]) for k in "12"], [305, 327])
+        rail = geo["rails"][0]
+        self.assertEqual((rail["kind"], rail["ic"]), ("ldo", "J4"))
+        for p in rail["points"]:
+            self.assertTrue(p["red"][0].startswith("C"))
+            self.assertIn(p["red"], geo["nets"][p["net"]]["ends"])
+            self.assertIn(p["black"], geo["nets"]["GND"]["ends"])
+        payload = dict(demo_project=project, board_id="pcb_esp32", readings=[5, 3.3])
+        audit = self.api.run_board_audit(payload)["audit"]
+        self.assertGreaterEqual(audit["score"], 85)
+        self.assertEqual(audit["counts"]["error"], 0)
+        self.assertEqual(self.api.evaluate_multimeter(payload)["verdict"]["status"], "ok")
 
     def test_smoke_without_gui(self):
         self.save_project()

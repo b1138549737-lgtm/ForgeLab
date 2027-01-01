@@ -1,3 +1,4 @@
+import { isDemoProject } from '../../api/demo'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, PanelRightClose, Sparkles, Square, Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -10,7 +11,7 @@ import { Reply } from './Reply'
 const empty: ChatTurn[] = []
 const settings = () => update({ settings: true })
 export function CopilotPanel() {
-  const { project, board, boardName, parts, view, selectedRef, done, panel, config, aiStatus, chats, hasLocalApi } = useProject()
+  const { queuedQuestion, project, board, boardName, parts, view, selectedRef, done, panel, config, aiStatus, chats, hasLocalApi } = useProject()
   const id = JSON.stringify([project.key, board])
   const messages = chats[id] ?? empty
   const part = parts.find(p => p.refs.includes(selectedRef))
@@ -40,6 +41,16 @@ export function CopilotPanel() {
     if (panel && log.current) log.current.scrollTop = log.current.scrollHeight
   }, [messages, pending, panel, error])
 
+  useEffect(() => {
+    if (!queuedQuestion) return
+    update({ queuedQuestion: '' })
+    if (pending || preview) {
+      update({ notice: '助手正在处理上一条请求，请稍后重新提问。' })
+      return
+    }
+    ask(queuedQuestion)
+  }, [queuedQuestion])
+
   function cancel() {
     version.current++
     loading('')
@@ -60,7 +71,7 @@ export function CopilotPanel() {
       history: messages.filter(m => m.scope === scope).slice(-4).flatMap(m => [
         { role: 'user' as const, content: m.question }, { role: 'assistant' as const, content: m.reply.answer }
       ]),
-      ...(project.key.startsWith('demo:') ? { demo_project: project } : {}),
+      ...(isDemoProject(project.key) ? { demo_project: project } : {}),
     }
     void run(payload, config.dev_prompt_preview)
   }

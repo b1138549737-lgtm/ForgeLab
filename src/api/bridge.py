@@ -15,13 +15,14 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from src.api.copilot import Copilot
+from src.api import diagnostics
 from src.eda import coach66, interactive, live, multiple
 from src.ui.project_space import (
     Projects, decode, hydrate, local_path, validate, validate_pair110, validate_record110,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-_DEFAULTS = dict(theme="light", dev_prompt_preview=False, ai_privacy_mode="summary_only")
+_DEFAULTS = dict(theme="light", dev_prompt_preview=False, ai_privacy_mode="summary_only", onboarding_done=False)
 _LOCK = threading.RLock()
 _EDA_LOCK = threading.Lock()
 _PART = re.compile(r"C[1-9][0-9]{0,9}")
@@ -136,7 +137,7 @@ def _bom(row, tag, name, index):
                 lcsc=_text(row.get("lcsc")) or _text(row.get("code")), note=note)
 
 
-def _geometry(ev):
+def _geometry(ev, materials=()):
     view = _obj(ev.get("view59"))
     if not view:
         return None
@@ -155,8 +156,11 @@ def _geometry(ev):
                 x, y = link["xy"]
                 components.append(dict(ref=link["ref"], side=side, x=coach66.scalar(x),
                                        y=coach66.scalar(y), label=_text(link.get("label"))))
+        models = {ref: _text(line.get("model")) for line in materials if isinstance(line, dict)
+                  for ref in _rows(line.get("refs")) if isinstance(ref, str)}
         return dict(border=border, layers=layers, pads=pads, components=components,
-                    warning=_text(view.get("warning")))
+                    warning=_text(view.get("warning")),
+                    **diagnostics.topology(view.get("routes72") or ev.get("routes72"), models))
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
         # 旧存档的残缺几何不应影响 BOM 和其余板件。
         return None
@@ -186,7 +190,7 @@ def _boards(state, ui, assets, exports, risks, full):
     pad_count = group_count = 0
     for tag, info in index.items():
         ev = evidence.get(tag, {})
-        geometry = _geometry(ev)
+        geometry = _geometry(ev, _rows(raw.get(tag)))
         if geometry:
             geometries[tag] = geometry
         files, points, model, summary, _, gap = exports.get(tag, ({}, [], {}, {}, "", ""))
@@ -281,6 +285,19 @@ def _detail(key, state, ui, record, date, star, warning, full=False):
 
 
 def _board_data(ev, model):
+    # 交互式 BOM 可提供引脚网络，但没有铜线坐标。只保留可定位的端点。
+    if not ev.get("routes72") and not ev["view59"].get("routes72"):
+        endpoints = {}
+        for point in model["points"]:
+            names = _obj(point.get("netNames"))
+            ref = point["ref"].strip().upper()
+            for pin, layer, x, y, *_ in ev["view59"]["pads"].get(ref, []):
+                net = _text(names.get(str(pin)))
+                if net and len(net) <= 64:
+                    endpoints.setdefault(net, []).append([ref, str(pin), layer, x, y])
+        nets = {n: dict(ends=ends) for n, ends in endpoints.items() if 1 < len(ends) <= 150}
+        if nets:
+            ev["view59"]["routes72"] = dict(nets=diagnostics.topology(dict(nets=nets))["nets"])
     lines = [dict(refs=[r.strip().upper() for r in line["refs"]],
                   **{k: _text(line.get(k)) for k in ("model", "spec", "pkg", "code")})
              for line in model["lines"]]
@@ -357,7 +374,7 @@ def _local_boards(path):
 
 
 def _valid(name, value):
-    if name == "dev_prompt_preview":
+    if name in ("dev_prompt_preview", "onboarding_done"):
         return type(value) is bool
     return value in {"theme": ("light", "dark"),
                      "ai_privacy_mode": ("summary_only", "full_context")}.get(name, ())
@@ -431,6 +448,12 @@ class ForgeLabApi:
                     config_json=json.dumps({"mcpServers": {"forgelab": config}}, ensure_ascii=False, indent=2))
 
 
+    def evaluate_multimeter(self, payload: dict) -> dict:
+        return diagnostics.diagnose(self, payload, multimeter=True)
+
+    def run_board_audit(self, payload: dict) -> dict:
+        return diagnostics.diagnose(self, payload, multimeter=False)
+
     def get_ai_status(self) -> dict:
         return self._copilot.status()
 
@@ -447,6 +470,7 @@ class ForgeLabApi:
         self._window = win
         self._frameless = frameless
         self._maximized = False
+        self._restore_rect = None
 
     def window_info(self) -> dict:
         return dict(ok=True, frameless=self._frameless, maximized=self._maximized)
@@ -463,8 +487,46 @@ class ForgeLabApi:
     def window_minimize(self) -> dict:
         return self._control("minimize")
 
+    def _work_area(self):
+        import ctypes as c
+        from ctypes import wintypes as w
+
+        class Monitor(c.Structure):
+            _fields_ = [("size", w.DWORD), ("screen", w.RECT), ("work", w.RECT), ("flags", w.DWORD)]
+
+        handle = self._window.native.Handle.ToInt64()
+        if type(handle) is not int or not handle:
+            return False
+        hwnd = w.HWND(handle)
+        user = c.windll.user32
+        if self._maximized:
+            if not self._restore_rect:
+                return False
+            target = self._restore_rect
+            restore = None
+        else:
+            rect = w.RECT()
+            if not user.GetWindowRect(hwnd, c.byref(rect)):
+                return False
+            restore = (rect.left, rect.top, rect.right-rect.left, rect.bottom-rect.top)
+            user.MonitorFromWindow.restype = w.HANDLE
+            monitor = user.MonitorFromWindow(hwnd, 2)
+            info = Monitor(c.sizeof(Monitor))
+            if not monitor or not user.GetMonitorInfoW(w.HANDLE(monitor), c.byref(info)):
+                return False
+            r = info.work
+            target = (r.left, r.top, r.right-r.left, r.bottom-r.top)
+        if not user.SetWindowPos(hwnd, 0, *target, 0x0004 | 0x0010):
+            return False
+        self._restore_rect = restore
+        return True
+
     def window_toggle_maximize(self) -> dict:
-        result = self._control("restore" if self._maximized else "maximize")
+        try:
+            positioned = os.name == "nt" and self._frameless and self._work_area()
+        except Exception:
+            positioned = False
+        result = dict(ok=True) if positioned else self._control("restore" if self._maximized else "maximize")
         if result["ok"]:
             self._maximized = not self._maximized
             result["maximized"] = self._maximized

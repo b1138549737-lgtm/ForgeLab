@@ -1,106 +1,14 @@
+import { demoDiagnostics } from './demoDiagnostics'
 import { views, type AiStatus, type CopilotAction } from '../types/forgelab'
-import { macroBoards } from './demoGeometry'
-import type { ProjectSummary, ProjectDetail, AppConfig, Source } from '../types/forgelab'
+import snapshot from './tutorialBoard.json'
+import type { ProjectDetail, AppConfig } from '../types/forgelab'
 import type { Bridge } from './bridge'
-function part(
-  ids: string,
-  name: string,
-  pkg: string,
-  lcsc = '',
-): ProjectDetail['bom_preview'][number] {
-  const refs = ids.split(' ')
-  return {
-    refs,
-    name,
-    id: '',
-    board: '',
-    note: '',
-    footprint: pkg,
-    qty: refs.length,
-    lcsc,
-    status: lcsc ? 'aligned' : 'review',
-  }
-}
-const passive = [
-  part('R1 R2', '10kΩ', '0603', 'C25804'),
-  part('C1 C2', '100nF', '0603', 'C14663'),
-]
-const usb = part('J1', 'USB Type-C', '16P')
-const chip = part('U3', 'RP2040', 'QFN-56', 'C2040')
-const fixtures = [
-  {
-    key: 'demo:macro',
-    title: '3Plus 宏键盘',
-    date: '2026-12-31',
-    status: '已对齐 EDA',
-    star: true,
-    boards: [{ id: 'pcb_main', name: '主板' }, { id: 'pcb_disp', name: '显示板' }],
-    overview_summary: '三键桌面快捷键盘，配有旋转编码器，支持快速调节音量。',
-    risk_highlights: ['旋钮轴长要和面板厚度一起核对。'],
-    bom_preview: [
-      ...[
-        passive[0],
-        part('C13', '100nF', '0603', 'C14663'),
-        part('L1', '功率电感', '3 × 3 mm'),
-        part('D3', '指示灯', '0603'),
-        { ...part('FPC1', '排线连接器', '0.5mm 12P', 'C2856808'), status: 'review' as const },
-        part('U3', '控制芯片', 'QFN-24'),
-        part('SW1 SW2 SW3', '机械轴座', 'MX'),
-        part('EC1', '旋转编码器', 'EC11'),
-      ].map(p => ({ ...p, board: 'pcb_main' })),
-      ...[passive[1], part('FPC1', '排线连接器', '0.5mm 12P'), part('OLED1', '显示模块', '12P')]
-        .map(p => ({ ...p, board: 'pcb_disp' })),
-    ],
-    sources: [
-      { kind: 'author_note', title: '组装笔记', snippet: '先装低矮贴片件，再装轴座和旋钮。' },
-      { kind: 'eda', title: '主板 · Rev B', snippet: '演示快照 · 双层板' },
-    ],
-  },
-  {
-    key: 'demo:split',
-    title: '分体矮轴键盘',
-    date: '2026-12-26',
-    status: '待补充资料',
-    star: false,
-    boards: [
-      { id: 'L', name: '左手板' },
-      { id: 'R', name: '右手板' },
-    ],
-    overview_summary: '左右独立的小型键盘，采用矮轴和排线连接。',
-    risk_highlights: ['排线触点方向待确认。'],
-    bom_preview: ['L', 'R'].flatMap((id) =>
-      [
-        part('FPC1', '排线连接器', '0.5mm 12P'),
-        id === 'L' ? chip : part('U1', 'IO 扩展', 'TSSOP-24'),
-        part('SW1 SW2 SW3 SW4', '矮轴座', 'Choc'),
-        ...passive,
-      ].map((p) => ({ ...p, board: id })),
-    ),
-    sources: [
-      { kind: 'attachment', title: '定位板尺寸图.dxf', snippet: '演示附件索引 · 左右镜像' },
-    ],
-  },
-  {
-    key: 'demo:core',
-    title: 'CH32V003 核心板',
-    date: '2026-12-18',
-    status: '已对齐 EDA',
-    star: false,
-    boards: [{ id: 'main', name: '核心板' }],
-    overview_summary: '基于 RISC-V 的入门开发板，板载状态灯与单线调试接口。',
-    risk_highlights: ['核对芯片第一脚与丝印圆点。'],
-    bom_preview: [
-      part('U1', 'CH32V003F4P6', 'TSSOP-20', 'C5299905'),
-      usb,
-      part('D1', '绿色 LED', '0603'),
-      ...passive,
-    ],
-    solder_count: 48,
-    sources: [{ kind: 'link', title: '沁恒微电子', url: 'https://www.wch.cn/' }],
-  },
-]
+
+export const tutorialProject = snapshot as unknown as ProjectDetail
+export const isDemoProject = (key: string) => key.startsWith('tutorial:') || key.startsWith('demo:')
+
 export const defaults: AppConfig = {
-  theme: 'light',
+  theme: 'light', onboarding_done: false,
   ai_privacy_mode: 'summary_only',
   dev_prompt_preview: false,
 }
@@ -119,68 +27,13 @@ export function write(key: string, value: unknown) {
     return false
   }
 }
-export const demos: ProjectSummary[] = fixtures.map(({ key, title, status, date, star }) => ({
-  key,
-  title,
-  status_badge: status,
-  status_tone: status === '已对齐 EDA' ? 'ok' : 'warn',
-  date,
-  star: read(key, star),
-  cover: '',
-  url: '',
-  has_board: true,
-  has_evidence: status === '已对齐 EDA',
-  unreadable: false,
-  pos: 0,
-  verified: 0,
-}))
-function detail(key: string): ProjectDetail | undefined {
-  const sample = fixtures.find((p) => p.key === key)
-  const base = demos.find((p) => p.key === key)
-  if (!sample || !base) return
-  const geometry = key === "demo:macro" ? macroBoards : undefined
-  const boards = sample.boards.map((b) => {
-    const rows = sample.bom_preview.filter((r) => !r.board || r.board === b.id)
-    return {
-      ...b,
-      bom_count: rows.length,
-      ref_count: rows.flatMap((r) => r.refs).length,
-      has_pads: !!geometry,
-      has_3d: !!geometry,
-    }
-  })
-  const bom_preview = sample.bom_preview.map((r, i) => {
-    const b = boards.find((b) => b.id === r.board) ?? boards[0]
-    return { ...r, id: b.id + ':' + i, board: b.name }
-  })
-  const sources: Source[] = sample.sources.map((s, i) => ({
-    snippet: '',
-    url: '',
-    ...s,
-    id: String(i),
-    kind: s.kind as Source['kind'],
-  }))
-  return {
-    ...base,
-    boards,
-    board_geometries: geometry,
-    bom_preview,
-    sources,
-    overview_summary: sample.overview_summary,
-    risk_highlights: sample.risk_highlights,
-    read_only_warning: geometry ? '模拟板图与料号仅供交互演示，请勿据此采购或生产。' : '',
-    stats: {
-      board_count: boards.length,
-      bom_group_count: bom_preview.length,
-      pad_count: geometry ? Object.values(geometry).flatMap(g => Object.values(g.pads).flat()).length : sample.solder_count ?? 0,
-      source_count: sources.length,
-    },
-  }
+function detail(key: string) {
+  return key === tutorialProject.key ? tutorialProject : undefined
 }
 type Saved = { key: string; ids: string[]; date: string }
-const library = () => read<Saved[]>('next-library', [])
+const library = () => read<Saved[]>('tutorial-library', [])
 function restore(entry: Saved): ProjectDetail {
-  const sample = detail('demo:macro')!
+  const sample = tutorialProject
   const boards = sample.boards.filter(b => entry.ids.includes(b.id))
   const bom_preview = sample.bom_preview.filter(p => entry.ids.includes(p.id.split(':')[0]))
   const board_geometries = Object.fromEntries(boards.map(b => [b.id, sample.board_geometries![b.id]]))
@@ -197,7 +50,7 @@ function persist(ids: string[], target?: string) {
   if (target && !old) return { ok: false as const, error: '目标项目不存在' }
   const key = target || 'next:' + crypto.randomUUID()
   const entry = { key, ids: [...new Set([...(old?.ids ?? []), ...ids])], date: new Date().toLocaleString() }
-  const saved = write('next-library', [entry, ...entries.filter(e => e.key !== key)])
+  const saved = write('tutorial-library', [entry, ...entries.filter(e => e.key !== key)])
   if (!saved) return { ok: false as const, error: '浏览器存储空间不足，未保存项目' }
   return { ok: true as const, saved, imported_boards: ids.length, project: restore(entry) }
 }
@@ -226,6 +79,7 @@ const cases = [
 ].map(([id, label, desc]) => ({ id, label, desc }))
 
 export const mock: Bridge = {
+  ...demoDiagnostics,
   async run_firmware_check(id = 'T2') {
     const item = cases.find(c => c.id === id)
     if (!item) return { ok: false, error: '未知核对场景' }
@@ -314,7 +168,7 @@ export const mock: Bridge = {
   async copilot_chat(p) {
     await new Promise(resolve => setTimeout(resolve, 450))
     const result = await mock.open_project(p.project_key)
-    const project = result.ok ? result.project : undefined
+    const project = p.demo_project ?? (result.ok ? result.project : undefined)
     const parts = project?.bom_preview.filter(r => r.id.startsWith(p.board_id + ':')) ?? []
     const all = parts.flatMap(r => r.refs)
     const asked = all.filter(id => p.question.toUpperCase().split(/[^A-Z0-9_.+-]+/).includes(id))
@@ -322,6 +176,30 @@ export const mock: Bridge = {
     const part = parts.find(r => r.refs.includes(first))
     const refs = asked.length ? asked : part?.refs ?? []
     const actions: CopilotAction[] = []
+    const geometry = project?.board_geometries?.[p.board_id]
+    const rail = geometry?.rails?.[0]
+    const net = Object.keys(geometry?.nets ?? {}).find(n => p.question.toUpperCase().includes(n))
+    const trace = ['读取当前板 BOM，共 ' + parts.length + ' 组', '核对相关位号与板图网络']
+    if (/体检/.test(p.question)) {
+      const issue = /跨板.*同名异料/.test(p.question) ? '跨板重复位号需要按板名分别比对封装、料号和数量，先不要合并采购。' :
+        /间距/.test(p.question) ? '先核对封装尺寸和一脚方向，再放大检查相邻焊盘。' : '先在 BOM 中核对规格与封装，再对照板图位号，缺失的信息请向作者确认。'
+      if (asked.length) actions.push({ type: 'highlight_refs', refs: asked, label: '定位 ' + asked.join('、') })
+      actions.push({ type: 'switch_view', view: views[1], label: '打开 BOM' })
+      return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '离线模拟', answer: issue, actions, trace }
+    }
+    if (rail && (net || /背光|黑屏|不亮|供电|升压|万用表|电压|排查|走线/.test(p.question))) {
+      const target = net || rail.points.at(-1)?.net
+      const route = target && geometry?.nets?.[target]
+      actions.push({ type: 'open_multimeter', rail_id: rail.id, label: '打开万用表' })
+      if (route) actions.push({ type: 'trace_net', net: target, label: '追踪 ' + target })
+      if (asked.length) actions.push({ type: 'highlight_refs', refs: asked, label: '定位测点' })
+      trace.push('核对 ' + rail.title + ' 的参考测点')
+      const answer = (route ? target + ' 连接 ' + route.ends.map(e => e[0] + '.' + e[1]).join('、') + '。' : '') +
+        (/输入供电异常/.test(p.question) ? '先复核输入供电与地参考，输入异常时暂不判断后级。' :
+          /偏低|偏离|未明显升高/.test(p.question) ? '断电后核对器件方向、焊点和负载，单次读数不能证明芯片损坏。' :
+          '请按图核对测点与地参考，其他电源轨仍需独立检查。')
+      return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '离线模拟', answer, actions, trace }
+    }
     const review = parts.filter(r => r.status === 'review')
     const sourcing = /采购|筛|核对|BOM/i.test(p.question)
     const answer = sourcing
@@ -332,31 +210,31 @@ export const mock: Bridge = {
     if (project?.board_geometries?.[p.board_id]) actions.push({ type: 'switch_view', view: views[0], mode_3d: true, label: '切到 3D 查看' })
     actions.push({ type: 'filter_bom', status: 'review', label: '在 BOM 筛选待核对' })
     if (refs.length && !sourcing) actions.push({ type: 'mark_soldered', refs, label: '标记已焊' })
-    return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '本机 · 演示数据', answer, actions }
+    return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '本机 · 演示数据', answer, actions, trace }
   },
   async eda_scan() {
-    return { ok: true, items: fixtures[0].boards.map(b => ({ id: b.id, title: b.name, project: fixtures[0].title, board: b.id })) }
+    return { ok: true, items: tutorialProject.boards.map(b => ({ id: b.id, title: b.name, project: tutorialProject.title, board: b.id })) }
   },
   async window_info() { return { ok: true, frameless: false, maximized } },
   async window_minimize() { return { ok: true } },
   async window_toggle_maximize() { maximized = !maximized; return { ok: true, maximized } },
   async window_close() { return { ok: true } },
   async eda_list_project_boards(sid) {
-    const { title, boards } = fixtures[0]
+    const { title, boards } = tutorialProject
     return { ok: true, project: title, active_uuid: sid, items: boards.map(b => ({ uuid: b.id, name: b.name })) }
   },
   async eda_import_active(sid, mode = 'active', target) {
-    const ids = fixtures[0].boards.map(b => b.id)
+    const ids = tutorialProject.boards.map(b => b.id)
     if (!ids.includes(sid)) return { ok: false, error: '会话已关闭' }
     return persist(mode === 'all' ? ids : [sid], target)
   },
   async import_local_board(_path, target) {
-    return persist(['pcb_main'], target)
+    return persist([tutorialProject.boards[0].id], target)
   },
   async delete_project(key) {
     const entries = library()
     if (!entries.some(e => e.key === key)) return { ok: false, error: '无法删除此项目' }
-    return { ok: write('next-library', entries.filter(e => e.key !== key)) }
+    return { ok: write('tutorial-library', entries.filter(e => e.key !== key)) }
   },
   async export_bom_csv(key, boardId) {
     const entry = library().find(e => e.key === key)
@@ -393,16 +271,17 @@ export const mock: Bridge = {
       ok: true,
       version: '0.1.0',
       db_path: '',
-      project_count: demos.length,
+      project_count: library().length,
       preview: 'demo',
     }
   },
   async list_projects() {
     const saved = library().map(entry => {
       const { key, title, date, star } = restore(entry)
-      return { ...demos[0], key, title, date, star, deletable: true, status_badge: '已保存 · 演示' }
+      return { cover: '', url: '', status_tone: 'info' as const, has_board: true,
+        has_evidence: false, unreadable: false, pos: 0, verified: 0, key, title, date, star, deletable: true, status_badge: '已保存 · 演示' }
     })
-    return { ok: true, items: [...saved, ...demos], db_path: '' }
+    return { ok: true, items: saved, db_path: '' }
   },
   async open_project(key) {
     const entry = library().find(e => e.key === key)
@@ -411,7 +290,7 @@ export const mock: Bridge = {
   },
   async toggle_star(key) {
     const entry = library().find(e => e.key === key)
-    const item = entry ? restore(entry) : demos.find((p) => p.key === key)
+    const item = entry ? restore(entry) : undefined
     if (!item) return { ok: false }
     if (!write(key, !item.star)) return { ok: false, error: '当前浏览器无法保存收藏' }
     item.star = !item.star

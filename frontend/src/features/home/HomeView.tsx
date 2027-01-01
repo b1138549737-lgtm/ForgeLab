@@ -21,7 +21,7 @@ import { Modal } from '../../components/ui/Modal'
 import type { ProjectSummary } from '../../types/forgelab'
 import { Cover } from './Cover'
 export function HomeView() {
-  const { items, remove, loading, demo, hasLocalApi, init, loadDemo, star, open } = useApp()
+  const { items, remove, loading, demo, startOnboarding, star, open } = useApp()
   const [deleting, confirm] = useState<ProjectSummary>()
   const [query, search] = useState(''),
     [only, filter] = useState(false)
@@ -93,20 +93,6 @@ export function HomeView() {
             {demo ? '演示 · ' : ''}
             {items.length}
           </span>
-          {hasLocalApi && items.length > 0 && (
-            <Button
-              className="text-xs text-active"
-              disabled={loading}
-              onClick={() => {
-                search('')
-                filter(false)
-                if (demo) void init()
-                else loadDemo()
-              }}
-            >
-              {demo ? '返回本地项目' : '体验示例项目'}
-            </Button>
-          )}
           <label className="relative">
             <Search size={16} className="absolute top-2.5 left-3 text-muted" />
             <Input
@@ -142,7 +128,7 @@ export function HomeView() {
                 className="relative p-0 overflow-hidden hover:-translate-y-1 hover:shadow-lift hover:border-strong"
               >
                 <div className="dots h-44 bg-subtle">
-                  <Cover id={p.key} url={p.cover} />
+                  <Cover url={p.cover} />
                 </div>
                 <div className="absolute left-3 top-3">
                   <Badge tone={p.status_tone === 'info' ? 'active' : p.status_tone}>
@@ -198,8 +184,8 @@ export function HomeView() {
                   显示全部项目
                 </Button>
               ) : (
-                <Button variant="primary" onClick={loadDemo}>
-                  加载演示体验项目
+                <Button variant="active" onClick={startOnboarding}>
+                  打开官方教程板（新手引导）
                 </Button>
               ))}
           </Card>

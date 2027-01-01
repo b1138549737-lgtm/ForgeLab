@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 import { Select } from '../../components/ui/Select'
 import { ArrowLeft, Sparkles, Plus } from 'lucide-react'
+import { isDemoProject } from '../../api/demo'
 import { views } from '../../types/forgelab'
 import { useProject, update } from '../../stores/useAppStore'
 import { Button } from '../../components/ui/Button'
@@ -52,14 +53,15 @@ export function WorkspaceShell() {
                 {demo && <span className="text-xs text-muted shrink-0">演示</span>}
                 {project.boards?.length > 1 ? <Select label="当前板件" value={board}
                   options={project.boards.map(b => [b.id, b.name])} onChange={selectBoard} /> : <span className="bg-subtle px-2 py-1 text-xs rounded-lg text-secondary">{boardName}</span>}
-                <Button variant="active" className="text-xs" disabled={loading}
-                  onClick={() => update({ importing: 'scan' })}><Plus size={14} />追加 / 同步 EDA</Button>
+                {!isDemoProject(project.key) && <Button variant="active" className="text-xs" disabled={loading}
+                  onClick={() => update({ importing: 'scan' })}><Plus size={14} />追加 / 同步 EDA</Button>}
               </div>
               <div className="flex items-center gap-2 min-w-0 ml-auto">
                 <div className="flex flex-wrap p-1 rounded-xl bg-subtle">
                   {views.map((v) => (
                     <Button
                       key={v}
+                      data-tour={v === views[1] ? 'tab-bom' : undefined}
                       aria-pressed={v === view}
                       className={
                         'h-8 grow text-xs px-2 ' +
@@ -71,7 +73,7 @@ export function WorkspaceShell() {
                     </Button>
                   ))}
                 </div>
-                <Button variant={panel ? 'active' : 'outline'} aria-pressed={panel}
+                <Button data-tour="btn-ai" variant={panel ? 'active' : 'outline'} aria-pressed={panel}
                   className="rounded-full text-xs" onClick={() => update({ panel: !panel })}>
                   <Sparkles size={15} />AI 助手
                 </Button>

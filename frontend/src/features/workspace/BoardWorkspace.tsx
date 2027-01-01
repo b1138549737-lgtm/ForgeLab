@@ -1,3 +1,7 @@
+import { Select } from '../../components/ui/Select'
+import { MultimeterPanel } from './MultimeterPanel'
+import { BoardAuditModal } from './BoardAuditModal'
+import { Stethoscope, Zap } from 'lucide-react'
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { Check, CircuitBoard, FolderOpen, Flame, LocateFixed } from 'lucide-react'
 import { update, useProject } from '../../stores/useAppStore'
@@ -9,8 +13,17 @@ import PcbCanvas2D from './PcbCanvas2D'
 const PcbCanvas3D = lazy(() => import('./PcbCanvas3D'))
 
 export function BoardWorkspace() {
-  const { board, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
+  const { railId, probeStep, tracedNet, applyCopilotAction, board, project, parts, done, refs, highlightedRefs, focusVersion, model, showModel: setModel, selectedRef: ref, mark, grouped } = useProject()
   const geometry = project.board_geometries?.[board]
+  const [audit, inspect] = useState(false)
+  const rails = geometry?.rails ?? []
+  const rail = rails.find(r => r.id === railId)
+  const nets = geometry?.nets ?? {}
+  const names = Object.keys(nets)
+  const stage = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (focusVersion) stage.current?.scrollIntoView({ block: 'nearest' })
+  }, [focusVersion])
   const path = useRef<SVGPathElement>(null)
   const [bounds, measure] = useState<Box>()
   const [assist, setAssist] = useState(false)
@@ -47,29 +60,40 @@ export function BoardWorkspace() {
     else if (complete) update({ notice: '当前清单中的位号已全部标记' })
   }
   function toggleAssist() {
+    if (railId || tracedNet) update({ railId: '', tracedNet: '' })
     setAssist(!assist)
     if (assist) update({ grouped: false })
     else if (part && pendingSet.has(part)) select(ref, true)
     else advance(false)
   }
   return <div className="flex flex-col gap-3 min-h-full">
+    {audit && <BoardAuditModal close={() => inspect(false)} />}
     <div className="flex flex-wrap items-center gap-2">
+      {names.length > 0 && <Select label="追踪走线" value={tracedNet ? 'net:' + tracedNet : 'off'}
+        options={[['off', tracedNet ? '清除追踪' : '追踪走线'], ...names.map((n): [string, string] => ['net:' + n, n])]}
+        onChange={v => v === 'off' ? update({ tracedNet: '' }) : applyCopilotAction({ type: 'trace_net', net: v.slice(4), label: '追踪' })} />}
       {geometry && <div className="flex rounded-xl bg-subtle p-1">
         {['2D', '3D'].map((text, i) => <Button key={text} aria-pressed={model === !!i}
           className={model === !!i ? 'bg-surface shadow-card text-active h-7' : 'h-7'}
           onClick={() => { clicked(''); setModel(!!i) }}>{text}</Button>)}
       </div>}
-      <Button className="ml-auto" variant={assist ? 'active' : 'outline'} aria-pressed={assist}
+      <Button data-tour="btn-meter" className="ml-auto text-xs px-2" variant={railId ? 'active' : 'outline'} aria-pressed={!!railId}
+        onClick={() => railId ? update({ railId: '' }) : applyCopilotAction({ type: 'open_multimeter', rail_id: rails[0]?.id ?? '', label: '万用表排错' })}>
+        <Zap size={15} className={rails.length ? 'text-ember' : 'text-muted'} />万用表排错
+      </Button>
+      <Button data-tour="btn-audit" className="text-xs px-2" variant="outline" onClick={() => inspect(true)}><Stethoscope size={15} />板件体检</Button>
+      <Button className="text-xs px-2" variant={assist ? 'active' : 'outline'} aria-pressed={assist}
         disabled={!refs.length} onClick={toggleAssist}><Flame size={16} />焊接辅助</Button>
     </div>
-    {geometry?.warning && <p className="text-xs text-warning">{geometry.warning}</p>}
-    <section className="relative isolate overflow-hidden stage bg-stage text-silk rounded-2xl min-h-80 flex-1">
+    {geometry?.warning?.trim() && geometry.warning.trim() !== '已读取 PCB 与 BOM，原理图连接须另行核对。' && <p className="text-xs text-warning">{geometry.warning}</p>}
+    <section data-tour="board-stage" ref={stage} className={'relative isolate overflow-hidden stage bg-stage text-silk rounded-2xl flex-1 ' +
+      (railId ? 'min-h-48' : 'min-h-80')}>
       {geometry ? <>
         <svg width="0" height="0" className="absolute" aria-hidden>
           <path ref={path} d={geometry.border} />
         </svg>
         {bounds && <Suspense fallback={<p className="p-6">正在加载 3D…</p>}>
-          <Canvas focusVersion={focusVersion} board={geometry} bounds={bounds} selected={selected} choose={choose}
+          <Canvas tracedNet={nets[tracedNet]} activeProbe={!ref ? rail?.points[probeStep] : undefined} focusVersion={focusVersion} board={geometry} bounds={bounds} selected={selected} choose={choose}
             focus={!highlightedRefs.length && manual === ref ? undefined : ref} />
         </Suspense>}
       </> : <div className="p-6 text-center space-y-5">
@@ -84,7 +108,8 @@ export function BoardWorkspace() {
         </div>
       </div>}
     </section>
-    <Card className="p-4 space-y-3">
+    {railId && <MultimeterPanel key={railId} rail={rail} />}
+    {(!railId || ref) && <Card className="p-4 space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
         {ref ? <>
           <code className="bg-warm text-ember rounded-lg px-3 py-2 font-bold">{ref}</code>
@@ -113,6 +138,6 @@ export function BoardWorkspace() {
         <progress aria-label="本地焊接进度" className="flex-1 min-w-0 h-1.5 accent-brand" value={count} max={refs.length || 1} />
         <code>{count} / {refs.length}</code>
       </div>
-    </Card>
+    </Card>}
   </div>
 }

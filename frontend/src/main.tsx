@@ -1,3 +1,4 @@
+import { OnboardingTour } from './features/onboarding/OnboardingTour'
 import { TitleBar } from './features/chrome/TitleBar'
 import { Provider } from '@radix-ui/react-tooltip'
 import { ImportDialog } from './features/home/ImportDialog'
@@ -40,6 +41,7 @@ function App() {
         <div className="flex-1 min-h-0 overflow-hidden">
           <ImportDialog />
           <Suspense fallback={<div className="p-6 text-muted">正在加载工作台…</div>}>
+            <OnboardingTour />
             {project ? <WorkspaceShell key={project.key + revision} /> : <HomeView />}
           </Suspense>
         </div>
