@@ -1,5 +1,6 @@
 {
   "name": "forgelab-companion",
+  "license": "MIT",
   "version": "0.3.0",
   "private": true,
   "description": "ForgeLab PCB 只读伴生菜单，正式 eext 使用官方 SDK 打包",

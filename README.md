@@ -4,11 +4,23 @@
 
 # ForgeLab Next · 开源硬件复刻助手
 
-[嘉立创EDA AI驱动硬件开发工具生态热身赛 · 工具生态赛道](https://oshwhub.com/activities/ai-hardware-tool-ecosystem) · #嘉立创EDA AI生态热身赛
+[嘉立创EDA AI驱动硬件开发工具生态热身赛 · 工具生态赛道](https://oshwhub.com/activities/ai-hardware-tool-ecosystem) · #嘉立创EDA AI生态热身赛 · [MIT License](LICENSE) · [🎉 最新重大更新 v0.4.0-next](https://github.com/b1138549737-lgtm/ForgeLab/releases/tag/v0.4.0-next)
 
-**两块板都有 FPC1，能一起买吗？同名 BIN 换了内容，怎么发现？** 打开 `ForgeLab-Next.cmd`，在三栏工作台左侧选择项目和板件，中间核对 BOM、2D/3D 板图与测点，右侧向 AI 副驾驶追问依据。先确认当前板，再做采购、装配和固件判断。
+**两块板都有 FPC1，能一起买吗？同名 BIN 换了内容，怎么发现？** 打开 `ForgeLab-Next.cmd`，在现代三栏工作台左侧管理项目，中间自由切换 2D/3D 板图、智能 BOM、烧录调试与资料库，右侧随时呼出深度集成的 AI 硬件副驾驶。
 
-[目标验收表](ACCEPTANCE.md) · [第三方许可声明](THIRD_PARTY_NOTICES.md) · [EDA 伴生扩展](eda-extension/README.md) · [开发状态](docs/status.md)
+[重大更新亮点](#重大更新v040-next) · [30 秒离线验收](#30-秒一键离线验收) · [目标验收表](ACCEPTANCE.md) · [第三方许可声明](THIRD_PARTY_NOTICES.md) · [EDA 伴生扩展](eda-extension/README.md) · [开发状态](docs/status.md)
+
+## 重大更新（v0.4.0-next）
+
+本次发布是 ForgeLab 迄今最大规模的架构与体验重构，从旧版固定七步向导全面升级为 **商业级现代三栏 AI 硬件复刻工作台（ForgeLab Next）**，并同步统一自有代码为标准 **MIT 开源协议**：
+
+- **全新现代三栏工作台与交互体验**：基于 React 19 + TypeScript + Tailwind v4 + Three.js 独立重构前端；支持 36px 无边框自定义标题栏（精确避开任务栏最大化）、亮/深色单帧同步切换、内置真实 MIT 开源 `ESP32-WROOM` 教程板与首次启动 **9 步真互动点击引导**，以及 **`Ctrl+K` 全局命令面板**（一秒模糊搜索位号直达板图高亮）。
+- **嘉立创 EDA 深度双向联动 + 伴生扩展**：支持一键扫描与导入多板真实 PCB/BOM/网络，新增 **`在立创 EDA 中定位`（Cross-Probing）** 反向选中居中（严格校对板名、绝不私自切页），并配套提供符合官方 v2 规范的只读伴生扩展 [eda-extension/](eda-extension/README.md)。
+- **重构商业级 BOM 卡片与国内立创直达**：修复商品实物图加载与并发缓存，卡片点击弹出 **元器件详情弹窗**（厂商、封装、一键复制料号、数据手册 PDF 直达、可编辑工艺备注），图片支持 **50%～400% 滚轮缩放与拖拽灯箱**；商城直达国内 **立创中文站 (`so.szlcsc.com`)**，支持 **制作套数乘数（`×N 套`）** 实时重算与 CSV 导出。
+- **板件体检校准 + 用户补充资料库 + AI 资料驱动消警**：校准多板阻容编号与测试点误报；「项目资料」支持自由补充作者博客/B 站视频笔记与 `.md/.txt` 文档并实时同步 AI；AI 引用作者资料给出确认卡片，经用户确认后可核销体检警告（保留原条目与来源、恢复得分、随时可撤销）或写入元件备注。
+- **虚拟万用表自动 + 自由双模式**：自动从真实网络聚类单/双级电源轨（如 `+5V → +3V3`、`VCC → +10V`）并标注红黑表笔焊盘；缺网络表时自动无缝切换为 **自由选点模式**，输入读数一键交给 AI 排查。
+- **多芯片通用固件体检 + ESP32 安全烧录站 + 实时串口 AI 秒诊**：纯离线只读解析 **`.uf2` / `.elf` / `.hex` / `.bin` / `flasher_args.json`** 并交叉核对板载 BOM 主控防错烧；接入 ESP32 票据绑定与 Windows 原生二次确认烧录/`.flapp` 备份恢复、RP2040 UF2 磁盘与 7 种工具链探测，以及实时串口监视器（高亮 `Brownout`/`Guru Meditation` 一键发给 AI 诊断）。
+- **AI 副驾驶全面进化**：支持多厂商本地 DPAPI 加密存 Key、首页公开项目链接一键抓取入库、**📷 传图 / `Ctrl+V` 贴图多模态诊断**（自动剥离 EXIF 隐私信息），以及升级为 **6 工具标准 MCP Server** 与 **85 项全量单测一键离线验收（`verify_all.py --json`）**。
 
 ## 30 秒一键离线验收
 
@@ -239,7 +251,9 @@ npm.cmd install --prefix .forgelab-build/cad67 --ignore-scripts --no-audit --no-
 
 遇到问题时，请附上**公开项目链接、板版、所在步骤、预期与实际结果**，并注明使用标准版还是专业版。请先移除截图中的账号和私人路径。
 
-ForgeLab 自有代码的授权以 [LICENSE](LICENSE) 为准。第三方组件、作者工程、商标、截图、模型及其他素材按各自授权使用。参见 [开发、打包与测试边界](docs/Studio103.md)。
+## 开源协议
+
+ForgeLab 自有代码统一采用标准 **[MIT 许可证](LICENSE)**（OSI 标准开源协议，允许学习、修改、二次开发与商业集成，分发时请保留版权声明与许可文本）。第三方开源硬件教程板及依赖按各自原协议使用，详见 [第三方许可声明](THIRD_PARTY_NOTICES.md) 与 [开发、打包与测试边界](docs/Studio103.md)。
 
 仓库提供源代码与离线案例。第三方工程、作者图片、固件和本机实测数据库未随仓库分发，依赖这些资料的测试需另备输入。引用的项目资料请遵守原作者的授权条件。
 
