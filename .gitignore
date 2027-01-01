@@ -70,6 +70,7 @@ build-*/
 *.jpg
 *.jpeg
 *.png
+!docs/assets/next/*.png
 *.webp
 *.epro2
 *.eprj3
@@ -80,4 +81,5 @@ build-*/
 /examples/eda/evidence/
 /examples/firmware/releases/
 /docs/screenshots/
+/docs/handover.md
 
