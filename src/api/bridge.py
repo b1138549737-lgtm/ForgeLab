@@ -18,7 +18,8 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from src.api.copilot import Copilot
-from src.api import diagnostics, project_meta
+from src.api import diagnostics, flash_tools, project_meta
+from src.agent_lab import esp_station
 from src.eda import coach66, interactive, live, multiple
 from src.ui.project_space import (
     Projects, decode, hydrate, local_path, validate, validate_pair110, validate_record110,
@@ -456,6 +457,9 @@ class ForgeLabApi:
         self._meta_dir = self._db_path.parent / "next_meta"
         self._folder = self._db_path.parent / "next_projects"
         self._set_window(None)
+        self._station = esp_station.Station()
+        self._monitor_lock = threading.Lock()
+        self._closing = False
         self._copilot = Copilot(self, _LOCK)
 
     def run_firmware_check(self, case_id: str = "T2") -> dict:
@@ -486,11 +490,105 @@ class ForgeLabApi:
         except Exception:
             return dict(ok=True, items=[], notice="无法枚举串口，请检查系统和设备连接。")
 
+    def _flash_pick(self, action):
+        import webview
+        if action == "backup":
+            paths = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="backup.flapp",
+                                                    file_types=("应用备份 (*.flapp)",))
+        else:
+            filters = {"static": "固件 (*.bin;*.uf2;*.elf;*.hex;*.json)",
+                       "inspect": "工程清单或镜像 (*.json;*.bin)",
+                       "restore": "应用备份 (*.flapp)", "update": "工程清单 (*.json)"}
+            paths = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=(filters[action],))
+        return paths[0] if paths else ""
+
+    def _flash_bom(self, data):
+        key = data.get("project_key") or ""
+        if key.startswith("next:") or re.fullmatch("[a-fA-F0-9]{32}", key):
+            project = self._open(key, full=True)["project"]
+        else:
+            project = _obj(data.get("demo_project"))
+        names = {b["id"]: b["name"] for b in project.get("boards", [])}
+        bid = data.get("board_id") or next(iter(names), "")
+        if names and bid not in names:
+            raise ValueError
+        rows = []
+        for row in project.get("bom_preview", project.get("bom", [])):
+            prefix = row.get("id", "").rsplit(":", 1)[0]
+            tag = row.get("board_id") or (prefix if prefix in names else "")
+            if tag:
+                if tag != bid:
+                    continue
+            elif row.get("board"):
+                if row["board"] not in (bid, names.get(bid)) or list(names.values()).count(row["board"]) > 1:
+                    continue
+            elif len(names) > 1:
+                continue
+            rows.append(row)
+        return rows
+
+    def inspect_firmware_file(self, payload: dict) -> dict:
+        try:
+            path = payload.get("file_path") or self._flash_pick("static")
+            if not path:
+                return dict(ok=True, cancelled=True)
+            return dict(ok=True, report=flash_tools.inspect_firmware_file(path, self._flash_bom(payload)))
+        except Exception:
+            return dict(ok=False, error="请核对项目、板件及固件文件，文件上限 32 MB。")
+
+    def detect_flash_environment(self) -> dict:
+        try:
+            return dict(ok=True, toolchains=flash_tools.detect_flash_toolchains(),
+                        uf2_drives=flash_tools.detect_uf2_drives(), status="仅检测工具和 UF2 卷，未验证串口。")
+        except OSError:
+            return dict(ok=False, error="无法读取本机工具或卷信息。")
+
+    def esp_station_action(self, payload: dict) -> dict:
+        data = _obj(payload)
+        action, port = data.get("action"), _text(data.get("port"))
+        if action not in ("probe", "inspect", "backup", "restore", "update", "write") or not re.fullmatch(
+                "COM[1-9][0-9]{0,4}", port):
+            return dict(ok=False, error="请选择有效操作和串口。")
+        ticket = data.get("ticket", "")
+        if action == "write" and not _text(ticket):
+            return dict(ok=False, error="写入前请重新核对工程并取得票据。")
+        # 只有 Station 能调用选择器、绑定票据和确认写入。RPC 不接收写入路径。
+        result = self._station.run(action, port=port, ticket=ticket, pick=lambda: self._flash_pick(action))
+        if result.get("error") == "已取消。" or result.get("message", "").startswith("已取消"):
+            return dict(ok=True, cancelled=True, message=result.get("message", "已取消。"))
+        return dict(result, ok=not result.get("error"))
+
+    def _monitor(self, action, *args):
+        with self._monitor_lock:
+            monitor = self._station.monitor
+            try:
+                if action == "start" and self._closing:
+                    return dict(monitor.poll(), ok=False, error="窗口正在关闭。")
+                result = getattr(monitor, action)(*args)
+                if result.get("error"):
+                    return dict(monitor.poll(), ok=False, error=result["error"])
+                return dict(result, ok=True)
+            except Exception:
+                return dict(ok=False, lines=[], running=None, status="状态未知", error="串口监视操作失败。")
+
+    def serial_monitor_start(self, port: str, baud: int = 115200) -> dict:
+        if type(baud) is not int or not re.fullmatch("COM[1-9][0-9]{0,4}", _text(port)):
+            return dict(self.serial_monitor_poll(), ok=False, error="串口或波特率无效。")
+        return self._monitor("start", port, baud)
+
+    def serial_monitor_poll(self) -> dict:
+        return self._monitor("poll")
+
+    def serial_monitor_stop(self) -> dict:
+        return self._monitor("stop")
+
+    def serial_monitor_clear(self) -> dict:
+        return self._monitor("clear")
+
     def probe_esp_chip(self, port: str) -> dict:
         if not isinstance(port, str) or not re.fullmatch("COM[1-9][0-9]{0,4}", port):
             return dict(ok=False, error="串口名称无效。")
         try:
-            from src.agent_lab import esp_station
             exe = esp_station.executable()
         except Exception:
             return dict(ok=False, error="未找到用户安装的官方 esptool 5.x。")
@@ -597,7 +695,17 @@ class ForgeLabApi:
         return result
 
     def window_close(self) -> dict:
-        return self._control("destroy")
+        with self._monitor_lock:
+            self._closing = True
+            try:
+                self._station.monitor.stop()
+            except Exception:
+                self._closing = False
+                return dict(ok=False, error="串口监视器尚未停止，请重试。")
+        result = self._control("destroy")
+        if not result["ok"]:
+            self._closing = False
+        return result
 
     def _read(self):
         return sqlite3.connect(self._db_path.as_uri() + "?mode=ro", uri=True)

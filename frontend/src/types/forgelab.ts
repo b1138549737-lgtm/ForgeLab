@@ -180,6 +180,29 @@ export interface CopilotReply {
 }
 export type ChatTurn = { scope: string; question: string; reply: CopilotReply }
 
+export interface FirmwareReport {
+  file_name: string; size_bytes: number; sha256: string; format: string; format_valid: boolean
+  family: string; arch: string; confidence: string; evidence: string
+  board_mcu: { family: string; arch: string; ref: string; model: string } | null
+  compat_status: 'match' | 'mismatch' | 'unknown'; compat_reason: string
+  flash_guide: { method: string; wiring: string; steps: string[]; sample_command: string }
+  error?: string; note?: string; block_count?: number; bits?: number; endian?: string
+  e_machine?: number; e_entry?: number; base_address?: number; payload_bytes?: number
+  flash_mode?: string; flash_size_mb?: number; min_rev?: number; complete?: boolean
+  flash_files?: Record<string, { file_name: string; exists: boolean; size_bytes?: number; sha256?: string; family?: string }>
+  flash_settings?: Record<string, string | null>
+}
+export interface FlashEnvironment {
+  toolchains: { id: string; name: string; family: string; available: boolean; path_hint: string; guide: string }[]
+  uf2_drives: { drive: string; label: string; model: string; board_id: string }[]
+  status: string
+}
+export type StationAction = 'probe' | 'inspect' | 'backup' | 'restore' | 'update' | 'write'
+export interface StationResult {
+  cancelled?: boolean; device?: EspDevice; message?: string; details?: string[]; ticket?: string; done?: boolean
+}
+export interface MonitorSnapshot { lines: string[]; running: boolean | null; status: string }
+
 export interface FirmwareCase { id: string; label: string; desc: string }
 type CheckStatus = 'MATCH' | 'MISMATCH' | 'UNKNOWN'
 export interface FirmwareCheckReport {

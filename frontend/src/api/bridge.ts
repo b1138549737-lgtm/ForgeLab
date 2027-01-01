@@ -1,14 +1,21 @@
 import type { ProjectMeta, CustomSource, PartPhotoInfo, MultimeterPayload, MultimeterVerdict, BoardAuditReport } from '../types/forgelab'
-import type { FirmwareCase, FirmwareCheckReport, EspDevice, SerialPortInfo, McpSnippet } from '../types/forgelab'
+import type { FirmwareReport, FlashEnvironment, StationAction, StationResult, MonitorSnapshot, FirmwareCase, FirmwareCheckReport, EspDevice, SerialPortInfo, McpSnippet } from '../types/forgelab'
 import type { AiConfig, AiStatus, CopilotChatPayload, CopilotReply } from '../types/forgelab'
 import type { EdaBoards, EdaSession, AppConfig, HealthInfo, ProjectDetail, ProjectSummary } from '../types/forgelab'
 import { mock } from './demo'
 type Result<T> = Promise<({ ok: true } & T) | { ok: false; error?: string }>
 export interface Bridge {
+  inspect_firmware_file(payload: { file_path?: string; project_key?: string; board_id?: string; demo_project?: ProjectDetail }): Result<{ cancelled?: boolean; report?: FirmwareReport }>
+  detect_flash_environment(): Result<FlashEnvironment>
+  esp_station_action(payload: { action: StationAction; port: string; ticket?: string }): Result<StationResult>
+  serial_monitor_start(port: string, baud?: number): Result<MonitorSnapshot>
+  serial_monitor_poll(): Result<MonitorSnapshot>
+  serial_monitor_stop(): Result<MonitorSnapshot>
+  serial_monitor_clear(): Result<MonitorSnapshot>
   evaluate_multimeter(payload: MultimeterPayload): Result<{ verdict: MultimeterVerdict }>
   run_board_audit(payload: { project_key: string; board_id?: string; demo_project?: ProjectDetail }): Result<{ audit: BoardAuditReport }>
   run_firmware_check(caseId?: string): Result<{ cases: FirmwareCase[]; report: FirmwareCheckReport }>
-  list_serial_ports(): Result<{ items: SerialPortInfo[] }>
+  list_serial_ports(): Result<{ items: SerialPortInfo[]; notice?: string }>
   probe_esp_chip(port: string): Result<{ device?: EspDevice }>
   get_mcp_snippet(): Result<McpSnippet>
   get_ai_status(): Result<{ status: AiStatus }>

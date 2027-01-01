@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Cable, RefreshCw } from 'lucide-react'
 import { ready, request } from '../../api/bridge'
 import { Card } from '../../components/ui/Card'
@@ -6,78 +6,179 @@ import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { Select } from '../../components/ui/Select'
 import { useApp } from '../../stores/useAppStore'
-import type { EspDevice, SerialPortInfo } from '../../types/forgelab'
+import type { EspDevice, SerialPortInfo, FlashEnvironment, StationAction, StationResult } from '../../types/forgelab'
 
-export function SerialProbe() {
-  const browser = !useApp(s => s.hasLocalApi)
-  const [ports, list] = useState<SerialPortInfo[]>([])
+export function PortPicker({ port, change, disabled, monitoring = false }: {
+  port: string; change: (value: string) => void; disabled: boolean; monitoring?: boolean
+}) {
+  const [items, list] = useState<SerialPortInfo[]>([])
+  const [preferred, prefer] = useState('')
+  const [scanning, scan] = useState(true)
+  const [notice, notify] = useState('')
+  useEffect(() => {
+    if (!scanning) return
+    let live = true
+    async function refresh() {
+      const result = await request((await ready).list_serial_ports())
+      if (!live) return
+      const ports = result.items.filter(p => !p.bluetooth)
+      list(ports)
+      change(ports.find(p => p.port === preferred)?.port ?? ports[0]?.port ?? '')
+      notify('notice' in result && typeof result.notice === 'string' ? result.notice :
+        ports.length < result.items.length ? '已过滤蓝牙虚拟串口' : '')
+    }
+    refresh().catch(e => {
+      if (!live) return
+      change('')
+      list([])
+      notify(e.message)
+    }).finally(() => { if (live) scan(false) })
+    return () => { live = false }
+  }, [scanning, preferred])
+  return <>
+    {port ? <Select label="串口" value={port} disabled={disabled || scanning}
+      options={items.map(p => [p.port, [p.port, p.label.replace(p.port, '').trim()].filter(Boolean).join(' · ')])}
+      onChange={change} /> : <span className="text-xs text-muted">{scanning ? '正在扫描…' : '未发现串口，请连接设备后刷新'}</span>}
+    <Button variant="outline" className="text-xs" disabled={disabled || scanning || monitoring}
+      onClick={() => { prefer(port); change(''); scan(true) }}>
+      <RefreshCw size={14} className={scanning ? 'animate-spin' : ''} />刷新端口
+    </Button>
+    {notice && <span className="text-xs text-muted">{notice}</span>}
+  </>
+}
+
+const workflows = [
+  ['inspect', '选包核对 (flasher_args.json / .bin)'], ['backup', '备份原程序 (.flapp)'],
+  ['restore', '恢复备份'], ['update', '仅更新应用'],
+] as const
+
+export function FlashStation() {
+  const demo = !useApp(s => s.hasLocalApi)
   const [port, select] = useState('')
   const [device, show] = useState<EspDevice>()
-  const [busy, loading] = useState<'scan' | 'probe' | ''>('')
+  const [busy, loading] = useState<StationAction>()
+  const [result, display] = useState<StationResult>()
   const [error, fail] = useState('')
-  const ticket = useRef(0)
-  const selected = ports.find(p => p.port === port)
-  async function run(mode: 'scan' | 'probe') {
-    const token = ++ticket.current
-    loading(mode)
-    fail('')
+  const ticket = result?.ticket
+  function change(value: string) {
+    select(value)
     show(undefined)
+    display(undefined)
+    fail('')
+  }
+  async function run(action: StationAction) {
+    if (busy || !port || (action !== 'probe' && device?.port !== port) || (action === 'write' && !ticket)) return
+    loading(action)
+    display(undefined)
+    fail('')
+    if (action === 'probe') show(undefined)
     try {
       const api = await ready
-      if (token !== ticket.current) return
-      if (mode === 'scan') {
-        const result = await request(api.list_serial_ports())
-        const { items } = result
-        if (token !== ticket.current) return
-        if ('notice' in result && typeof result.notice === 'string') fail(result.notice)
-        list(items)
-        select(items.find(p => p.port === port)?.port ?? items.find(p => !p.bluetooth)?.port ?? items[0]?.port ?? '')
-      } else {
-        const result = await request(api.probe_esp_chip(port), 45000)
-        if (token !== ticket.current) return
-        if (!result.device || result.device.port !== port) throw Error('未获得当前串口的有效芯片信息。')
-        show(result.device)
+      const response = await request(api.esp_station_action({
+        action, port, ...(action === 'write' ? { ticket } : {})
+      }), action === 'probe' ? 45000 : 600000)
+      if (response.cancelled) {
+        display({ message: response.message || '已取消，未写入。' })
+        return
       }
+      if (action === 'probe') {
+        if (response.device?.port !== port) throw Error('未获得当前串口的有效芯片信息。')
+        show(response.device)
+      }
+      const staged = action === 'inspect' || action === 'restore' || action === 'update'
+      display({ ...response, ticket: staged ? response.ticket?.trim() : undefined })
     } catch (e) {
-      if (token !== ticket.current) return
-      if (mode === 'scan') { list([]); select('') }
-      fail(e instanceof Error && !(e instanceof TypeError) ? e.message : '串口服务不可用，请检查桌面端。')
+      show(undefined)
+      fail(e instanceof Error && e.message.includes('超时') && action === 'write'
+        ? '等待写入结果超时，设备状态未知。请勿断开或重复写入，先核实工具状态。'
+        : e instanceof Error ? e.message : '设备操作失败，请重新识别。')
     } finally {
-      if (token === ticket.current) loading('')
+      if (action === 'write') show(undefined)
+      loading(undefined)
     }
   }
+  return <div className="space-y-4 enter">
+    <Card className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Cable className="text-ember" size={20} /><h2>ESP32 安全烧录站</h2>
+        {demo && <Badge tone="warn">模拟串口 · 不操作实物</Badge>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <PortPicker port={port} disabled={!!busy} change={change} />
+        <Button variant="primary" disabled={!!busy || !port} onClick={() => run('probe')}>只读识别芯片</Button>
+      </div>
+      {device && <>
+        <dl className="grid grid-cols-2 @2xl:grid-cols-5 gap-2">
+          {[
+            ['芯片型号', device.chip], ['修订版', device.revision], ['Flash 容量', device.mb > 0 ? device.mb + ' MB' : '未知'],
+            ['PSRAM', device.psram], ['esptool 版本', device.version],
+          ].map(([label, value]) => <div className="rounded-xl bg-canvas p-3" key={label}>
+            <dt className="text-xs text-muted">{label}</dt><dd className="mt-1 font-mono font-semibold">{value || '未知'}</dd>
+          </div>)}
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          {workflows.map(([action, label]) => <Button key={action} variant={action === 'inspect' ? 'active' : 'outline'}
+            className="text-xs" disabled={!!busy} onClick={() => run(action)}>{label}</Button>)}
+        </div>
+      </>}
+      {busy && <p role="status" className="text-active">{busy === 'write' ? '等待确认或写入结果，请勿断开设备。' : '正在处理，请留意桌面窗口…'}</p>}
+      {error && <p role="alert" className="text-error">{error}</p>}
+      {result?.message && <p role="status" className="text-secondary">{result.message}</p>}
+      {!!result?.details?.length && <div className="bg-canvas rounded-xl p-3 space-y-2 text-xs">
+        <b>核对详情 · 地址与 SHA-256</b>
+        {result.details.map((line,i) => <p key={i} className="font-mono break-all">{line}</p>)}
+      </div>}
+      {device && <div className="border-t pt-3 space-y-2">
+        <Button variant="outline" className="text-error bg-danger" disabled={!!busy || !ticket} onClick={() => run('write')}>确认写入实物</Button>
+        <p className="text-xs text-secondary">桌面端点击后弹出 Windows 原生二次确认框，默认否，绝不自动写入。写入会覆盖对应区域，请先核对设备和备份。</p>
+      </div>}
+    </Card>
+    <Environment />
+  </div>
+}
+
+function Environment() {
+  const [data, show] = useState<FlashEnvironment>()
+  const [busy, refresh] = useState(true)
+  const [error, fail] = useState('')
   useEffect(() => {
-    void run('scan')
-    return () => { ticket.current++ }
-  }, [])
-  return <Card className="space-y-3 min-w-0">
-    <div className="flex items-center flex-wrap gap-2">
-      <Cable className="text-ember" size={20} /><h2>设备串口只读检测</h2>
-      {browser && <Badge tone="warn">模拟串口</Badge>}
-      <Button className="ml-auto text-xs" disabled={!!busy} onClick={() => run('scan')}>
-        <RefreshCw size={14} className={busy === 'scan' ? 'animate-spin' : ''} />刷新端口
+    if (!busy) return
+    let live = true
+    fail('')
+    show(undefined)
+    ready.then(api => request(api.detect_flash_environment(), 30000))
+      .then(result => { if (live) show(result) })
+      .catch(e => { if (live) fail(e.message) })
+      .finally(() => { if (live) refresh(false) })
+    return () => { live = false }
+  }, [busy])
+  return <Card className="space-y-4">
+    <div className="flex items-center gap-2 flex-wrap">
+      <h2 className="mr-auto">多芯片本机环境</h2>
+      <Button variant="outline" disabled={busy} onClick={() => refresh(true)}>
+        <RefreshCw size={14} className={busy ? 'animate-spin' : ''} />刷新环境
       </Button>
     </div>
-    <div className="flex gap-3 items-center flex-wrap">
-      {port ? <Select label="串口" value={port} disabled={!!busy}
-        options={ports.map(p => [p.port, [p.port, p.bluetooth ? '' : p.label.replace(p.port, '').trim(), p.bluetooth ? '蓝牙虚拟口' : ''].filter(Boolean).join(' · ')])}
-        onChange={value => { select(value); show(undefined); fail('') }} /> :
-        <p className="text-sm text-muted">{busy ? '正在查找串口…' : '未发现串口，请连接设备后刷新。'}</p>}
-      <Button variant="primary" disabled={!!busy || !selected || selected.bluetooth} onClick={() => run('probe')}>
-        {busy === 'probe' ? '正在识别…' : '只读检测芯片'}
-      </Button>
-    </div>
-    {selected?.bluetooth && <p className="text-warning text-xs">蓝牙虚拟口，请改选开发板对应的 USB 串口。</p>}
     {error && <p role="alert" className="text-error">{error}</p>}
-    {device && <dl className="grid grid-cols-2 @xl:grid-cols-5 gap-2" aria-live="polite">
-      {[
-        ['芯片型号', device.chip], ['修订版', device.revision], ['Flash 容量', device.mb > 0 ? device.mb + ' MB' : '未知'],
-        ['PSRAM', device.psram], ['esptool 版本', device.version],
-      ].map(([label, value]) => <div className="bg-canvas p-3 rounded-xl" key={label}>
-        <dt className="text-muted text-xs">{label}</dt>
-        <dd className="font-mono mt-1 font-semibold">{value || '未知'}</dd>
-      </div>)}
-    </dl>}
-    <p className="text-muted text-xs">当前仅执行只读识别（flash-id），绝不自动擦除或写入固件。</p>
+    {data && <>
+      <p className="text-xs text-secondary">{data.status}</p>
+      <div className="rounded-xl bg-soft p-3 space-y-2">
+        <h3 className="font-semibold text-active">RP2040 / RP2350 · UF2 磁盘</h3>
+        {data.uf2_drives.length ? data.uf2_drives.map(d => <p key={d.drive} className="font-mono text-xs break-all">
+          {d.drive} {d.label} · {d.model || '型号未知'} · Board-ID {d.board_id || '未知'}
+        </p>) : <p className="text-secondary text-xs">未发现 INFO_UF2.TXT，按住 BOOTSEL 插入 USB 后点刷新。</p>}
+      </div>
+      <h3 className="font-semibold">本机官方工具链</h3>
+      <div className="grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-3">
+        {data.toolchains.map(tool => <section key={tool.id} className="rounded-xl border p-3 space-y-2 text-xs [overflow-wrap:anywhere]">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <b className="font-mono">{tool.name}</b>
+            <Badge tone={tool.available ? 'ok' : 'warn'}>{tool.available ? '已就绪' : '未检测'}</Badge>
+          </div>
+          <p>{tool.family} · {tool.path_hint || '未找到工具文件'}</p>
+          <p className="text-muted">{tool.guide}</p>
+        </section>)}
+      </div>
+    </>}
   </Card>
 }

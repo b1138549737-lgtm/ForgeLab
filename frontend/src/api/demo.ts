@@ -91,7 +91,66 @@ function webUrl(value: string) {
   } catch { return false }
 }
 const shop = (code: string) => 'https://so.szlcsc.com/global.html?k=' + encodeURIComponent(code)
+let pendingFlash: { port: string; ticket: string } | undefined
+let simulatedPort = ''
+let logLines: string[] = []
+let logIndex = 0
+const stream = ['rst:0x1 (POWERON_RESET)', 'boot: SPI_FAST_FLASH_BOOT', 'I (322) wifi: starting', 'Brownout detector was triggered', 'rst:0xf (BROWNOUT_RESET)']
+const snapshotLog = () => ({ ok: true as const, running: !!simulatedPort, lines: [...logLines],
+  status: simulatedPort ? '模拟监视中 · ' + simulatedPort : '模拟监视已停止' })
+
 export const mock: Bridge = {
+  async inspect_firmware_file() {
+    // 固定的 ESP 镜像头样本，只用于静态字段和摘要演示。
+    const bytes = new Uint8Array(36)
+    bytes.set([0xe9, 1, 2, 0x20])
+    const digest = await crypto.subtle.digest('SHA-256', bytes)
+    const sha256 = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('')
+    return { ok: true, report: {
+      file_name: 'esp32-header-demo.bin', size_bytes: bytes.length, sha256, format: 'bin', format_valid: true,
+      family: 'ESP32', arch: 'Xtensa', confidence: 'declared', flash_mode: 'DIO', flash_size_mb: 4, min_rev: 0,
+      board_mcu: { family: 'ESP32', arch: 'Xtensa', ref: 'U1', model: 'ESP32-WROOM-32E-N8' },
+      evidence: '浏览器演示 · 固定教程板与模拟镜像头', compat_status: 'match',
+      compat_reason: '示例镜像头与教程板 U1 都指向 ESP32，仅芯片系列相符。',
+      note: '样本仅含镜像头，不能用于烧录。未读取本机文件。',
+      flash_guide: { method: 'ESP32 · USB 串口', wiring: '按开发板说明确认 USB 数据接口与下载模式。',
+        steps: ['只读识别设备，核对芯片及容量。', '另行取得完整工程清单并核实分区与备份。'],
+        sample_command: 'esptool --chip esp32 flash-id' }
+    } }
+  },
+  async detect_flash_environment() {
+    return { ok: true, status: '演示环境 · 未扫描本机', uf2_drives: [],
+      toolchains: ['esptool', 'STM32_Programmer_CLI', 'openocd', 'pyocd', 'st-flash', 'wlink', 'picotool'].map((name, i) => ({
+        name, id: name, family: ['ESP32', 'STM32', 'STM32', 'STM32', 'STM32', 'CH32V', 'RP2040 / RP2350'][i],
+        available: i % 3 === 0, path_hint: i % 3 === 0 ? name + '.exe' : '', guide: '演示环境 · 仅展示检测结果样式'
+      })) }
+  },
+  async esp_station_action({ action, port, ticket }) {
+    const prior = pendingFlash
+    pendingFlash = undefined
+    if (action === 'probe') return mock.probe_esp_chip(port)
+    if (action === 'backup') return { ok: true, message: '模拟备份完成，未生成文件。' }
+    if (action === 'write') {
+      if (!ticket || ticket !== prior?.ticket || prior.port !== port) return { ok: false, error: '票据无效，请重新核对。' }
+      return { ok: true, done: true, message: '模拟写入结束，未操作设备。' }
+    }
+    pendingFlash = { port, ticket: crypto.randomUUID() }
+    return { ok: true, ticket: pendingFlash.ticket, message: '模拟核对 · SHA-256 摘要',
+      details: [...(action === 'inspect' ? ['0x0000  bootloader.bin · c43d2094ab51', '0x8000  partitions.bin · 6c59a78edf71'] : []),
+        '0x10000  application.bin · b604881ca7d0'] }
+  },
+  async serial_monitor_start(port, baud = 115200) {
+    simulatedPort = port
+    logIndex = 0
+    logLines = ['演示串口 ' + port + ' · ' + baud]
+    return snapshotLog()
+  },
+  async serial_monitor_poll() {
+    if (simulatedPort) logLines = [...logLines.slice(-299), stream[logIndex++ % stream.length]]
+    return snapshotLog()
+  },
+  async serial_monitor_stop() { simulatedPort = ''; return snapshotLog() },
+  async serial_monitor_clear() { logLines = []; return snapshotLog() },
   async open_external_url(url) {
     if (!webUrl(url)) return { ok: false, error: '请输入公网 HTTP(S) 地址' }
     window.open(url, '_blank', 'noopener,noreferrer')
@@ -243,6 +302,15 @@ export const mock: Bridge = {
       const answer = '《' + source.title + '》' + (source.content ? '记录了以下要点。\n' + source.content.slice(0, 400) : '尚无文字摘要，请补充链接中的装配要点。') +
         '\n离线预览未访问外链。请对照板图、封装和版本核实，确认后再标记。'
       return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '离线模拟', answer, actions, trace }
+    }
+    if (p.question.startsWith('请解读固件报告')) {
+      return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '离线模拟', actions, trace,
+        answer: '示例镜像头与教程板主控均指向 ESP32。这个 36 字节样本不包含完整应用，不能烧录。请向作者索取对应板版的完整工程清单和分区文件，再逐项核对。' }
+    }
+    if (/Brownout/i.test(p.question)) {
+      if (rail) actions.push({ type: 'open_multimeter', rail_id: rail.id, label: '查看供电测点' })
+      return { ok: true, mode: 'local', provider_label: '本机辅助', badge: '离线模拟', actions, trace,
+        answer: 'Brownout 提示欠压复位。请先核对供电来源、线缆和负载，再对照板图确认电源轨。日志无法单独确定故障器件。' }
     }
     if (/体检/.test(p.question)) {
       const issue = /跨板.*同名异料/.test(p.question) ? '跨板重复位号需要按板名分别比对封装、料号和数量，先不要合并采购。' :

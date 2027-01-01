@@ -5,7 +5,9 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import type { FirmwareCase, FirmwareCheckReport } from '../../types/forgelab'
-import { SerialProbe } from './SerialProbe'
+import { FlashStation } from './SerialProbe'
+import { SerialMonitorPanel } from './SerialMonitorPanel'
+import { FirmwareInspector } from './FirmwareInspector'
 
 const verdicts = {
   SCOPED_MATCH: ['ok', '文件与已查信号一致'],
@@ -85,6 +87,26 @@ function Evidence({ report: r, recheck }: { report: FirmwareCheckReport; recheck
 }
 
 export function FlashDebugView() {
+  const [tab, select] = useState(0)
+  return <div className="space-y-4 @container">
+    <nav aria-label="烧录与调试工具" className="flex flex-wrap gap-1 p-1 rounded-xl bg-subtle">
+      {['通用固件体检', 'ESP32 烧录站 & 多芯片工具', '串口日志 & AI 秒诊'].map((text, i) =>
+        <Button key={text} aria-pressed={tab === i} onClick={() => select(i)}
+          className={'grow text-xs ' + (tab === i ? 'bg-surface shadow-card text-active' : '')}>{text}</Button>)}
+    </nav>
+    <div hidden={tab !== 0} className="space-y-4">
+      <FirmwareInspector />
+      <details className="rounded-2xl border bg-surface">
+        <summary className="p-4 font-semibold cursor-pointer">离线防错版案例验证（T1–T4 赛审演示）</summary>
+        <Cases />
+      </details>
+    </div>
+    {tab === 1 && <FlashStation />}
+    {tab === 2 && <SerialMonitorPanel />}
+  </div>
+}
+
+function Cases() {
   const [cases, list] = useState<FirmwareCase[]>([])
   const [id, select] = useState('T2')
   const [report, show] = useState<FirmwareCheckReport>()
@@ -123,6 +145,6 @@ export function FlashDebugView() {
         report?.case_id === id ? <Evidence report={report} recheck={id === 'T2' && recheck ? () => select(recheck.id) : undefined} /> :
           <p role="status" className="animate-pulse py-8 text-muted">正在核对 {id} 的文件与构建证据…</p>}
     </Card>
-    <SerialProbe />
+
   </div>
 }
